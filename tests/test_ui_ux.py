@@ -136,11 +136,13 @@ def test_entrega_tiene_seleccion_por_rango_y_sugerido(admin_client, tipo):
     assert 'seleccion_rango.js' in html
 
 
-def test_devolucion_tiene_seleccion_por_rango(admin_client, tipo):
+def test_devolucion_sin_seleccion_por_rango(admin_client, tipo):
+    # Se quitó a pedido: en devoluciones los folios se eligen uno a uno.
     html = admin_client.get('/devoluciones/create').get_data(as_text=True)
-    for id_ in ('rango-desde', 'rango-hasta', 'rango-aplicar'):
-        assert f'id="{id_}"' in html, id_
-    assert 'seleccion_rango.js' in html
+    for id_ in ('rango-controles', 'rango-desde', 'rango-hasta', 'rango-aplicar'):
+        assert f'id="{id_}"' not in html, id_
+    assert 'seleccion_rango.js' not in html
+    assert 'id="folio-select"' in html
 
 
 # --- Folios: validaciones agrupadas en un menú ---

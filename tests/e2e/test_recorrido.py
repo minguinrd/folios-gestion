@@ -163,14 +163,14 @@ def test_entrega_sugerido_rango_y_guardado(pagina, base_url):
     assert 'Mostrando 1–' in pagina.content()
 
 
-def test_devolucion_rango_sobre_pendientes(pagina, base_url):
+def test_devolucion_seleccion_sobre_pendientes(pagina, base_url):
     pagina.goto(f'{base_url}/devoluciones/create')
     pagina.select_option('#centro-select', label='Hospital Central')
     pagina.select_option('#tipo-select', label='Defunciones')
     pagina.wait_for_function("document.querySelectorAll('#folio-select option').length > 0")
-    pagina.fill('#rango-desde', '1100')
-    pagina.fill('#rango-hasta', '1104')
-    pagina.click('#rango-aplicar')
+    expect(pagina.locator('#rango-controles')).to_have_count(0)  # sin selección por rango
+    valores = pagina.eval_on_selector_all('#folio-select option', 'os => os.slice(0, 5).map(o => o.value)')
+    pagina.select_option('#folio-select', valores)
     expect(pagina.locator('#selected-count')).to_have_text('5 seleccionados')
 
 
