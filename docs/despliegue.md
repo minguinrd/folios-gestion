@@ -319,6 +319,11 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.12.x a 1.13.0:** sin migración (`pull` + `up -d`). La app pasa a ser
+instalable (PWA) en Android e iOS: botón **Instalar app** en la barra superior
+y en el login. En Android solo aparece con HTTPS (§8). Nuevas rutas públicas
+`/manifest.webmanifest` y `/sw.js`; si un proxy filtra rutas, dejarlas pasar.
+
 **De 1.11.x a 1.12.0:** `pull` + `up -d`; la imagen ya aplica sola la
 migración `0012` (columna `entrega_folios.recibidoPor`) al arrancar. Nuevo
 campo **Recibido por** en la entrega (obligatorio al crear) y columna

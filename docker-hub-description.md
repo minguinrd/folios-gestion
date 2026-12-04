@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.12.0
+    image: m809/folios-gestion:1.13.0
     ports:
       - "8089:8089"
     env_file: .env
@@ -97,17 +97,25 @@ services:
 - **Rotar credenciales MariaDB:** cambiar `.env` no cambia la contraseña ya
   inicializada en el volumen — ver README (Rotar credenciales de MariaDB).
 
-## Actualizar desde 1.10.x / 1.11.x
+## Actualizar desde 1.10.x / 1.11.x / 1.12.x
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.12.0); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.13.0); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
-  'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.12.sql
+  'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.13.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.13.0:
+
+- **App instalable (PWA)** en Android e iOS: botón **Instalar app** en la
+  barra superior y en el login (en iPhone/iPad explica Compartir → Agregar a
+  pantalla de inicio). En Android **requiere HTTPS** (reverse proxy con TLS,
+  ver `docs/despliegue.md` §8). Sin red muestra un aviso "Sin conexión"; no
+  guarda datos en el dispositivo. Sin migración.
 
 Novedades de 1.12.0:
 
@@ -165,7 +173,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.12.0` — versión fija, recomendada en
+- `m809/folios-gestion:1.13.0` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 
