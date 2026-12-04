@@ -274,6 +274,9 @@ Sin `TRUST_PROXY=true` los rate limits y la IP real del cliente se leen mal;
 con `SESSION_COOKIE_SECURE=true` sobre HTTP plano el navegador **descarta la
 cookie** y el login no persiste — solo se activa con TLS real.
 
+TLS también es requisito para **instalar la app en Android** (PWA, ver
+README → "App instalable"): por HTTP plano Chrome no ofrece instalarla.
+
 Ejemplo nginx mínimo:
 
 ```nginx

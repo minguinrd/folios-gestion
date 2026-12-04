@@ -296,6 +296,28 @@ curl -fsX POST -H "X-Sync-Token: $SHEET_SYNC_TOKEN" \
 | Copias | `/backup` | Descarga y restauración de respaldos JSON (admin) |
 | Escaneos | `/escaneos/subir` | Subir JPG de folios escaneados y marcarlos (permiso `escaneos.subir`) |
 
+## App instalable (Android / iOS)
+
+La app es una PWA: se instala en el celular y abre a pantalla completa, con su
+propio ícono, sin barra del navegador.
+
+- **Android (Chrome/Edge):** aparece el botón **Instalar app** en la barra
+  superior (y "Instalar en este dispositivo" en el login). También sirve el
+  menú ⋮ → *Instalar aplicación*.
+- **iPhone / iPad (Safari):** el mismo botón explica el paso manual:
+  Compartir → *Agregar a pantalla de inicio*.
+
+**Requisito: HTTPS.** Android solo ofrece instalar si la app se sirve con TLS
+(ver [docs/despliegue.md §8](docs/despliegue.md#8-reverse-proxy-con-tls));
+por `http://<ip>:8089` el botón no aparece. En iOS "Agregar a pantalla de
+inicio" funciona también por HTTP, pero sin página "sin conexión".
+
+Qué hace el service worker (`app/static/pwa/sw.js`, servido en `/sw.js`):
+guarda solo archivos de `/static/` y una página "Sin conexión". Nunca guarda
+páginas ni datos: sin red, la app muestra ese aviso en vez de datos viejos.
+Nombre del ícono instalado = nombre de la **Marca** (`/manifest.webmanifest`).
+Los íconos (`app/static/pwa/*.png`) son fijos, no el logo de la marca.
+
 ## Cantidad sugerida por centro
 
 En el detalle de cada centro, la tarjeta **Sugerido por tipo de certificado**

@@ -12,6 +12,11 @@
         </div>
 
         <div class="ms-auto d-flex align-items-center">
+            {# Oculto hasta que pwa.js confirma que se puede instalar (o es iOS) #}
+            <button type="button" class="btn btn-link text-white text-decoration-none me-1 d-none"
+                    data-pwa-instalar aria-label="Instalar la aplicación" title="Instalar la aplicación">
+                <i class="fas fa-mobile-screen-button" aria-hidden="true"></i><span class="d-none d-md-inline small ms-1">Instalar app</span>
+            </button>
             <button class="btn btn-link text-white text-decoration-none me-1" id="theme-toggle"
                     aria-label="Cambiar a tema oscuro" aria-pressed="false">
                 <i class="fas fa-moon" aria-hidden="true"></i>

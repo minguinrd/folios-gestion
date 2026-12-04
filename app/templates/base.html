@@ -8,6 +8,14 @@
     {% if marca.tiene_favicon %}
     <link rel="icon" type="{{ marca.favicon_mime }}" href="{{ marca.favicon_url }}">
     {% endif %}
+    {# App instalable (PWA): manifest + metadatos de iOS, que no lee todo del manifest #}
+    <link rel="manifest" href="{{ url_for('pwa.manifest') }}">
+    <meta name="theme-color" content="#1E40AF">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="{{ marca.nombre }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='pwa/apple-touch-icon.png') }}">
     <script nonce="{{ csp_nonce() }}">
         // Aplica el tema guardado antes del primer pintado (evita destello).
         try {
@@ -55,6 +63,7 @@
     <script src="{{ url_for('static', filename='vendor/flatpickr/4.6.13/l10n/es.js') }}" integrity="sha384-j/aEP2b+3OKmGqank2qCSosSrlrF9jpIpdgApXq2ryJYBpLSbEi63/PDdL+rKmcQ"></script>
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     <script src="{{ url_for('static', filename='js/confirmar.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/pwa.js') }}" data-sw="{{ url_for('pwa.service_worker') }}"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

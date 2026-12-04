@@ -281,6 +281,9 @@ def create_app(config_class=None):
     from app.main import main_bp
     app.register_blueprint(main_bp)
 
+    from app.pwa import pwa_bp
+    app.register_blueprint(pwa_bp)
+
     # Configura los mappers (backrefs folio/centro/usuario) de forma determinista
     # al crear la app, en vez de depender del primer query en ejecución.
     from sqlalchemy.orm import configure_mappers
