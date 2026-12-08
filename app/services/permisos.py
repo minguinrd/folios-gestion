@@ -30,6 +30,7 @@ PERMISOS = {
     'recepcion.gestionar': ('Editar/eliminar recepciones', 'admin'),
     'entregas.gestionar': ('Crear/editar entregas', 'edit'),
     'devoluciones.gestionar': ('Crear/editar devoluciones', 'edit'),
+    'devoluciones.anular': ('Anular devoluciones registradas por error', 'admin'),
     'folios.actualizar': ('Actualizar estado de folios', 'edit'),
     'folios.transferir': ('Transferir folios entre centros', 'edit'),
     'escaneos.subir': ('Subir escaneos', 'admin'),

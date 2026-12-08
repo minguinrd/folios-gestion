@@ -203,6 +203,39 @@ def edit(id):
     return render_template('devoluciones/edit.html', form=form, devolucion=devolucion)
 
 
+@devoluciones_bp.route('/<int:id>/anular', methods=['POST'])
+@login_required
+@permiso_requerido('devoluciones.anular', hacia='blueprint')
+def anular(id):
+    """Deshace una devolución registrada por error.
+
+    Borra el registro y regresa el folio a 'entregado' (sigue en poder del
+    centro). Solo si el folio sigue 'devuelto': si otro cambio lo movió
+    (perdido, estado manual) no se pisa. FOR UPDATE sobre el folio evita la
+    carrera con un cambio de estado concurrente (SQLite lo ignora).
+    """
+    devolucion = get_or_404(DevolucionFolio, id)
+    folio = db.session.query(Folio).filter_by(id=devolucion.folio_id) \
+        .with_for_update().one()
+    numero = folio.folio
+    if folio.estado != 'devuelto':
+        db.session.rollback()
+        flash(f'La devolución del folio {numero} no se puede anular: el folio '
+              f'ya no está devuelto (estado actual: {folio.estado}).', 'danger')
+        return redirect(url_for('devoluciones.index'))
+
+    datos_anteriores = devolucion.to_dict()
+    folio.estado = 'entregado'
+    db.session.delete(devolucion)
+    log_audit(current_user.id, 'DELETE', 'devolucion_folios', id,
+              datos_anteriores, None)
+    db.session.commit()
+
+    flash(f'Devolución del folio {numero} anulada: el folio vuelve a estar '
+          'entregado.', 'success')
+    return redirect(url_for('devoluciones.index'))
+
+
 @devoluciones_bp.route('/api/folios/<int:centro_id>')
 @login_required
 def folios_por_centro(centro_id):
