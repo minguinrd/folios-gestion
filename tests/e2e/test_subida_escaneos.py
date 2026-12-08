@@ -93,3 +93,15 @@ def test_cancelar_detiene_y_marca_no_enviados(pagina, base_url, vigia):
     pagina.wait_for_timeout(200)
     for p in [p for p in vigia.problemas if '/escaneos/subir' in p and 'ERR_ABORTED' in p]:
         vigia.problemas.remove(p)
+
+
+def test_reescanear_carpetas_pide_confirmacion_y_vuelve_a_escaneos(pagina, base_url):
+    pagina.goto(f'{base_url}/escaneos/subir')
+    pagina.wait_for_load_state('networkidle')
+    pagina.click('#btn-reescanear')
+    expect(pagina.locator('.swal2-popup')).to_be_visible()
+    pagina.wait_for_timeout(300)
+    pagina.click('.swal2-confirm')
+    pagina.wait_for_url(re.compile(r'/escaneos/subir$'))
+    pagina.wait_for_load_state('networkidle')
+    assert 'Validación completada' in pagina.content()

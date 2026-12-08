@@ -232,13 +232,19 @@ def borrar_comentario(cid):
 @login_required
 @permiso_requerido('escaneos.subir', hacia='blueprint')
 def validar_escaneados():
-    """Reconcilia scans/ contra la DB (marca y desmarca folios escaneados)."""
+    """Reconcilia scans/ contra la DB (marca y desmarca folios escaneados).
+
+    `volver=escaneos` (botón «Reescanear carpetas» del módulo Escaneos) deja al
+    usuario en esa pantalla; cualquier otro valor vuelve a Folios.
+    """
     reporte = validar_carpeta(current_user.id)
+    destino = (url_for('escaneos.subir') if request.form.get('volver') == 'escaneos'
+               else url_for('folios.index'))
 
     if reporte['error_raiz']:
         flash('No existe la carpeta de escaneados: nada fue validado.',
               'danger')
-        return redirect(url_for('folios.index'))
+        return redirect(destino)
 
     m, d = reporte['marcados'], reporte['desmarcados']
     partes = [f'{m} {plural(m, "folio")} {plural(m, "marcado")}',
@@ -257,7 +263,7 @@ def validar_escaneados():
         anios = ', '.join(str(a) for a in reporte['anios_sin_carpeta'])
         flash(f'Sin carpeta para {anios}: esos folios no se desmarcaron.',
               'warning')
-    return redirect(url_for('folios.index'))
+    return redirect(destino)
 
 
 @folios_bp.route('/update-status', methods=['POST'])

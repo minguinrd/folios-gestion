@@ -610,3 +610,36 @@ def test_pagina_expone_limites_al_cargador(admin_client):
     assert 'data-max-archivos="2000"' in texto
     assert 'escaneos_subida.js' in texto
     assert 'id="progreso-barra"' in texto
+
+
+# --- Botón «Reescanear carpetas» en el módulo Escaneos ----------------------
+
+def test_escaneos_muestra_boton_reescanear(admin_client):
+    texto = admin_client.get('/escaneos/subir').get_data(as_text=True)
+    assert 'id="btn-reescanear"' in texto
+    assert 'name="volver" value="escaneos"' in texto
+    assert '/folios/validar-escaneados' in texto
+
+
+def test_reescanear_vuelve_a_escaneos_y_marca(admin_client, folio, scans_dir):
+    escribir(scans_dir, 2026, '1000.jpg')
+    resp = admin_client.post('/folios/validar-escaneados', data={'volver': 'escaneos'})
+    assert resp.status_code == 302
+    assert resp.headers['Location'].endswith('/escaneos/subir')
+    assert folio.escaneado is True
+    texto = admin_client.get('/escaneos/subir').get_data(as_text=True)
+    assert 'Validación completada' in texto and '1 folio marcado' in texto
+
+
+def test_reescanear_ignora_volver_desconocido(admin_client, folio, scans_dir):
+    escribir(scans_dir, 2026, '1000.jpg')
+    resp = admin_client.post('/folios/validar-escaneados', data={'volver': 'https://evil.example'})
+    assert resp.status_code == 302
+    assert resp.headers['Location'].endswith('/folios/')
+
+
+def test_reescanear_sin_carpeta_avisa_en_escaneos(admin_client, scans_dir):
+    resp = admin_client.post('/folios/validar-escaneados', data={'volver': 'escaneos'},
+                             follow_redirects=True)
+    assert 'No existe la carpeta de escaneados' in resp.get_data(as_text=True)
+    assert 'Subir Escaneos' in resp.get_data(as_text=True)
