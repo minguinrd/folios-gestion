@@ -30,6 +30,13 @@ from app.services.audit import log_audit
 # (>4300 dígitos) haría crashear el lote por el límite int↔str de CPython.
 NOMBRE_RE = re.compile(r'^(\d{1,10})\.(jpg|jpeg)$', re.IGNORECASE)
 
+# El navegador sube hasta MAX_ARCHIVOS_POR_SUBIDA archivos por tanda, en
+# peticiones de a LOTE_ARCHIVOS (static/js/escaneos_subida.js): cada petición
+# debe caber en MAX_CONTENT_LENGTH (32 MB) y en Werkzeug max_form_parts (1000).
+# MAX_ARCHIVOS_POR_PETICION es el tope duro del servidor por petición.
+MAX_ARCHIVOS_POR_SUBIDA = 2000
+MAX_ARCHIVOS_POR_PETICION = 100
+
 ANIO_DIR_RE = re.compile(r'^\d{4}$')
 TIPO_DIR_RE = re.compile(r'^\d{1,10}$')
 

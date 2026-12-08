@@ -88,6 +88,9 @@ class Config:
     # Tope global: sin él cualquier usuario autenticado puede martillar
     # exports PDF/Excel (CPU/RAM) sin límite.
     RATELIMIT_DEFAULT = os.environ.get('RATELIMIT_DEFAULT', '300 per hour')
+    # Subida de escaneos por lotes: ~40 peticiones por cada 2000 JPG; tiene
+    # límite propio para no consumir el global.
+    ESCANEOS_RATELIMIT = os.environ.get('ESCANEOS_RATELIMIT', '1000 per hour')
     RATELIMIT_HEADERS_ENABLED = True
 
     # CSP en modo solo-reporte (el navegador avisa en consola pero no bloquea):

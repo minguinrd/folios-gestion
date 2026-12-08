@@ -550,3 +550,63 @@ def test_script_migrar_escaneos_simula_por_defecto(app, tipo, scans_dir,
     assert migrar_escaneos.main(['--aplicar']) == 0
     assert 'Movidos: 1' in capsys.readouterr().out
     assert (scans_dir / '2026' / str(tipo.id) / '2000.jpg').exists()
+
+
+# --- Subida por tandas (JSON) -------------------------------------------------
+
+def post_subir_json(client, anio, archivos, tipo=TIPO):
+    data = {'anio': anio, 'tipo': tipo,
+            'archivos': [(BytesIO(SOI + c), n) for n, c in archivos]}
+    return client.post('/escaneos/subir', data=data,
+                       content_type='multipart/form-data',
+                       headers={'Accept': 'application/json'})
+
+
+def test_subir_json_devuelve_reporte(admin_client, folio, scans_dir):
+    resp = post_subir_json(admin_client, folio.anioCert,
+                           [(f'{folio.folio}.jpg', b'x'), ('0.jpg', b'x'), ('malo.txt', b'x')])
+    assert resp.status_code == 200
+    assert resp.is_json
+    datos = resp.get_json()
+    assert datos['marcados'] == 1 and datos['sin_coincidencia'] == 1 and datos['invalidos'] == 1
+    assert [r['estado'] for r in datos['resultados']] == [
+        'marcado', 'sin_coincidencia', 'nombre_invalido']
+
+
+def test_subir_json_error_de_validacion_es_400_json(admin_client, folio):
+    resp = admin_client.post('/escaneos/subir', data={'anio': folio.anioCert, 'tipo': TIPO},
+                             content_type='multipart/form-data',
+                             headers={'Accept': 'application/json'})
+    assert resp.status_code == 400
+    assert 'archivo' in resp.get_json()['error'].lower()
+
+
+def test_subir_rechaza_mas_archivos_que_el_tope_por_peticion(admin_client, folio, scans_dir):
+    from app.services.escaneos import MAX_ARCHIVOS_POR_PETICION
+    archivos = [(f'{n}.jpg', b'x') for n in range(MAX_ARCHIVOS_POR_PETICION + 1)]
+    resp = post_subir_json(admin_client, folio.anioCert, archivos)
+    assert resp.status_code == 400
+    assert str(MAX_ARCHIVOS_POR_PETICION) in resp.get_json()['error']
+    assert not any(scans_dir.rglob('*.jpg'))  # nada se escribe
+
+
+def test_subir_acepta_exactamente_el_tope_por_peticion(admin_client, folio, scans_dir):
+    from app.services.escaneos import MAX_ARCHIVOS_POR_PETICION
+    archivos = [(f'{n}.jpg', b'x') for n in range(MAX_ARCHIVOS_POR_PETICION)]
+    resp = post_subir_json(admin_client, folio.anioCert, archivos)
+    assert resp.status_code == 200
+    assert len(resp.get_json()['resultados']) == MAX_ARCHIVOS_POR_PETICION
+
+
+def test_subir_html_sigue_igual_sin_json(admin_client, folio, scans_dir):
+    resp = post_subir(admin_client, folio.anioCert, [(f'{folio.folio}.jpg', b'x')])
+    assert resp.status_code == 200
+    assert 'text/html' in resp.content_type
+    assert 'reporte-servidor' in resp.get_data(as_text=True)
+
+
+def test_pagina_expone_limites_al_cargador(admin_client):
+    texto = admin_client.get('/escaneos/subir').get_data(as_text=True)
+    assert 'data-max-archivos="2000"' in texto
+    assert 'escaneos_subida.js' in texto
+    assert 'id="progreso-barra"' in texto

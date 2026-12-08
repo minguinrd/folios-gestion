@@ -1,7 +1,9 @@
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileRequired, MultipleFileField
 from wtforms import SelectField, SubmitField
-from wtforms.validators import DataRequired
+from wtforms.validators import DataRequired, ValidationError
+
+from app.services.escaneos import MAX_ARCHIVOS_POR_PETICION
 
 
 class EscaneoForm(FlaskForm):
@@ -21,3 +23,11 @@ class EscaneoForm(FlaskForm):
         FileRequired(message='Seleccione al menos un archivo.'),
     ])
     submit = SubmitField('Subir escaneos')
+
+    def validate_archivos(self, field):
+        # El cargador por lotes del navegador nunca supera este tope; si llega
+        # más es un envío directo (sin JS) que reventaría el límite del request.
+        if len(field.data or []) > MAX_ARCHIVOS_POR_PETICION:
+            raise ValidationError(
+                f'Máximo {MAX_ARCHIVOS_POR_PETICION} archivos por envío. '
+                'Active JavaScript para subir más de a lotes.')

@@ -203,6 +203,7 @@ def test_operador_movil_menu_reducido(navegador, base_url, vigia):
         page = ctx.new_page()
         vigia.vigilar(page)
         login(page, base_url, 'operador')
+        page.wait_for_load_state('networkidle')  # el sondeo de /api/en-linea del dashboard no se aborta al navegar
         page.goto(f'{base_url}/folios/')
         secciones = [s.strip().lower() for s in page.locator('.sidebar-section').all_inner_texts()]
         assert secciones == ['operación']

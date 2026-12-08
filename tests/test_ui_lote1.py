@@ -128,6 +128,9 @@ def test_sincronizacion_fechas_formateadas(admin_client, app):
 
 
 # --- anti doble submit: forms lentos con data-loading ---
+# /escaneos/subir no lleva data-loading: su cargador por tandas
+# (escaneos_subida.js) deshabilita todo el form mientras sube (ver
+# test_pagina_expone_limites_al_cargador y tests/e2e/test_subida_escaneos.py).
 
 
 @pytest.mark.parametrize('ruta', [
@@ -137,7 +140,6 @@ def test_sincronizacion_fechas_formateadas(admin_client, app):
     '/recepcion/importar',
     '/entregas/importar',
     '/devoluciones/importar',
-    '/escaneos/subir',
     '/marca/',
     '/backup/',
     '/sincronizacion/',
