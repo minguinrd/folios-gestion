@@ -1,0 +1,232 @@
+"""Genera las capturas de la guía del ADMINISTRADOR (docs/guia/img/a*.png).
+
+Igual que capturas.py (servidor de demostración sobre SQLite sembrada, nunca
+la base real), pero entra como `admin` y ejecuta acciones reales —crear una
+recepción, un centro, un usuario, subir escaneos— para que la auditoría y los
+listados tengan contenido. Los Excel de ejemplo se generan al vuelo.
+
+    venv/bin/python docs/guia/capturas_admin.py
+"""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from datetime import date
+
+from openpyxl import Workbook
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+RAIZ = os.path.dirname(os.path.dirname(AQUI))
+sys.path.insert(0, AQUI)
+sys.path.insert(0, RAIZ)
+import capturas  # noqa: E402
+from capturas import CLAVE, foto  # noqa: E402
+
+
+def excel(ruta, cabecera, filas):
+    wb = Workbook()
+    ws = wb.active
+    ws.append(cabecera)
+    for f in filas:
+        ws.append(f)
+    wb.save(ruta)
+    return ruta
+
+
+def jpg(ruta):
+    Image.new('RGB', (300, 400), (235, 235, 235)).save(ruta, 'JPEG')
+    return ruta
+
+
+def main():
+    directorio = tempfile.mkdtemp(prefix='guia_admin_')
+    puerto = capturas.puerto_libre()
+    proc = subprocess.Popen([sys.executable, '-m', 'tests.e2e.servidor', str(puerto), directorio],
+                            cwd=RAIZ, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    base = f'http://127.0.0.1:{puerto}'
+    try:
+        for _ in range(150):
+            try:
+                urllib.request.urlopen(base + '/health', timeout=1)
+                break
+            except OSError:
+                time.sleep(0.2)
+        with sync_playwright() as p:
+            nav = p.chromium.launch()
+            ctx = nav.new_context(viewport={'width': 1366, 'height': 820}, locale='es-DO',
+                                  device_scale_factor=1.5)
+            page = ctx.new_page()
+            capturar(page, base, directorio)
+            nav.close()
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+def ir(page, base, ruta):
+    page.goto(base + ruta)
+    page.wait_for_load_state('networkidle')
+
+
+def capturar(page, base, tmp):
+    # --- Entrar como administrador
+    page.goto(f'{base}/auth/login')
+    page.fill('input[name=username]', 'admin')
+    page.fill('input[name=password]', CLAVE)
+    page.click('[type=submit]')
+    page.wait_for_url(re.compile(r'/dashboard/'))
+
+    # 1. Menú de administrador
+    foto(page, 'a01-menu-admin', [('nav .sidebar-section:nth-of-type(1)', 1, 'dentro'),
+                                  ('nav .sidebar-section:nth-of-type(2)', 2, 'dentro'),
+                                  ('nav .sidebar-section:nth-of-type(3)', 3, 'dentro')])
+
+    # 2. Recepción: lista y nueva recepción
+    ir(page, base, '/recepcion/')
+    foto(page, 'a02-recepcion-lista', [('a[href*="export/excel"]', 1, 'abajo'),
+                                       ('a[href$="/recepcion/create"]', 2, 'abajo'),
+                                       ('a[href$="/recepcion/importar"]', 3, 'abajo'),
+                                       ('tbody tr:first-child td:last-child', 4, 'abajo')])
+    ir(page, base, '/recepcion/create')
+    page.fill('[name=anioCert]', '2026')
+    page.select_option('[name=tipoCert]', label='Defunciones')
+    page.fill('[name=folioInicial]', '1200')
+    page.fill('[name=folioFinal]', '1299')
+    page.wait_for_timeout(300)
+    foto(page, 'a03-recepcion-nueva', [('[name=fecha]', 1, 'dentro'), ('[name=anioCert]', 2, 'dentro'),
+                                       ('[name=tipoCert]', 3, 'dentro'), ('[name=folioInicial]', 4, 'dentro'),
+                                       ('[name=folioFinal]', 5, 'dentro'), ('.alert-info', 6, 'dentro'),
+                                       ('[name=submit]', 7, 'abajo')])
+    page.click('[name=submit]')
+    page.wait_for_load_state('networkidle')
+
+    # 3. Importar recepciones: vista previa con una fila válida y otra inválida
+    ir(page, base, '/recepcion/importar')
+    x = excel(os.path.join(tmp, 'recepciones.xlsx'),
+              ['fecha', 'anioCert', 'tipoCert', 'folioInicial', 'folioFinal', 'usuario'],
+              [[date.today(), 2026, 'Nacimientos Nacionales', 1200, 1299, 'admin'],
+               [date.today(), 2026, 'Matrimonios', 1, 100, 'admin'],
+               [date.today(), 2026, 'Defunciones', 1250, 1320, 'admin']])
+    page.set_input_files('[name=archivo]', x)
+    page.click('[name=submit]')
+    page.wait_for_load_state('networkidle')
+    foto(page, 'a04-importar-previa', completa=True)
+
+    # 4. Folios: menú Validar, e importar "digitado" con vista previa
+    ir(page, base, '/folios/')
+    page.click('#menu-validar')
+    page.wait_for_selector('.dropdown-menu.show')
+    foto(page, 'a05-folios-validar', [('#menu-validar', 1, 'abajo'),
+                                      ('.dropdown-menu a[href$="/folios/importar"]', 2, 'dentro'),
+                                      ('.dropdown-menu a[href*="importar-nulos"]', 3, 'dentro'),
+                                      ('#btn-validar-escaneados', 4, 'dentro')])
+    page.keyboard.press('Escape')
+    ir(page, base, '/folios/importar')
+    x = excel(os.path.join(tmp, 'digitados.xlsx'), ['folio', 'anio', 'tipo'],
+              [[1100, 2026, 'Defunciones'], [1101, 2026, 'Defunciones'],
+               [1000, None, None], [9999, 2026, 'Defunciones']])
+    page.set_input_files('[name=archivo]', x)
+    page.click('[name=submit]')
+    page.wait_for_load_state('networkidle')
+    foto(page, 'a06-folios-importar-previa', completa=True)
+
+    # 5. Escaneos: formulario y resultado
+    ir(page, base, '/escaneos/subir')
+    page.select_option('[name=tipo]', label='Defunciones')
+    archivos = [jpg(os.path.join(tmp, '1100.jpg')), jpg(os.path.join(tmp, '1101.jpg')),
+                jpg(os.path.join(tmp, '1102.jpg'))]
+    page.set_input_files('[name=archivos]', archivos)
+    foto(page, 'a07-escaneos', [('[name=anio]', 1, 'dentro'), ('[name=tipo]', 2, 'dentro'),
+                                ('[name=archivos]', 3, 'abajo'), ('[name=submit]', 4, 'abajo')])
+    page.click('[name=submit]')
+    page.wait_for_load_state('networkidle')
+    foto(page, 'a08-escaneos-resultado', completa=True, toast=True)
+
+    # 6. Importar entregas (formato del archivo)
+    ir(page, base, '/entregas/importar')
+    foto(page, 'a09-entregas-importar', [('a[href*="plantilla"]', 1, 'abajo'), ('[name=archivo]', 2, 'abajo')])
+
+    # 7. Centros
+    ir(page, base, '/centros/')
+    foto(page, 'a10-centros-admin', [('a[href$="/centros/create"]', 1, 'abajo'),
+                                     ('a[href$="/centros/importar"]', 2, 'abajo'),
+                                     ('tbody tr:first-child td:last-child', 3, 'abajo')])
+    ir(page, base, '/centros/create')
+    page.fill('[name=name]', 'CPN Sur')
+    page.fill('[name=telefono]', '809-555-0142')
+    page.fill('[name=direccion]', 'Calle Duarte 12, Santiago')
+    foto(page, 'a11-centro-nuevo', [('[name=name]', 1, 'dentro'), ('[name=telefono]', 2, 'dentro'),
+                                    ('[name=direccion]', 3, 'dentro'), ('[name=submit]', 4, 'abajo')])
+    page.click('[name=submit]')
+    page.wait_for_load_state('networkidle')
+    ir(page, base, '/centros/1/objetivos')
+    page.fill('#objetivo_1', '40')
+    foto(page, 'a12-centro-objetivos', [('#objetivo_1', 1, 'dentro'), ('#objetivo_2', 2, 'dentro'),
+                                        ('button:has-text("Guardar objetivos")'.replace(':has-text("Guardar objetivos")', '.btn-primary'), 3, 'abajo')])
+    page.click('.btn-primary')
+    page.wait_for_load_state('networkidle')
+    ir(page, base, '/centros/importar')
+    foto(page, 'a13-centros-importar', [('a[href*="plantilla"]', 1, 'abajo'), ('[name=archivo]', 2, 'abajo')])
+
+    # 8. Tipos de certificado
+    ir(page, base, '/certificados/')
+    foto(page, 'a14-certificados', [('a[href$="/certificados/create"]', 1, 'abajo'),
+                                    ('tbody tr:first-child td:last-child', 2, 'abajo')])
+    ir(page, base, '/certificados/create')
+    page.fill('[name=name]', 'Matrimonios')
+    page.fill('[name=descripcion]', 'Actas de matrimonio civil')
+    foto(page, 'a15-certificado-nuevo', [('[name=name]', 1, 'dentro'), ('[name=descripcion]', 2, 'dentro'),
+                                         ('[name=color]', 3, 'abajo'), ('[name=submit]', 4, 'abajo')])
+
+    # 9. Usuarios y permisos
+    ir(page, base, '/usuarios/create')
+    page.fill('[name=name]', 'María Pérez')
+    page.fill('[name=username]', 'mperez')
+    page.fill('[name=email]', 'mperez@ejemplo.com')
+    page.fill('[name=password]', 'Clave-Maria-2026')
+    page.fill('[name=confirm_password]', 'Clave-Maria-2026')
+    foto(page, 'a16-usuario-nuevo', [('[name=name]', 1, 'dentro'), ('[name=username]', 2, 'dentro'),
+                                     ('[name=password]', 3, 'dentro'), ('[name=rol]', 4, 'dentro'),
+                                     ('[name=submit]', 5, 'abajo')])
+    page.click('[name=submit]')
+    page.wait_for_load_state('networkidle')
+    foto(page, 'a17-usuarios-lista', [('a[href$="/usuarios/create"]', 1, 'abajo'),
+                                      ('tbody tr:nth-child(2) td:nth-child(4)', 2, 'abajo'),
+                                      ('tbody tr:nth-child(2) td:last-child', 3, 'abajo')])
+    ir(page, base, '/permisos/')
+    foto(page, 'a18-permisos-lista', [('tbody tr:nth-child(2) td:last-child', 1, 'abajo')])
+    ir(page, base, '/permisos/2')
+    page.check('#permiso_recepcion_ver')
+    page.check('#permiso_escaneos_subir')
+    foto(page, 'a19-permisos-usuario', [('[name=rol]', 1, 'dentro'), ('[name=activo]', 2, 'dentro'),
+                                        ('#permiso_recepcion_ver', 3, 'arriba'),
+                                        ('#permiso_escaneos_subir', 4, 'arriba')], completa=True)
+
+    # 10. Control: auditoría e inspecciones
+    ir(page, base, '/auditoria/')
+    foto(page, 'a20-auditoria', [('#user_id', 1, 'dentro'), ('#accion', 2, 'dentro'),
+                                 ('#tabla', 3, 'dentro'), ('#tableSearch', 4, 'dentro'),
+                                 ('#auditoria-table', 5, 'arriba')])
+    ir(page, base, '/inspecciones/')
+    foto(page, 'a21-inspecciones', [('.card', 1, 'arriba')])
+
+    # 11. Marca, copias, sincronización
+    ir(page, base, '/marca/')
+    foto(page, 'a22-marca', [('[name=nombre]', 1, 'dentro'), ('[name=institucion]', 2, 'dentro'),
+                             ('[name=logo]', 3, 'abajo'), ('[name=submit]', 4, 'abajo')])
+    ir(page, base, '/backup/')
+    foto(page, 'a23-copias', [('a[href*="descargar"]', 1, 'abajo'), ('[name=archivo]', 2, 'abajo'),
+                              ('[name=submit]', 3, 'abajo')])
+    ir(page, base, '/sincronizacion/')
+    foto(page, 'a24-sincronizacion', [('form[action*="sincronizar"] button', 1, 'abajo'),
+                                      ('[name=activo]', 2, 'dentro'),
+                                      ('[name=frecuencia_minutos]', 3, 'dentro')])
+
+
+if __name__ == '__main__':
+    main()
