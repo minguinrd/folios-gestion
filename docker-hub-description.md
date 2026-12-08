@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.13.1
+    image: m809/folios-gestion:1.14.0
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,22 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.13.1); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.14.0); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
-  'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.13.sql
+  'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.14.0 (**incluye una migración**, se aplica sola al arrancar):
+
+- **Contador de usuarios en línea** en la barra superior, a la izquierda del
+  selector de tema (usuarios con actividad en los últimos 90 s). Migración
+  `0013`: columna `usuarios.ultima_actividad`.
+- **Folios**: *Digitado* y *Escaneado* son filtros propios (Todos/Sí/No),
+  combinables con Estado, y el listado tiene botones **Excel** y **PDF** que
+  exportan los folios filtrados. `?estado=digitado|escaneado` ya no filtra.
 
 Novedades de 1.13.1: el formulario **Nueva devolución** ya no tiene la
 selección por rango (Desde / Hasta); los folios se eligen en la lista. Nueva
@@ -177,7 +186,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.13.1` — versión fija, recomendada en
+- `m809/folios-gestion:1.14.0` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 
