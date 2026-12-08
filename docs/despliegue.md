@@ -319,6 +319,9 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.14.0 a 1.14.1:** sin migración (`pull` + `up -d`). La imagen incluye
+las guías PDF de operador y administrador (ES/EN) en `/app/docs/guia/`.
+
 **De 1.13.x a 1.14.0:** con migración `0013_usuario_ultima_actividad`
 (columna `usuarios.ultima_actividad`), que `app` aplica sola al arrancar
 (`pull` + `up -d`); haga el dump SQL antes (§7). Contador de usuarios en línea

@@ -21,7 +21,10 @@ foliosDB.md
 Dockerfile
 docker-compose.yml
 docker-compose.deploy.yml
-docs/
+docs/*
+!docs/guia/
+docs/guia/*
+!docs/guia/*.pdf
 scans/
 secrets/
 # Copias y dumps de base de datos: nunca dentro de la imagen publicada
