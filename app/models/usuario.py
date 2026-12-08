@@ -16,6 +16,9 @@ class Usuario(UserMixin, db.Model):
     activo = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=utcnow)
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+    # Latido de presencia (UTC naive): lo escribe /api/en-linea cada ~30 s por
+    # pestaña abierta. Sin onupdate de updated_at: no es una edición del usuario.
+    ultima_actividad = db.Column(db.DateTime, nullable=True)
 
     recepciones = db.relationship('RecepcionFolio', backref='usuario', lazy=True)
     entregas = db.relationship('EntregaFolio', backref='usuario', lazy=True)

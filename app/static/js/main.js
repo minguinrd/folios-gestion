@@ -410,6 +410,22 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    // Contador de usuarios en línea (navbar): cada fetch es también el latido
+    // de presencia de esta pestaña; se pausa mientras la pestaña está oculta.
+    const enLineaN = document.getElementById('usuarios-en-linea-n');
+    if (enLineaN) {
+        const latir = function() {
+            if (document.hidden) return;
+            fetch('/api/en-linea')
+                .then(r => (r.ok ? r.json() : Promise.reject()))
+                .then(data => { enLineaN.textContent = String(data.total); })
+                .catch(() => { /* conserva el último valor */ });
+        };
+        latir();
+        setInterval(latir, 30000);
+        document.addEventListener('visibilitychange', latir);
+    }
+
     // Cuenta atrás de la próxima sincronización automática (navbar).
     const timerText = document.getElementById('sync-timer-text');
     const timerBox = document.getElementById('sync-timer');
