@@ -319,6 +319,9 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.14.3 a 1.14.4:** sin migración (`pull` + `up -d`). Anular devolución
+registrada por error (admin; permiso `devoluciones.anular`).
+
 **De 1.14.2 a 1.14.3:** sin migración (`pull` + `up -d`). Botón «Reescanear
 carpetas» en Escaneos.
 
