@@ -319,6 +319,10 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.14.1 a 1.14.2:** sin migración (`pull` + `up -d`). Escaneos sube hasta
+2000 JPG por tandas con barra de avance; `ESCANEOS_RATELIMIT` (default
+`1000 per hour`) ajusta su límite de peticiones.
+
 **De 1.14.0 a 1.14.1:** sin migración (`pull` + `up -d`). La imagen incluye
 las guías PDF de operador y administrador (ES/EN) en `/app/docs/guia/`.
 
