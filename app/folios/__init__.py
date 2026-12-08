@@ -13,6 +13,7 @@ from app.models.folio import Folio
 from app.models.folio_comentario import FolioComentario
 from app.models.tipo_certificado import TipoCertificado
 from app.models.transferencia_folio import TransferenciaFolio
+from app.reportes import respuesta_excel, respuesta_pdf
 from app.services import import_excel
 from app.services.audit import log_audit
 from app.services.escaneos import validar_carpeta
@@ -29,16 +30,22 @@ HEADERS_FOLIO_OPCIONALES = ['anio', 'tipo']
 MAX_PREVIA_MOSTRAR = 200
 
 
-@folios_bp.route('/')
-@login_required
-def index():
-    # tipo_cert se recorre fila a fila en la plantilla: sin esto son +25 queries/página
-    query = Folio.query.options(selectinload(Folio.tipo_cert))
+def _valor_si_no(valor):
+    return valor if valor in ('si', 'no') else None
 
+
+def _filtrar_folios(query):
+    """Aplica los filtros del listado (?anioCert, tipoCert, estado, digitado,
+    escaneado, busqueda) y los devuelve; el listado y sus exports comparten
+    esta función para que un export traiga exactamente lo que se ve."""
     anio = request.args.get('anioCert', type=int)
     tipo = request.args.get('tipoCert', type=int)
     estado = request.args.get('estado')
     busqueda = request.args.get('busqueda', '').strip()[:50]
+    # Banderas independientes del estado ('si'/'no'; otro valor = sin filtrar).
+    # 'no' incluye NULL: la columna es nullable.
+    digitado = _valor_si_no(request.args.get('digitado'))
+    escaneado = _valor_si_no(request.args.get('escaneado'))
 
     if anio:
         query = query.filter_by(anioCert=anio)
@@ -47,15 +54,44 @@ def index():
     if estado:
         if estado == 'nulo':
             query = query.filter_by(nulo=True)
-        elif estado == 'digitado':
-            query = query.filter_by(digitado=True, nulo=False)
-        elif estado == 'escaneado':
-            query = query.filter_by(escaneado=True, nulo=False)
         else:
             query = query.filter_by(estado=estado, nulo=False)
+    for columna, valor in ((Folio.digitado, digitado), (Folio.escaneado, escaneado)):
+        if valor == 'si':
+            query = query.filter(columna.is_(True))
+        elif valor == 'no':
+            query = query.filter(columna.is_not(True))
     if busqueda:
         # Folio.folio es Integer: LIKE directo deprecado (SADeprecationWarning)
         query = query.filter(cast(Folio.folio, String).like(f'%{busqueda}%'))
+    return query, dict(anio=anio, tipo=tipo, estado=estado, busqueda=busqueda,
+                       digitado=digitado, escaneado=escaneado)
+
+
+@folios_bp.route('/export/excel')
+@login_required
+def export_excel():
+    query, filtros = _filtrar_folios(Folio.query)
+    return respuesta_excel(query, filtros['anio'])
+
+
+@folios_bp.route('/export/pdf')
+@login_required
+def export_pdf():
+    query, filtros = _filtrar_folios(Folio.query)
+    volver = url_for('folios.index', **{k: v for k, v in request.args.items() if v})
+    return respuesta_pdf(query, filtros['anio'], volver)
+
+
+@folios_bp.route('/')
+@login_required
+def index():
+    # tipo_cert se recorre fila a fila en la plantilla: sin esto son +25 queries/página
+    query = Folio.query.options(selectinload(Folio.tipo_cert))
+
+    query, filtros = _filtrar_folios(query)
+    anio, tipo, estado, busqueda, digitado, escaneado = (
+        filtros[k] for k in ('anio', 'tipo', 'estado', 'busqueda', 'digitado', 'escaneado'))
 
     page = request.args.get('page', 1, type=int)
     per_page = min(max(request.args.get('per_page', 25, type=int), 1), 200)
@@ -73,6 +109,8 @@ def index():
         current_anio=anio,
         current_tipo=tipo,
         current_estado=estado,
+        current_digitado=digitado,
+        current_escaneado=escaneado,
         current_busqueda=busqueda
     )
 

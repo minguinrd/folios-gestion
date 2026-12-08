@@ -98,7 +98,7 @@ def test_folios_menu_validar_sweetalert_y_modal(pagina, base_url):
     expect(pagina.locator('#statusModal')).to_be_hidden()
     pagina.wait_for_load_state('networkidle')
 
-    pagina.goto(f'{base_url}/folios/?estado=digitado')
+    pagina.goto(f'{base_url}/folios/?digitado=si')
     assert 'Mostrando 1–1 de 1' in pagina.content()
     assert pagina.locator('#limpiar-filtros').is_visible()
     pagina.goto(f'{base_url}/folios/?estado=entregado')

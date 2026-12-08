@@ -212,16 +212,19 @@ def fila_reporte(f):
 @reportes_bp.route('/export/excel')
 @login_required
 def export_excel():
-    from openpyxl import Workbook
-    from openpyxl.styles import Font, Alignment, PatternFill
-    from openpyxl.utils import get_column_letter
-
     anio = request.args.get('anioCert', type=int)
     tipo_id = request.args.get('tipoCert', type=int)
     centro_id = request.args.get('centroId', type=int)
     estado = request.args.get('estado')
+    return respuesta_excel(_build_query(anio, tipo_id, centro_id, estado), anio)
 
-    query = _build_query(anio, tipo_id, centro_id, estado)
+
+def respuesta_excel(query, anio):
+    """Excel de los folios de `query` (lo comparten Reportes y el listado de Folios)."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, Alignment, PatternFill
+    from openpyxl.utils import get_column_letter
+
     query = _add_eager_loading(query)
     folios = _folios_por_lotes(query)
 
@@ -258,14 +261,18 @@ def export_excel():
 @reportes_bp.route('/export/pdf')
 @login_required
 def export_pdf():
-    from weasyprint import HTML
-
     anio = request.args.get('anioCert', type=int)
     tipo_id = request.args.get('tipoCert', type=int)
     centro_id = request.args.get('centroId', type=int)
     estado = request.args.get('estado')
+    return respuesta_pdf(_build_query(anio, tipo_id, centro_id, estado), anio,
+                         url_for('reportes.index'))
 
-    query = _build_query(anio, tipo_id, centro_id, estado)
+
+def respuesta_pdf(query, anio, volver):
+    """PDF de los folios de `query`; si excede el tope redirige a `volver`."""
+    from weasyprint import HTML
+
     # WeasyPrint arma todo el documento en memoria: decenas de miles de filas
     # superan el timeout de gunicorn (120 s) y la RAM del worker.
     maximo = current_app.config.get('REPORTE_PDF_MAX_FILAS', 5000)
@@ -273,7 +280,7 @@ def export_pdf():
     if total > maximo:
         flash(f'El reporte tiene {total} folios y el PDF admite hasta {maximo}. '
               'Aplique más filtros o descargue el Excel.', 'warning')
-        return redirect(url_for('reportes.index'))
+        return redirect(volver)
     query = _add_eager_loading(query)
     folios = query.order_by(Folio.folio, Folio.id).all()
 

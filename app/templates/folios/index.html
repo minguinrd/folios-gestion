@@ -10,6 +10,17 @@
         <i class="fas fa-file-alt me-2 text-primary"></i>Folios
     </h4>
     <div class="d-flex gap-2 flex-wrap">
+        {# Exportan lo que se ve: llevan los filtros activos #}
+        <div class="btn-group">
+            <a href="{{ url_for('folios.export_excel', **request.args.to_dict()) }}"
+               id="exportExcel" class="btn btn-success">
+                <i class="fas fa-file-excel me-1" aria-hidden="true"></i>Excel
+            </a>
+            <a href="{{ url_for('folios.export_pdf', **request.args.to_dict()) }}"
+               id="exportPdf" class="btn btn-danger">
+                <i class="fas fa-file-pdf me-1" aria-hidden="true"></i>PDF
+            </a>
+        </div>
         {# Las tres validaciones van en un solo menú: antes eran cuatro botones del mismo peso #}
         {% if puede('folios.importar') or puede('escaneos.subir') %}
         <div class="dropdown">
@@ -87,9 +98,23 @@
                     <option value="entregado" {% if current_estado == 'entregado' %}selected{% endif %}>Entregado</option>
                     <option value="devuelto" {% if current_estado == 'devuelto' %}selected{% endif %}>Devuelto</option>
                     <option value="perdido" {% if current_estado == 'perdido' %}selected{% endif %}>Perdido</option>
-                    <option value="digitado" {% if current_estado == 'digitado' %}selected{% endif %}>Digitado</option>
-                    <option value="escaneado" {% if current_estado == 'escaneado' %}selected{% endif %}>Escaneado</option>
                     <option value="nulo" {% if current_estado == 'nulo' %}selected{% endif %}>Nulo</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold" for="digitado">Digitado</label>
+                <select id="digitado" name="digitado" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    <option value="si" {% if current_digitado == 'si' %}selected{% endif %}>Sí</option>
+                    <option value="no" {% if current_digitado == 'no' %}selected{% endif %}>No</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold" for="escaneado">Escaneado</label>
+                <select id="escaneado" name="escaneado" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    <option value="si" {% if current_escaneado == 'si' %}selected{% endif %}>Sí</option>
+                    <option value="no" {% if current_escaneado == 'no' %}selected{% endif %}>No</option>
                 </select>
             </div>
             <div class="col-md-3">
