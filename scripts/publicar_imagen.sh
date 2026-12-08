@@ -2,7 +2,7 @@
 # Publica la imagen de la versión actual en Docker Hub y actualiza la
 # descripción del repositorio, en un solo paso.
 #
-#   DOCKERHUB_USERNAME=... DOCKERHUB_TOKEN=... scripts/publicar_imagen.sh
+#   scripts/publicar_imagen.sh   (credenciales: entorno o ~/.config/folios-gestion/dockerhub.env)
 #
 # Antes de construir comprueba:
 #   - árbol de trabajo limpio y HEAD ya subido a origin (la imagen sale del
@@ -15,6 +15,17 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+# Credenciales: el entorno manda; si faltan, se leen de un archivo privado
+# FUERA del repo (default ~/.config/folios-gestion/dockerhub.env, chmod 600).
+# Nunca de ~/.docker/config.json.
+CRED_FILE="${DOCKERHUB_ENV_FILE:-$HOME/.config/folios-gestion/dockerhub.env}"
+if { [ -z "${DOCKERHUB_USERNAME:-}" ] || [ -z "${DOCKERHUB_TOKEN:-}" ]; } && [ -f "$CRED_FILE" ]; then
+    [ "$(stat -c %a "$CRED_FILE")" = "600" ] \
+        || { echo "[publicar] ERROR: $CRED_FILE debe tener permisos 600" >&2; exit 1; }
+    set -a; . "$CRED_FILE"; set +a
+    echo "[publicar] Credenciales de Docker Hub leídas de $CRED_FILE"
+fi
 
 REPO="${DOCKERHUB_REPO:-m809/folios-gestion}"
 VERSION="$(tr -d '[:space:]' < VERSION)"
