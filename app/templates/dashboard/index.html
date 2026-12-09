@@ -1,4 +1,6 @@
 {% extends 'base.html' %}
+{% from 'components/filtro_anio.html' import filtro_anio %}
+{% from 'components/pagination.html' import boton_limpiar %}
 
 {% block title %}Dashboard{% endblock %}
 
@@ -7,7 +9,41 @@
     <h4 class="fw-bold mb-0">
         <i class="fas fa-tachometer-alt me-2 text-primary" aria-hidden="true"></i>Dashboard
     </h4>
-    <span class="text-muted">Año: {{ year }}</span>
+    <span class="text-muted" id="dashboard-alcance">{% if year %}Año: {{ year }}{% else %}Todos los años{% endif %}{% if tipo_nombre %} · {{ tipo_nombre }}{% endif %}{% if centro_nombre %} · {{ centro_nombre }}{% endif %}</span>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3 align-items-end">
+            {{ filtro_anio(anios, year, 'col-md-2') }}
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="tipoCert">Tipo de certificado</label>
+                <select id="tipoCert" name="tipoCert" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for t in tipos %}
+                        <option value="{{ t.id }}"{% if current_tipo == t.id %} selected{% endif %}>{{ t.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="centroId">Centro de Salud</label>
+                <select id="centroId" name="centroId" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for c in centros %}
+                        <option value="{{ c.id }}" {% if current_centro == c.id %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-fill">
+                        <i class="fas fa-search me-1"></i>Filtrar
+                    </button>
+                    {{ boton_limpiar(url_for('dashboard.index')) }}
+                </div>
+            </div>
+        </form>
+    </div>
 </div>
 
 {% set kpi_list = [
@@ -42,9 +78,15 @@
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
         <h6 class="mb-0 fw-semibold">
-            <i class="fas fa-chart-line me-2 text-primary" aria-hidden="true"></i>Tendencia mensual
+            <i class="fas fa-chart-line me-2 text-primary" aria-hidden="true"></i>{{ 'Tendencia mensual' if year else 'Tendencia anual' }}
         </h6>
-        <span class="text-muted small">Entregas y devoluciones — {{ year }}</span>
+        <div class="d-flex align-items-center gap-3">
+            <span class="text-muted small">{{ year or 'Todos los años' }}{% if tipo_nombre %} — {{ tipo_nombre }}{% endif %}{% if centro_nombre %} — {{ centro_nombre }}{% endif %}</span>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Qué mostrar en el gráfico" id="tendencia-metrica">
+                <button type="button" class="btn btn-outline-primary active" data-metrica="entregas" aria-pressed="true">Entregas</button>
+                <button type="button" class="btn btn-outline-primary" data-metrica="devoluciones" aria-pressed="false">Devoluciones</button>
+            </div>
+        </div>
     </div>
     <div class="card-body">
         <div id="tendencia-cargando" class="text-center py-5" role="status">
@@ -56,7 +98,7 @@
         </div>
         <div id="tendencia-wrap" style="display:none; position:relative; height:320px;">
             <canvas id="tendenciaChart" role="img"
-                    aria-label="Gráfico de líneas: entregas y devoluciones por mes del año {{ year }}"></canvas>
+                    aria-label="Gráfico de entregas por tipo de certificado {{ 'por mes del año ' ~ year if year else 'por año' }}{% if centro_nombre %}, {{ centro_nombre }}{% endif %}"></canvas>
         </div>
     </div>
 </div>
@@ -222,7 +264,7 @@
         }
         kpiModalInstancia.show();
 
-        fetch("{{ url_for('dashboard.folios_por_tipo') }}?filter=" + encodeURIComponent(filtro))
+        fetch("{{ url_for('dashboard.folios_por_tipo') }}?{{ qs_desglose|safe }}&filter=" + encodeURIComponent(filtro))
             .then(r => {
                 if (!r.ok) throw new Error('HTTP ' + r.status);
                 return r.json();
@@ -271,7 +313,7 @@
             errorEl.style.display = 'block';
         }
 
-        fetch("{{ url_for('dashboard.tendencia') }}?anio={{ year }}")
+        fetch("{{ url_for('dashboard.tendencia') }}?{{ qs_tendencia|safe }}")
             .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
             .then(data => {
                 if (typeof Chart === 'undefined') { fallar(); return; }
@@ -282,31 +324,42 @@
                 Chart.defaults.color = oscuro ? '#94A3B8' : '#475569';
                 Chart.defaults.borderColor = oscuro ? '#1E293B' : '#E2E8F0';
 
-                new Chart(document.getElementById('tendenciaChart'), {
-                    type: 'line',
-                    data: {
-                        labels: data.etiquetas,
-                        datasets: [
-                            {
-                                label: 'Entregas',
-                                data: data.entregas,
-                                borderColor: '#1E40AF',
-                                backgroundColor: 'rgba(30, 64, 175, 0.12)',
-                                fill: true,
-                                tension: 0.3,
-                                pointRadius: 3
-                            },
-                            {
-                                label: 'Devoluciones',
-                                data: data.devoluciones,
-                                borderColor: '#198754',
-                                backgroundColor: 'rgba(25, 135, 84, 0.12)',
-                                fill: true,
-                                tension: 0.3,
-                                pointRadius: 3
-                            }
-                        ]
-                    },
+                const porAnio = data.agrupacion === 'anio';
+                const canvas = document.getElementById('tendenciaChart');
+                const etiquetaTotal = 'Total';
+
+                // Una serie por tipo (con el color del tipo) y el total en línea punteada.
+                function datasets(metrica) {
+                    const tipos = (data.por_tipo || []).map(function (t) {
+                        const hex = /^#[0-9a-f]{6}$/i.test(t.color);
+                        return {
+                            label: t.nombre,
+                            data: t[metrica],
+                            type: porAnio ? 'bar' : 'line',
+                            borderColor: t.color,
+                            backgroundColor: porAnio ? t.color : (hex ? t.color + '1F' : t.color),
+                            tension: 0.3,
+                            pointRadius: 3
+                        };
+                    });
+                    tipos.push({
+                        label: etiquetaTotal,
+                        data: data[metrica],
+                        type: 'line',
+                        borderColor: Chart.defaults.color,
+                        backgroundColor: Chart.defaults.color,
+                        borderDash: [6, 4],
+                        borderWidth: 2,
+                        fill: false,
+                        tension: 0.3,
+                        pointRadius: 2
+                    });
+                    return tipos;
+                }
+
+                const grafico = new Chart(canvas, {
+                    type: porAnio ? 'bar' : 'line',
+                    data: { labels: data.etiquetas, datasets: datasets('entregas') },
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
@@ -316,6 +369,22 @@
                             y: { beginAtZero: true, ticks: { precision: 0 } }
                         }
                     }
+                });
+
+                // Entregas / Devoluciones: mismas series por tipo, otra métrica.
+                document.querySelectorAll('#tendencia-metrica [data-metrica]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        const metrica = btn.dataset.metrica;
+                        grafico.data.datasets = datasets(metrica);
+                        grafico.update();
+                        document.querySelectorAll('#tendencia-metrica [data-metrica]').forEach(function (b) {
+                            const activo = b === btn;
+                            b.classList.toggle('active', activo);
+                            b.setAttribute('aria-pressed', activo ? 'true' : 'false');
+                        });
+                        canvas.setAttribute('aria-label',
+                            canvas.getAttribute('aria-label').replace(/de (entregas|devoluciones)/, 'de ' + metrica));
+                    });
                 });
             })
             .catch(fallar);

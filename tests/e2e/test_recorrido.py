@@ -53,6 +53,19 @@ def test_dashboard_grafico_y_modal_kpi(pagina, base_url):
     pagina.wait_for_load_state('networkidle')
     assert pagina.evaluate("!!(window.Chart && Chart.getChart(document.getElementById('tendenciaChart')))")
 
+    # Una serie por tipo de certificado y el total al final; el botón cambia la métrica.
+    datasets = "Chart.getChart(document.getElementById('tendenciaChart')).data.datasets"
+    entregas = pagina.evaluate(f"{datasets}.map(d => [d.label, d.data.reduce((a, b) => a + b, 0)])")
+    assert entregas[-1][0] == 'Total' and len(entregas) >= 2, entregas
+    assert entregas[-1][1] == sum(n for _, n in entregas[:-1]), 'el total no suma los tipos'
+    pagina.click('#tendencia-metrica [data-metrica="devoluciones"]')
+    assert pagina.get_attribute('#tendencia-metrica [data-metrica="devoluciones"]', 'aria-pressed') == 'true'
+    assert pagina.get_attribute('#tendencia-metrica [data-metrica="entregas"]', 'aria-pressed') == 'false'
+    devoluciones = pagina.evaluate(f"{datasets}.map(d => [d.label, d.data.reduce((a, b) => a + b, 0)])")
+    assert devoluciones != entregas, 'el gráfico no cambió de métrica'
+    assert devoluciones[-1][0] == 'Total'
+    pagina.click('#tendencia-metrica [data-metrica="entregas"]')
+
     pagina.click('.kpi-card[data-kpi="entregado"]')
     expect(pagina.locator('#kpiModal')).to_be_visible()
     pagina.wait_for_timeout(500)  # Bootstrap ignora Escape durante la animación de apertura
