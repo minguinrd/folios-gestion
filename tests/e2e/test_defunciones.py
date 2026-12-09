@@ -1,0 +1,66 @@
+"""Captura rápida de datos de defunción en Chromium: teclado, bloqueo de nulos.
+
+Usa los datos de tests/e2e/servidor.py: Defunciones con captura activada,
+folio 1040 nulo, 1100 disponible.
+"""
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+from tests.e2e.servidor import CLAVE
+
+pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture(scope='module')
+def pagina(navegador, vigia, base_url):
+    ctx = navegador.new_context(viewport={'width': 1366, 'height': 900}, locale='es-DO')
+    page = ctx.new_page()
+    vigia.vigilar(page)
+    page.goto(f'{base_url}/auth/login')
+    page.fill('input[name=username]', 'operador')
+    page.fill('input[name=password]', CLAVE)
+    page.click('[type=submit]')
+    page.wait_for_url(re.compile(r'/dashboard/'))
+    page.wait_for_load_state('networkidle')
+    yield page
+    ctx.close()
+
+
+@pytest.fixture(autouse=True)
+def _captura_si_falla(request, pagina):
+    request.node._pagina_e2e = pagina
+
+
+def test_captura_por_teclado(pagina, base_url):
+    pagina.goto(f'{base_url}/defunciones/capturar')
+    expect(pagina.locator('#captura-folio')).to_be_focused()
+    pagina.keyboard.type('1100')
+    pagina.keyboard.press('Enter')
+    expect(pagina.locator('#captura-panel')).to_contain_text('Defunciones')
+    expect(pagina.locator('#captura-edad')).to_be_focused()
+    pagina.keyboard.type('67')
+    pagina.keyboard.press('s')
+    expect(pagina.locator('#captura-p14-si')).to_be_checked()
+    pagina.keyboard.press('Enter')
+    expect(pagina.locator('#captura-recientes')).to_contain_text('1100')
+    expect(pagina.locator('#captura-folio')).to_be_focused()
+    expect(pagina.locator('#captura-folio')).to_have_value('')
+
+    pagina.wait_for_load_state('networkidle')
+    pagina.goto(f'{base_url}/defunciones/?busqueda=1100')
+    fila = pagina.locator('tr[data-folio="1100"]')
+    expect(fila).to_contain_text('67')
+    expect(fila).to_contain_text('operador')
+
+
+def test_folio_nulo_bloqueado(pagina, base_url):
+    pagina.wait_for_load_state('networkidle')
+    pagina.goto(f'{base_url}/defunciones/capturar')
+    pagina.fill('#captura-folio', '1040')
+    pagina.press('#captura-folio', 'Enter')
+    expect(pagina.locator('#captura-bloqueo')).to_contain_text('Folio nulo')
+    expect(pagina.locator('#captura-edad')).to_be_disabled()
+    expect(pagina.locator('#captura-guardar')).to_be_disabled()
+    pagina.wait_for_load_state('networkidle')

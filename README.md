@@ -283,6 +283,7 @@ curl -fsX POST -H "X-Sync-Token: $SHEET_SYNC_TOKEN" \
 | Dashboard | `/dashboard` | KPIs y gráficas |
 | Recepción | `/recepcion` | Registrar, editar y eliminar rangos de folios (grants `recepcion.crear`, `recepcion.ver`, `recepcion.gestionar`) |
 | Folios | `/folios` | Listar y gestionar folios; detalle con comentarios; importar digitado o marcar nulos desde Excel (plantilla `folio, anio, tipo`; un número que coincide con varios folios sin año/tipo queda "Ambiguo" y no se marca) |
+| Datos de defunción | `/defunciones` | Edad (años) y pregunta 14 (Sí/No) de los folios de tipos con «Captura datos de defunción» (se activa en Certificados; la migración 0014 la enciende solo para *Defunciones*). Captura rápida por teclado (`defunciones.capturar`, default operador), importación Excel `folio, edad, pregunta14 [, anio, tipo]` (`defunciones.importar`, default admin) y listado con Excel/PDF. Los folios **nulos** se bloquean |
 | Entregas | `/entregas` | Asignar folios a centros |
 | Devoluciones | `/devoluciones` | Registrar devoluciones |
 | Reportes | `/reportes` | Exportar PDF/Excel |

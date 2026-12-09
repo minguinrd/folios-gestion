@@ -663,9 +663,10 @@ body {
 
     /* Escritorio (sin pantalla táctil): menú más compacto para que las tres
        secciones del admin entren en ~900 px de alto sin desplazar. En móvil
-       se mantienen los ~44 px de alto táctil (media query de arriba). */
+       se mantienen los ~44 px de alto táctil (media query de arriba).
+       0.37rem: con «Datos de defunción» son 17 ítems de admin. */
     .sidebar .nav-link {
-        padding: 0.42rem 1rem;
+        padding: 0.37rem 1rem;
     }
 
     .sidebar .nav-item.mb-1 {

@@ -173,3 +173,36 @@ Antes de empezar: `ui-consistency:finding-patterns` (y `planning`) sobre página
 - [ ] **Step 3:** Implementar tarjeta "Datos de defunción" (solo lectura) y seeds e2e; documentar en AGENTS.md (Architecture: `defunciones/`; Gotcha: bandera por tipo, bloqueo nulo, tabla en `TABLAS_ORDEN`, migración 0014) y README.
 - [ ] **Step 4:** `venv/bin/python -m pytest` y `venv/bin/python -m pytest -m e2e` → PASS (correr `test_recorrido` entero; si el seed cambió conteos, actualizarlo en este commit).
 - [ ] **Step 5:** Commit `feat(defunciones): datos en detalle del folio, e2e y docs`.
+
+---
+
+## UI checklists (ui-consistency:finding-patterns, read 2026-12-09)
+
+Theme: Bootstrap 5.3 utilities + `var(--bs-*)` (light/dark via `data-bs-theme`); no literal colours/sizes in new markup. Scripts: external file in `static/js/`, loaded in `{% block extra_js %}` (as `escaneos/subir.html`); `main.js` already adds `X-CSRFToken` to every `fetch` (shared piece); messages from JS via `AppToast.mostrar(msg, tipo)` (shared piece, 4 callers).
+
+**Capturar** against form page (sub-page of a section with a single card form) — from `entregas/create.html`, chosen (level 7: newest form page with a JS-assisted panel); family = sub-pages with `block migas`, 24 of 42 templates.
+- [ ] migas — `migas([('Datos de defunción', url_for('defunciones.index')), ('Capturar', none)])` — 24 of 24 sub-pages; section index pages carry none (18 of 18)
+- [ ] page header — `d-flex justify-content-between … mb-4`, `h4.fw-bold.mb-0` with `fas … me-2 text-primary` icon, "Volver" `btn-outline-secondary` on the right — 39 files
+- [ ] content — `row justify-content-center > col-lg-10 > card border-0 shadow-sm > card-body p-4` — 37 files
+- [ ] fields — `form-label fw-semibold` label + `form-control`/`form-select`, errors `text-danger small mt-1 role=alert` under the field — entregas/certificados/importar (all form pages)
+- [ ] folio panel — `alert alert-light border small role=status aria-live=polite` like the sugeridos panel; nulo block = `alert alert-danger` + `<fieldset disabled>` — reference's panel (mechanism)
+- [ ] estado shown with `estado_badge` / `nulo_badge` from `components/estados.html` — shared piece, 3 files
+- [ ] submit — `btn btn-primary` inside the form, right-aligned `d-flex justify-content-end gap-2` — certificados/entregas
+- [ ] request failure / success from JS — `AppToast.mostrar` — shared piece, not a new alert box
+- [ ] not copied from entregas/create: Tom-select/range selection, sugeridos fetch, its title text
+
+**Importar** against import page — from `folios/importar.html` (named in spec), 5 members of 5 (`*/importar.html`).
+- [ ] header actions — "Descargar plantilla" `btn-outline-success` + "Volver" — 5 of 5
+- [ ] help paragraph `text-muted mb-3` with `<code>` column names, upload form `enctype=multipart/form-data data-loading`, submit `btn btn-primary w-100` in `col-md-4` — 5 of 5
+- [ ] preview — summary `alert alert-info|alert-danger role=status`, `table table-sm align-middle` + `thead.table-light`, `max_mostrar` cap, error as `badge bg-danger` — 5 of 5
+- [ ] row result badges — `bg-success` Nuevo, `bg-warning text-dark` Sobrescribe, `bg-secondary` Sin cambios (the family uses success/secondary for act/no-op; warning for overwrite is new — report as new)
+- [ ] confirm — hidden `csrf_token` + `payload`, "Cancelar" outline-secondary + "Confirmar importación" `btn-success` — 5 of 5
+
+**Listado** (`defunciones.index`) against section list page — from `folios/index.html`, chosen (level 7: closest kind, same data); members: index pages with `render_conteo` 3 of 18.
+- [ ] no migas (section index) — 18 of 18
+- [ ] header actions — `btn-group` Excel `btn-success` / PDF `btn-danger` carrying `request.args` — 5 files; Capturar `btn-primary`, Importar `btn-outline-primary`, shown via `puede()`
+- [ ] filters — card with `form method=GET row g-3 align-items-end`, `form-label small fw-semibold`, `form-select form-select-sm`, Filtrar `btn-primary btn-sm` + `boton_limpiar` — 4 files
+- [ ] `render_conteo(pagination)` above table, `render_pagination` below — 3 of 3
+- [ ] table — `table table-hover align-middle mb-0` in `card-body p-0`; folio cell links to `folios.details` `fw-bold text-decoration-none`; tipo badge with tipo colour; `estado_badge`, `nulo_badge`, Sí/No via `marca_si_no`
+- [ ] empty — `td colspan text-center text-muted py-4` with `fa-2x mb-2 d-block` icon — folios/index
+- [ ] not copied: its Validar dropdown, transferencias button, edit-state modal

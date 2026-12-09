@@ -30,8 +30,8 @@ def sembrar(db):
     admin.set_password(CLAVE)
     op = Usuario(name='Operador E2E', username='operador', email='o@e2e.local', rol='operador', activo=True)
     op.set_password(CLAVE)
-    tipos = [TipoCertificado(name=n, color=c, activo=True) for n, c in
-             (('Defunciones', '#1E40AF'), ('Nacimientos Nacionales', '#198754'))]
+    tipos = [TipoCertificado(name=n, color=c, activo=True, captura_defuncion=(n == 'Defunciones'))
+             for n, c in (('Defunciones', '#1E40AF'), ('Nacimientos Nacionales', '#198754'))]
     centros = [Centro(name=n, activo=True) for n in ('Hospital Central', 'CPN Norte', 'Clínica Sur')]
     db.session.add_all([admin, op] + tipos + centros)
     db.session.flush()
