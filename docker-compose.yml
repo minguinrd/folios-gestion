@@ -67,6 +67,10 @@ services:
       MYSQL_DATABASE: "${DB_NAME:?DB_NAME falta en .env}"
       MYSQL_USER: "${DB_USER:?DB_USER falta en .env}"
       MYSQL_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD falta en .env}"
+    # Acceso desde la LAN (DBeaver, etc.). Para limitarlo a esta máquina:
+    # DB_PUBLISH_BIND=127.0.0.1 en .env.
+    ports:
+      - "${DB_PUBLISH_BIND:-0.0.0.0}:${DB_PUBLISH_PORT:-3306}:3306"
     volumes:
       - mariadb_data:/var/lib/mysql
     healthcheck:
