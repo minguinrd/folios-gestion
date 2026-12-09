@@ -8,10 +8,12 @@
 #   - árbol de trabajo limpio y HEAD ya subido a origin (la imagen sale del
 #     mismo código que está en GitHub);
 #   - VERSION citado en README, docker-compose.deploy.yml y
-#     docker-hub-description.md (la doc no queda en la versión anterior).
+#     docker-hub-description.md (la doc no queda en la versión anterior), y la
+#     entrada «Novedades de <VERSION>» en la descripción de Hub.
 # Luego construye <repo>:<VERSION> y :latest, los sube, verifica que ambos
 # tags apunten al mismo digest y sube la descripción (scripts/dockerhub_descripcion.py).
 # Sin token, publica la imagen y avisa que la descripción quedó pendiente.
+# Al final actualiza también la descripción («About») del repo en GitHub con `gh`.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -44,6 +46,9 @@ for archivo in README.md docker-compose.deploy.yml docker-hub-description.md; do
     grep -q "$VERSION" "$archivo" || fallar "$archivo no menciona la versión $VERSION"
 done
 
+grep -q "Novedades de $VERSION" docker-hub-description.md \
+    || fallar "docker-hub-description.md no tiene la entrada «Novedades de $VERSION»"
+
 if docker buildx imagetools inspect "$REPO:$VERSION" >/dev/null 2>&1; then
     fallar "$REPO:$VERSION ya existe en Docker Hub: suba VERSION antes de publicar"
 fi
@@ -68,3 +73,9 @@ else
     echo "[publicar] AVISO: sin DOCKERHUB_USERNAME/DOCKERHUB_TOKEN; la descripción de" \
          "Docker Hub NO se actualizó. Ejecute luego: scripts/dockerhub_descripcion.py" >&2
 fi
+
+# Descripción del repo en GitHub (mismo texto fuente que Hub: scripts/descripciones.py).
+# No aborta: la imagen ya está publicada; si `gh` falla se avisa y se puede repetir.
+python3 scripts/github_descripcion.py \
+    || echo "[publicar] AVISO: la descripción de GitHub NO se actualizó." \
+            "Ejecute luego: scripts/github_descripcion.py" >&2

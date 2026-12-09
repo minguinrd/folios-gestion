@@ -27,9 +27,9 @@ ARCHIVO = RAIZ / 'docker-hub-description.md'
 REPO_DEFAULT = 'm809/folios-gestion'
 API = 'https://hub.docker.com/v2'
 
-# Docker Hub limita la descripción corta a 100 caracteres.
-DESCRIPCION_CORTA = ('Seguimiento de folios de certificados de salud: recepción, '
-                     'entregas, devoluciones y reportes.')
+# Docker Hub limita la descripción corta a 100 caracteres. El texto vive en
+# scripts/descripciones.py, compartido con la descripción de GitHub.
+from descripciones import HUB_CORTA as DESCRIPCION_CORTA
 MAX_CORTA = 100
 MAX_LARGA = 25000
 

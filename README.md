@@ -118,6 +118,8 @@ pip install -r requirements.txt
 
 # Iniciar MariaDB (requiere Docker o instalación local)
 docker compose up -d db
+# El compose de desarrollo publica MariaDB en el puerto 3306 (accesible desde la LAN).
+# Para limitarlo a esta máquina: DB_PUBLISH_BIND=127.0.0.1 en .env
 
 # Inicializar base de datos
 python3 init_db.py
@@ -190,7 +192,7 @@ el esquema **ya tiene**: stamp a `0001_baseline` haría que `0004` falle con el
 mismo error si `sync_config` ya existe. Respalde y elija la revisión por las
 tablas presentes (`sync_config` → ≥0004, `permiso_usuarios` → ≥0005,
 `marca_config` → ≥0006, `folio_comentarios` → ≥0007,
-`transferencia_folios` → ≥0008; el CHECK `ck_folios_estado` → ≥0009; `centro_objetivos` → ≥0010; columna `marca_config.institucion` → ≥0011):
+`transferencia_folios` → ≥0008; el CHECK `ck_folios_estado` → ≥0009; `centro_objetivos` → ≥0010; columna `marca_config.institucion` → ≥0011; `entrega_folios.recibidoPor` → ≥0012; `usuarios.ultima_actividad` → ≥0013; tabla `defuncion_datos` → ≥0014):
 
 ```bash
 # 1) Respaldo antes de tocar alembic_version
@@ -199,13 +201,13 @@ docker compose exec db mariadb-dump -u"$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" > b
 # 2) ¿Qué tablas hay y cuántas filas tiene alembic_version?
 docker compose exec db mariadb -u"$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" -e 'SHOW TABLES; SELECT * FROM alembic_version;'
 
-# 3) Stamp a esa revisión (create_all con los modelos actuales → 0011) y subir
-FLASK_APP=run.py flask db stamp 0011_marca_institucion
+# 3) Stamp a esa revisión (create_all con los modelos actuales → 0014) y subir
+FLASK_APP=run.py flask db stamp 0014_datos_defuncion
 FLASK_APP=run.py flask db upgrade      # aplica solo lo que falta
 FLASK_APP=run.py flask db check        # debe quedar limpio
 ```
 
-Revisions: `0001_baseline` (esquema original) → `0002_integrity` (constraints únicos) → `0003_indexes` (índices compuestos de consulta: `(anioCert, estado, nulo)`, `(tipoCert_id, anioCert)` y `audit_logs.fecha`; elimina los índices de una sola columna que quedan subsumidos) → `0004_sync_config` (tabla `sync_config`: estado y frecuencia de la sincronización a Google Sheets) → `0005_permisos_usuario` (tabla `permiso_usuarios`: permisos granulares por usuario, FK a `usuarios` con CASCADE) → `0006_marca_config` (tabla `marca_config`: nombre/subtítulo de la app + logo y favicon como BLOB) → `0007_folio_comentarios` (tabla `folio_comentarios`: historial de comentarios con autor en el detalle de folio) → `0008_transferencias` (tabla `transferencia_folios`: transferencia de folios entregados entre centros de salud con motivo obligatorio y seguimiento) → `0009_estado_check_fechas` (CHECK `ck_folios_estado` sobre `folios.estado` + índices `entrega_folios.fechaEntrega` y `devolucion_folios.fechaDevolucion`; aborta con la lista de valores si hay estados fuera de catálogo — corríjalos con `UPDATE` y repita) → `0010_centro_objetivos` (tabla `centro_objetivos`: existencia objetivo manual por centro y tipo para la cantidad sugerida) → `0011_marca_institucion` (columnas `institucion` y `departamento` en `marca_config`; NULL = texto por defecto).
+Revisions: `0001_baseline` (esquema original) → `0002_integrity` (constraints únicos) → `0003_indexes` (índices compuestos de consulta: `(anioCert, estado, nulo)`, `(tipoCert_id, anioCert)` y `audit_logs.fecha`; elimina los índices de una sola columna que quedan subsumidos) → `0004_sync_config` (tabla `sync_config`: estado y frecuencia de la sincronización a Google Sheets) → `0005_permisos_usuario` (tabla `permiso_usuarios`: permisos granulares por usuario, FK a `usuarios` con CASCADE) → `0006_marca_config` (tabla `marca_config`: nombre/subtítulo de la app + logo y favicon como BLOB) → `0007_folio_comentarios` (tabla `folio_comentarios`: historial de comentarios con autor en el detalle de folio) → `0008_transferencias` (tabla `transferencia_folios`: transferencia de folios entregados entre centros de salud con motivo obligatorio y seguimiento) → `0009_estado_check_fechas` (CHECK `ck_folios_estado` sobre `folios.estado` + índices `entrega_folios.fechaEntrega` y `devolucion_folios.fechaDevolucion`; aborta con la lista de valores si hay estados fuera de catálogo — corríjalos con `UPDATE` y repita) → `0010_centro_objetivos` (tabla `centro_objetivos`: existencia objetivo manual por centro y tipo para la cantidad sugerida) → `0011_marca_institucion` (columnas `institucion` y `departamento` en `marca_config`; NULL = texto por defecto) → `0012_entrega_recibido_por` (columna `entrega_folios.recibidoPor`: nombre de quien recibe la entrega) → `0013_usuario_ultima_actividad` (columna `usuarios.ultima_actividad`: latido de presencia del contador de usuarios en línea) → `0014_datos_defuncion` (tabla `defuncion_datos` y bandera `tipo_certificados.capturaDefuncion`, activa solo en *Defunciones*).
 
 **Antes de `0002` en una BD con datos**, compruebe que no haya duplicados (el ALTER fallará si los hay):
 
@@ -280,22 +282,32 @@ curl -fsX POST -H "X-Sync-Token: $SHEET_SYNC_TOKEN" \
 
 | Módulo | Ruta | Descripción |
 |--------|------|-------------|
-| Dashboard | `/dashboard` | KPIs y gráficas |
+| Dashboard | `/dashboard` | KPIs, desglose por tipo y tendencia de entregas/devoluciones (una serie por tipo de certificado; botón Entregas/Devoluciones). Filtros por año (defecto: año en curso), centro de salud y tipo de certificado |
 | Recepción | `/recepcion` | Registrar, editar y eliminar rangos de folios (grants `recepcion.crear`, `recepcion.ver`, `recepcion.gestionar`) |
 | Folios | `/folios` | Listar y gestionar folios; detalle con comentarios; importar digitado o marcar nulos desde Excel (plantilla `folio, anio, tipo`; un número que coincide con varios folios sin año/tipo queda "Ambiguo" y no se marca) |
 | Datos de defunción | `/defunciones` | Edad (años) y pregunta 14 (Sí/No) de los folios de tipos con «Captura datos de defunción» (se activa en Certificados; la migración 0014 la enciende solo para *Defunciones*). Captura rápida por teclado (`defunciones.capturar`, default operador), importación Excel `folio, edad, pregunta14 [, anio, tipo]` (`defunciones.importar`, default admin) y listado con Excel/PDF. Los folios **nulos** se bloquean |
 | Entregas | `/entregas` | Asignar folios a centros |
 | Devoluciones | `/devoluciones` | Registrar devoluciones |
-| Reportes | `/reportes` | Exportar PDF/Excel |
+| Reportes | `/reportes` | Consultar y exportar PDF/Excel por año, tipo, centro y estado |
 | Usuarios | `/usuarios` | Gestión de usuarios |
 | Centros | `/centros` | Centros de salud; el listado (y su Excel/PDF) muestra la fecha de la última entrega y la última devolución de cada centro. El detalle muestra la **cantidad sugerida por tipo** (ver abajo), que también aparece como ayuda al registrar una entrega |
 | Certificados | `/certificados` | Tipos de certificado |
 | Auditoría | `/auditoria` | Bitácora de acciones |
+| Inspecciones | `/inspecciones` | Panel de solo lectura con chequeos de coherencia: entregas anteriores a la recepción, devoluciones anteriores a la entrega o a otro centro, fechas futuras, rangos de recepción corruptos o solapados y estados de folio inconsistentes; cada hallazgo enlaza a la pantalla donde se corrige |
 | Sincronización | `/sincronizacion` | Sync folios → Google Sheets (manual + automático) |
 | Permisos | `/permisos` | Permisos granulares por usuario (admin) |
 | Marca | `/marca` | Nombre, subtítulo, logo y favicon (admin) |
 | Copias | `/backup` | Descarga y restauración de respaldos JSON (admin) |
 | Escaneos | `/escaneos/subir` | Subir JPG de folios escaneados y marcarlos (permiso `escaneos.subir`) |
+
+### Año por defecto en los listados
+
+Folios, Reportes, Datos de defunción, Entregas, Devoluciones, Recepción y el
+Dashboard abren con el **año en curso**. El selector «Año» tiene la opción
+«Todos» para ver el histórico completo. En la URL, `anioCert` ausente significa
+año en curso y `anioCert=` (vacío) significa todos. Buscar un número de folio
+(o dar un rango de fechas en Entregas y Devoluciones) no queda escondido tras
+el año por defecto, y los exports (Excel/PDF) traen lo que se ve en pantalla.
 
 ## App instalable (Android / iOS)
 
