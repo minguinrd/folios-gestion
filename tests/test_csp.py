@@ -36,7 +36,8 @@ def _scripts_inline_con_nonce(html, nonce):
 
 def test_todas_las_paginas_con_scripts_llevan_nonce(admin_client, tipo, centro):
     for url in ('/dashboard/', '/folios/', '/entregas/create', '/devoluciones/create',
-                '/recepcion/create', f'/centros/{centro.id}/detail', '/auditoria/', '/usuarios/'):
+                '/recepcion/create', f'/centros/{centro.id}/detail', '/auditoria/', '/usuarios/',
+                '/defunciones/capturar'):
         resp = admin_client.get(url)
         assert resp.status_code == 200, url
         _scripts_inline_con_nonce(resp.get_data(as_text=True), _nonce(resp))

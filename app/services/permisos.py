@@ -34,6 +34,8 @@ PERMISOS = {
     'folios.actualizar': ('Actualizar estado de folios', 'edit'),
     'folios.transferir': ('Transferir folios entre centros', 'edit'),
     'escaneos.subir': ('Subir escaneos', 'admin'),
+    'defunciones.capturar': ('Capturar datos de defunción', 'edit'),
+    'defunciones.importar': ('Importar datos de defunción', 'admin'),
 }
 
 
