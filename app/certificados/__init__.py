@@ -31,7 +31,8 @@ def create():
             return render_template('certificados/create.html', form=form)
 
         cert = TipoCertificado(name=form.name.data, descripcion=form.descripcion.data,
-                               color=form.color.data, activo=form.activo.data)
+                               color=form.color.data, activo=form.activo.data,
+                               captura_defuncion=form.captura_defuncion.data)
         db.session.add(cert)
         try:
             db.session.flush()  # dup concurrente → IntegrityError dentro del try
@@ -67,6 +68,7 @@ def edit(id):
         cert.color = form.color.data
         # Reactivación: delete solo pone activo=False.
         cert.activo = form.activo.data
+        cert.captura_defuncion = form.captura_defuncion.data
         try:
             log_audit(current_user.id, 'UPDATE', 'tipo_certificados', cert.id, datos_anteriores, cert.to_dict())
             db.session.commit()

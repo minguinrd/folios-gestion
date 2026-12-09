@@ -36,6 +36,7 @@ class Folio(db.Model):
 
     entrega = db.relationship('EntregaFolio', backref='folio', uselist=False, lazy=True)
     devolucion = db.relationship('DevolucionFolio', backref='folio', uselist=False, lazy=True)
+    defuncion = db.relationship('DefuncionDato', backref='folio', uselist=False, lazy=True)
 
     def __repr__(self):
         return f'<Folio {self.folio}>'

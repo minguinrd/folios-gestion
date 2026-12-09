@@ -39,7 +39,8 @@ def init_database():
         for nombre in tipos_cert:
             if not TipoCertificado.query.filter_by(name=nombre).first():
                 print(f"Creando tipo de certificado: {nombre}")
-                cert = TipoCertificado(name=nombre, color='#0D6EFD', activo=True)
+                cert = TipoCertificado(name=nombre, color='#0D6EFD', activo=True,
+                                       captura_defuncion=(nombre == 'Defunciones'))
                 db.session.add(cert)
 
         db.session.commit()
