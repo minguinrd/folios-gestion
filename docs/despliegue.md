@@ -319,6 +319,13 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.14.4 a 1.15.0:** **con migración** `0014_datos_defuncion` (se aplica sola
+al arrancar; dump SQL antes, §7). Crea `defuncion_datos` y la columna
+`tipo_certificados.capturaDefuncion` (activa solo en *Defunciones*). Módulo
+Datos de defunción; permisos `defunciones.capturar` / `defunciones.importar`.
+Un respaldo JSON anterior a 1.15.0 restaurado deja la captura apagada:
+reactivarla en Certificados.
+
 **De 1.14.3 a 1.14.4:** sin migración (`pull` + `up -d`). Anular devolución
 registrada por error (admin; permiso `devoluciones.anular`).
 
