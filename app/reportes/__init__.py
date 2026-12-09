@@ -219,21 +219,28 @@ def export_excel():
     return respuesta_excel(_build_query(anio, tipo_id, centro_id, estado), anio)
 
 
-def respuesta_excel(query, anio):
-    """Excel de los folios de `query` (lo comparten Reportes y el listado de Folios)."""
+def respuesta_excel(query, anio, columnas=None, fila=None, nombre='folios', hoja='Folios',
+                    opciones=()):
+    """Excel de los folios de `query` (Reportes, listado de Folios, Datos de defunción).
+
+    `columnas`/`fila` default COLUMNAS_REPORTE/fila_reporte; `opciones` son
+    loaders extra para lo que lea `fila`.
+    """
+    columnas = columnas or COLUMNAS_REPORTE
+    fila = fila or fila_reporte
     from openpyxl import Workbook
     from openpyxl.styles import Font, Alignment, PatternFill
     from openpyxl.utils import get_column_letter
 
-    query = _add_eager_loading(query)
+    query = _add_eager_loading(query).options(*opciones)
     folios = _folios_por_lotes(query)
 
     # write_only: openpyxl no guarda el árbol de celdas en memoria (un
     # Workbook normal con 50k filas × 12 columnas pesa cientos de MB).
     wb = Workbook(write_only=True)
-    ws = wb.create_sheet(f'Folios {anio or "Todos"}')
+    ws = wb.create_sheet(f'{hoja} {anio or "Todos"}')
 
-    headers = COLUMNAS_REPORTE
+    headers = columnas
     # Ancho fijo: en write_only no se puede medir después de escribir.
     for i, header in enumerate(headers, 1):
         ws.column_dimensions[get_column_letter(i)].width = \
@@ -246,7 +253,7 @@ def respuesta_excel(query, anio):
                             alignment=header_align) for h in headers])
 
     for f in folios:
-        ws.append([celda_segura(ws, valor) for valor in fila_reporte(f)])
+        ws.append([celda_segura(ws, valor) for valor in fila(f)])
 
     output = BytesIO()
     wb.save(output)
@@ -254,7 +261,7 @@ def respuesta_excel(query, anio):
 
     response = make_response(output.getvalue())
     response.headers['Content-Type'] = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    response.headers['Content-Disposition'] = f'attachment; filename=folios_{anio or "todos"}.xlsx'
+    response.headers['Content-Disposition'] = f'attachment; filename={nombre}_{anio or "todos"}.xlsx'
     return response
 
 
@@ -269,8 +276,11 @@ def export_pdf():
                          url_for('reportes.index'))
 
 
-def respuesta_pdf(query, anio, volver):
+def respuesta_pdf(query, anio, volver, columnas=None, fila=None, nombre='folios',
+                  titulo='Reporte de Folios', opciones=()):
     """PDF de los folios de `query`; si excede el tope redirige a `volver`."""
+    columnas = columnas or COLUMNAS_REPORTE
+    fila = fila or fila_reporte
     from weasyprint import HTML
 
     # WeasyPrint arma todo el documento en memoria: decenas de miles de filas
@@ -281,11 +291,11 @@ def respuesta_pdf(query, anio, volver):
         flash(f'El reporte tiene {total} folios y el PDF admite hasta {maximo}. '
               'Aplique más filtros o descargue el Excel.', 'warning')
         return redirect(volver)
-    query = _add_eager_loading(query)
+    query = _add_eager_loading(query).options(*opciones)
     folios = query.order_by(Folio.folio, Folio.id).all()
 
-    encabezado = encabezado_pdf(f'Reporte de Folios - Año {anio or "Todos"}')
-    thead = ''.join(f'<th>{columna}</th>' for columna in COLUMNAS_REPORTE)
+    encabezado = encabezado_pdf(f'{titulo} - Año {anio or "Todos"}')
+    thead = ''.join(f'<th>{columna}</th>' for columna in columnas)
     html_content = f"""
     <!DOCTYPE html>
     <html>
@@ -317,7 +327,7 @@ def respuesta_pdf(query, anio, volver):
     filas = []
     for f in folios:
         filas.append('<tr>' + ''.join(
-            f'<td>{escape(str(valor))}</td>' for valor in fila_reporte(f))
+            f'<td>{escape(str(valor))}</td>' for valor in fila(f))
             + '</tr>')
 
     html_content += ''.join(filas)
@@ -332,5 +342,5 @@ def respuesta_pdf(query, anio, volver):
 
     response = make_response(pdf)
     response.headers['Content-Type'] = 'application/pdf'
-    response.headers['Content-Disposition'] = f'attachment; filename=folios_{anio or "todos"}.pdf'
+    response.headers['Content-Disposition'] = f'attachment; filename={nombre}_{anio or "todos"}.pdf'
     return response

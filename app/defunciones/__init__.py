@@ -16,6 +16,11 @@ from flask_login import current_user, login_required
 from app.decorators import permiso_requerido
 from app.defunciones.forms import ImportarDefuncionForm
 from app.extensions import db
+from sqlalchemy.orm import selectinload
+
+from app.models.centro import Centro
+from app.models.defuncion_dato import DefuncionDato
+from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.services import import_excel
@@ -23,7 +28,8 @@ from app.services.defunciones import (CapturaError, estado_cambio, guardar as gu
                                       parsear_edad, parsear_p14, validar_folio)
 from app.services.emparejar_folios import ERROR_AMBIGUO, resolver_filas
 from app.services.queries import anios_con_folios
-from app.utils import plural, quiere_json
+from app.reportes import respuesta_excel, respuesta_pdf
+from app.utils import a_hora_local, plural, quiere_json
 
 defunciones_bp = Blueprint('defunciones', __name__, url_prefix='/defunciones')
 
@@ -94,10 +100,102 @@ def _recordar(folio_id):
     session[_SESION_RECIENTES] = [folio_id] + recientes[:MAX_RECIENTES - 1]
 
 
+COLUMNAS_DEFUNCION = ['Folio', 'Año', 'Tipo', 'Centro', 'Estado', 'Nulo', 'Edad',
+                      'Pregunta 14', 'Capturado por', 'Actualizado']
+_CARGA_DEFUNCION = (selectinload(Folio.defuncion).selectinload(DefuncionDato.usuario),)
+
+
+def _si_no(valor):
+    return {'si': True, 'no': False}.get(valor)
+
+
+def fila_defuncion(f):
+    """Valores en orden COLUMNAS_DEFUNCION; idénticos en Excel y PDF."""
+    d = f.defuncion
+    capturado = d is not None and d.edad is not None
+    actualizado = a_hora_local(d.updateAt) if capturado and d.updateAt else None
+    return [
+        f.folio,
+        f.anioCert,
+        f.tipo_cert.name if f.tipo_cert else '',
+        f.entrega.centro.name if f.entrega and f.entrega.centro else '',
+        f.estado,
+        'Sí' if f.nulo else 'No',
+        d.edad if capturado else '',
+        ('Sí' if d.pregunta14 else 'No') if capturado else '',
+        d.usuario.username if capturado and d.usuario else '',
+        actualizado.strftime('%d/%m/%Y %H:%M') if actualizado else '',
+    ]
+
+
+def _filtrar_defunciones(query):
+    """Folios de tipos con captura + filtros GET del listado (y sus exports)."""
+    filtros = {
+        'anio': request.args.get('anioCert', type=int),
+        'tipo': request.args.get('tipoCert', type=int),
+        'centro': request.args.get('centroId', type=int),
+        'p14': _si_no(request.args.get('pregunta14')),
+        'captura': request.args.get('captura') if request.args.get('captura') in (
+            'capturado', 'pendiente') else None,
+        'busqueda': request.args.get('busqueda', '').strip(),
+    }
+    query = query.join(TipoCertificado, Folio.tipoCert_id == TipoCertificado.id) \
+        .filter(TipoCertificado.captura_defuncion.is_(True)) \
+        .outerjoin(DefuncionDato, DefuncionDato.folio_id == Folio.id)
+    if filtros['anio']:
+        query = query.filter(Folio.anioCert == filtros['anio'])
+    if filtros['tipo']:
+        query = query.filter(Folio.tipoCert_id == filtros['tipo'])
+    if filtros['centro']:
+        query = query.join(EntregaFolio, EntregaFolio.folio_id == Folio.id) \
+            .filter(EntregaFolio.centroId == filtros['centro'])
+    if filtros['p14'] is not None:
+        query = query.filter(DefuncionDato.pregunta14.is_(filtros['p14']))
+    if filtros['captura'] == 'capturado':
+        query = query.filter(DefuncionDato.edad.isnot(None))
+    elif filtros['captura'] == 'pendiente':
+        query = query.filter(DefuncionDato.edad.is_(None))
+    if filtros['busqueda'].isdigit():
+        query = query.filter(Folio.folio == int(filtros['busqueda']))
+    return query, filtros
+
+
 @defunciones_bp.route('/')
 @login_required
 def index():
-    return render_template('defunciones/index.html')
+    query, filtros = _filtrar_defunciones(Folio.query.options(
+        selectinload(Folio.tipo_cert), *_CARGA_DEFUNCION,
+        selectinload(Folio.entrega).selectinload(EntregaFolio.centro)))
+    page = request.args.get('page', 1, type=int)
+    per_page = min(max(request.args.get('per_page', 25, type=int), 1), 200)
+    pagination = query.order_by(Folio.folio, Folio.id) \
+        .paginate(page=page, per_page=per_page, error_out=False)
+    return render_template(
+        'defunciones/index.html', pagination=pagination, folios=pagination.items,
+        tipos=tipos_con_captura(), anios=anios_con_folios(),
+        centros=Centro.query.order_by(Centro.name).all(), filtros=filtros)
+
+
+def _volver_listado():
+    return url_for('defunciones.index', **{k: v for k, v in request.args.items() if v})
+
+
+@defunciones_bp.route('/export/excel')
+@login_required
+def export_excel():
+    query, filtros = _filtrar_defunciones(Folio.query)
+    return respuesta_excel(query, filtros['anio'], COLUMNAS_DEFUNCION, fila_defuncion,
+                           nombre='datos_defuncion', hoja='Defunción',
+                           opciones=_CARGA_DEFUNCION)
+
+
+@defunciones_bp.route('/export/pdf')
+@login_required
+def export_pdf():
+    query, filtros = _filtrar_defunciones(Folio.query)
+    return respuesta_pdf(query, filtros['anio'], _volver_listado(), COLUMNAS_DEFUNCION,
+                         fila_defuncion, nombre='datos_defuncion',
+                         titulo='Datos de defunción', opciones=_CARGA_DEFUNCION)
 
 
 @defunciones_bp.route('/capturar')

@@ -58,3 +58,30 @@ def test_centros_pdf_escapa_html_inyectado(auth_client, app, tipo, centro, folio
     assert '<img src=x onerror=alert(2)>' not in html, 'HTML sin escapar en PDF de centros'
     assert '<b>usuario</b>' not in html, 'HTML sin escapar en PDF de centros'
     assert '&lt;img src=x' in html, 'el HTML no contiene el texto escapado'
+
+
+def test_defunciones_pdf_escapa_html_inyectado(auth_client, app, tipo, centro, folio_entregado, monkeypatch):
+    from app.extensions import db
+    tipo.captura_defuncion = True
+    db.session.commit()
+    _seed_nombres_con_html(app, tipo, centro)
+    _FakeHTML.captured = []
+    monkeypatch.setattr(weasyprint, 'HTML', _FakeHTML)
+
+    resp = auth_client.get('/defunciones/export/pdf')
+
+    assert resp.status_code == 200
+    html = _FakeHTML.captured[-1]
+    assert '<script>' not in html and '<img src=x' not in html
+    assert '&lt;script&gt;' in html
+    assert 'Datos de defunción' in html
+    assert '<th>Pregunta 14</th>' in html
+
+
+def test_defunciones_pdf_real(auth_client, tipo, folio_entregado):
+    from app.extensions import db
+    tipo.captura_defuncion = True
+    db.session.commit()
+    resp = auth_client.get('/defunciones/export/pdf')
+    assert resp.status_code == 200
+    assert resp.data.startswith(b'%PDF')
