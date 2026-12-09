@@ -16,6 +16,7 @@ from app.models.transferencia_folio import TransferenciaFolio
 from app.reportes import respuesta_excel, respuesta_pdf
 from app.services import import_excel
 from app.services.audit import log_audit
+from app.services.emparejar_folios import resolver_filas
 from app.services.escaneos import validar_carpeta
 from app.services.movimientos import choices_centros
 from app.services.permisos import puede
@@ -482,81 +483,21 @@ def transferencias():
 def _preview_flag(filas, attr):
     """Filas del Excel → (preview, payload) para la bandera booleana `attr`.
 
-    Un número de folio no es único (se repite entre año/tipo). Las columnas
-    opcionales `anio` y `tipo` (nombre del tipo de certificado) acotan la
-    búsqueda; una fila que aun así coincide con más de un folio es AMBIGUA y
-    no se marca (antes se marcaban todas las coincidencias: un "1000" anulaba
-    el 1000 de todos los años y tipos). El payload lleva los ids exactos.
+    El emparejamiento (año/tipo opcionales, ambiguos, repetidos) vive en
+    `resolver_filas`; el payload lleva los ids exactos.
     """
-    tipos = {t.name.strip().lower(): t.id for t in TipoCertificado.query.all()}
     preview = []
-    pendientes = []
-    vistos = set()
-
-    def _error(i, numero, mensaje, anio=None, tipo=None):
-        preview.append({'n': i, 'folio': numero, 'anio': anio, 'tipo': tipo,
-                        'encontrados': 0, 'ya_marcado': 0,
-                        'a_actualizar': 0, 'error': mensaje})
-
-    for i, fila in enumerate(filas, 1):
-        numero = import_excel.a_entero(fila.get('folio'))
-        anio_raw, tipo_raw = fila.get('anio'), fila.get('tipo')
-        tipo_txt = '' if tipo_raw is None else str(tipo_raw).strip()
-        if numero is None or numero <= 0:
-            _error(i, fila.get('folio'), 'Número inválido', anio_raw, tipo_txt)
-            continue
-        anio = None
-        if anio_raw is not None and str(anio_raw).strip() != '':
-            anio = import_excel.a_entero(anio_raw)
-            if anio is None or anio < 1900 or anio > 9999:
-                _error(i, numero, 'Año inválido', anio_raw, tipo_txt)
-                continue
-        tipo_id = None
-        if tipo_txt:
-            tipo_id = tipos.get(tipo_txt.lower())
-            if tipo_id is None:
-                _error(i, numero, 'Tipo desconocido', anio, tipo_txt)
-                continue
-        clave = (numero, anio, tipo_id)
-        if clave in vistos:
-            _error(i, numero, 'Repetido en el archivo', anio, tipo_txt)
-            continue
-        vistos.add(clave)
-        item = {'n': i, 'folio': numero, 'anio': anio, 'tipo': tipo_txt,
-                'encontrados': None, 'ya_marcado': 0, 'a_actualizar': 0,
-                'error': None}
-        preview.append(item)
-        pendientes.append((item, anio, tipo_id))
-
-    por_numero = {}
-    numeros = {item['folio'] for item, _, _ in pendientes}
-    if numeros:
-        for folio in Folio.query.filter(Folio.folio.in_(numeros)).all():
-            por_numero.setdefault(folio.folio, []).append(folio)
-
     payload = []
-    ids_vistos = set()
-    for item, anio, tipo_id in pendientes:
-        coincidencias = [
-            f for f in por_numero.get(item['folio'], [])
-            if (anio is None or f.anioCert == anio)
-            and (tipo_id is None or f.tipoCert_id == tipo_id)
-        ]
-        item['encontrados'] = len(coincidencias)
-        if not coincidencias:
-            item['error'] = 'No existe'
-            continue
-        if len(coincidencias) > 1:
-            item['error'] = 'Ambiguo: indique año y tipo'
-            continue
-        folio = coincidencias[0]
-        if folio.id in ids_vistos:
-            item['error'] = 'Repetido en el archivo'
-            continue
-        ids_vistos.add(folio.id)
-        item['ya_marcado'] = 1 if getattr(folio, attr) else 0
-        item['a_actualizar'] = 1 - item['ya_marcado']
-        payload.append(folio.id)
+    for r in resolver_filas(filas):
+        item = {'n': r['n'], 'folio': r['folio'], 'anio': r['anio'], 'tipo': r['tipo'],
+                'encontrados': r.get('encontrados', 0), 'ya_marcado': 0,
+                'a_actualizar': 0, 'error': r['error']}
+        folio = r['obj']
+        if folio is not None:
+            item['ya_marcado'] = 1 if getattr(folio, attr) else 0
+            item['a_actualizar'] = 1 - item['ya_marcado']
+            payload.append(folio.id)
+        preview.append(item)
     return preview, payload
 
 
