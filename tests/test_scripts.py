@@ -40,9 +40,11 @@ def _descripciones():
     return modulo
 
 
-def test_descripcion_corta_de_hub_cabe_en_100_caracteres():
+def test_descripcion_corta_de_hub_cabe_en_100_bytes():
+    # Docker Hub cuenta BYTES (una «ó» son 2): 100 caracteres con tildes lo
+    # rechazan con HTTP 400 «Exceeded max number of bytes 100».
     d = _descripciones()
-    assert len(d.HUB_CORTA) <= 100, len(d.HUB_CORTA)
+    assert len(d.HUB_CORTA.encode('utf-8')) <= 100, len(d.HUB_CORTA.encode('utf-8'))
 
 
 def test_descripciones_cubren_los_modulos_principales():

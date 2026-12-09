@@ -6,8 +6,9 @@ sistema gane o pierda un módulo, se cambia aquí y la próxima publicación
 (`publicar_imagen.sh`) actualiza ambos sitios.
 """
 
-HUB_CORTA = ('Folios de certificados de salud: recepción, entregas, devoluciones, '
-             'escaneos, defunciones, reportes.')
+# Docker Hub cuenta BYTES, no caracteres (cada tilde son 2): ≤100 bytes en UTF-8.
+HUB_CORTA = ('Folios de certificados: recepción, entregas, devoluciones, '
+             'escaneos, defunciones y reportes.')
 
 GITHUB = ('Sistema de seguimiento de folios de certificados (Flask + MariaDB) para una '
           'Dirección Provincial de Salud: recepción, entregas, devoluciones, escaneos, '

@@ -27,7 +27,7 @@ ARCHIVO = RAIZ / 'docker-hub-description.md'
 REPO_DEFAULT = 'm809/folios-gestion'
 API = 'https://hub.docker.com/v2'
 
-# Docker Hub limita la descripción corta a 100 caracteres. El texto vive en
+# Docker Hub limita la descripción corta a 100 BYTES. El texto vive en
 # scripts/descripciones.py, compartido con la descripción de GitHub.
 from descripciones import HUB_CORTA as DESCRIPCION_CORTA
 MAX_CORTA = 100
@@ -36,8 +36,10 @@ MAX_LARGA = 25000
 
 def payload():
     larga = ARCHIVO.read_text(encoding='utf-8')
-    if len(DESCRIPCION_CORTA) > MAX_CORTA:
-        raise ValueError(f'descripción corta de {len(DESCRIPCION_CORTA)} > {MAX_CORTA} caracteres')
+    # Hub cuenta bytes: con tildes, 100 caracteres ya pueden ser 101 y se rechaza (HTTP 400).
+    bytes_corta = len(DESCRIPCION_CORTA.encode('utf-8'))
+    if bytes_corta > MAX_CORTA:
+        raise ValueError(f'descripción corta de {bytes_corta} bytes > {MAX_CORTA}')
     if len(larga) > MAX_LARGA:
         raise ValueError(f'{ARCHIVO.name} supera {MAX_LARGA} caracteres')
     return {'description': DESCRIPCION_CORTA, 'full_description': larga}
@@ -64,7 +66,7 @@ def main(argv):
     datos = payload()
     if '--dry-run' in argv:
         print(f'[dockerhub] repo: {repo}')
-        print(f'[dockerhub] corta ({len(datos["description"])}): {datos["description"]}')
+        print(f'[dockerhub] corta ({len(datos["description"].encode())} bytes): {datos["description"]}')
         print(f'[dockerhub] larga: {len(datos["full_description"])} caracteres de {ARCHIVO.name}')
         return 0
 
