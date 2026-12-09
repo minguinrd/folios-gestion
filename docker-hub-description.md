@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.15.0
+    image: m809/folios-gestion:1.16.0
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,22 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.15.0); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.16.0); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.16.0 (sin migración): los listados —Folios, Reportes, Datos de
+defunción, Entregas, Devoluciones y Recepción— abren con el **año en curso**;
+«Todos» en el selector de año muestra el histórico completo. Buscar un número
+de folio (o dar un rango de fechas en Entregas/Devoluciones) no queda
+escondido tras el año. Los exports siguen el año que se ve. El **Dashboard**
+filtra por año, **centro de salud** y **tipo de certificado**, y su tendencia
+dibuja una serie por tipo con botón Entregas/Devoluciones (con «Todos», un
+punto por año).
 
 Novedades de 1.15.0 (**con migración 0014**, automática al arrancar): módulo
 **Datos de defunción** — edad (años) y pregunta 14 (Sí/No) de los folios de
@@ -213,7 +222,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.15.0` — versión fija, recomendada en
+- `m809/folios-gestion:1.16.0` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 

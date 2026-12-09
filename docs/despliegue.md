@@ -319,6 +319,13 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.15.0 a 1.16.0:** sin migración (`pull` + `up -d`). Los listados
+(Folios, Reportes, Datos de defunción, Entregas, Devoluciones, Recepción) abren
+con el **año en curso**; el selector de año tiene «Todos». Un enlace o marcador
+sin `anioCert` pasa a significar «año en curso» (con `anioCert=` vacío sigue
+siendo «Todos»), y los exports (Excel/PDF), incluido el de Recepción, traen
+lo que se ve. Dashboard con filtros de año, centro y tipo, y tendencia por tipo.
+
 **De 1.14.4 a 1.15.0:** **con migración** `0014_datos_defuncion` (se aplica sola
 al arrancar; dump SQL antes, §7). Crea `defuncion_datos` y la columna
 `tipo_certificados.capturaDefuncion` (activa solo en *Defunciones*). Módulo
