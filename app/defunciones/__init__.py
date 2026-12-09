@@ -6,6 +6,7 @@ Excel y listado exportable. Toda escritura pasa por
 `captura_defuncion`).
 """
 
+import json
 from datetime import date
 
 from flask import (Blueprint, flash, jsonify, redirect, render_template, request,
@@ -13,18 +14,23 @@ from flask import (Blueprint, flash, jsonify, redirect, render_template, request
 from flask_login import current_user, login_required
 
 from app.decorators import permiso_requerido
+from app.defunciones.forms import ImportarDefuncionForm
 from app.extensions import db
 from app.models.folio import Folio
 from app.models.tipo_certificado import TipoCertificado
-from app.services.defunciones import (CapturaError, guardar as guardar_datos,
+from app.services import import_excel
+from app.services.defunciones import (CapturaError, estado_cambio, guardar as guardar_datos,
                                       parsear_edad, parsear_p14, validar_folio)
-from app.services.emparejar_folios import ERROR_AMBIGUO
+from app.services.emparejar_folios import ERROR_AMBIGUO, resolver_filas
 from app.services.queries import anios_con_folios
-from app.utils import quiere_json
+from app.utils import plural, quiere_json
 
 defunciones_bp = Blueprint('defunciones', __name__, url_prefix='/defunciones')
 
 MAX_RECIENTES = 10
+HEADERS_DEFUNCION = ['folio', 'edad', 'pregunta14']
+HEADERS_DEFUNCION_OPCIONALES = ['anio', 'tipo']
+MAX_PREVIA_MOSTRAR = 200
 _SESION_RECIENTES = 'defunciones_recientes'
 
 
@@ -149,3 +155,131 @@ def guardar():
         return jsonify({'ok': True, 'accion': accion, 'folio': folio.folio})
     flash(f'Folio {folio.folio}: datos guardados.', 'success')
     return redirect(volver)
+
+
+# ------------------------------------------------------------- importación
+
+
+def _preview_importacion(filas):
+    """Filas del Excel → (preview, payload). Payload solo Nuevo/Sobrescribe."""
+    preview, payload = [], []
+    for r in resolver_filas(filas):
+        fila = r['fila']
+        item = {'n': r['n'], 'folio': r['folio'], 'anio': r['anio'], 'tipo': r['tipo'],
+                'edad': fila.get('edad'), 'pregunta14': fila.get('pregunta14'),
+                'resultado': None, 'error': r['error']}
+        preview.append(item)
+        folio = r['obj']
+        if folio is None:
+            continue
+        try:
+            edad = parsear_edad(fila.get('edad'))
+            p14 = parsear_p14(fila.get('pregunta14'))
+        except ValueError as e:
+            item['error'] = str(e)
+            continue
+        if not folio.tipo_cert.captura_defuncion:
+            item['error'] = 'Tipo sin captura'
+            continue
+        if folio.nulo:
+            item['error'] = 'Folio nulo'
+            continue
+        item['edad'], item['pregunta14'] = edad, 'Sí' if p14 else 'No'
+        item['resultado'] = estado_cambio(folio, edad, p14)
+        if item['resultado'] != 'Sin cambios':
+            payload.append({'id': folio.id, 'edad': edad, 'p14': p14})
+    return preview, payload
+
+
+def _parsear_payload(raw):
+    """Hidden payload → lista de (id, edad, p14) validada, o None si es inválido.
+
+    El hidden es editable: se revalida todo (forma, tipos estrictos, rangos,
+    ids únicos). Lo que dependa de la DB (nulo, tipo) lo decide `guardar`.
+    """
+    try:
+        datos = json.loads(raw or '')
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(datos, list) or not datos \
+            or len(datos) > import_excel.MAX_FOLIOS_POR_ARCHIVO:
+        return None
+    items, ids = [], set()
+    for d in datos:
+        if not isinstance(d, dict) or set(d) != {'id', 'edad', 'p14'}:
+            return None
+        fid, edad, p14 = d['id'], d['edad'], d['p14']
+        if not isinstance(fid, int) or isinstance(fid, bool) or fid <= 0 or fid in ids:
+            return None
+        if not isinstance(p14, bool) or not isinstance(edad, int) or isinstance(edad, bool):
+            return None
+        try:
+            parsear_edad(edad)
+        except ValueError:
+            return None
+        ids.add(fid)
+        items.append((fid, edad, p14))
+    return items
+
+
+@defunciones_bp.route('/plantilla')
+@permiso_requerido('defunciones.importar', hacia='blueprint')
+def plantilla():
+    tipos = tipos_con_captura()
+    return import_excel.respuesta_plantilla(
+        'plantilla_defunciones.xlsx', HEADERS_DEFUNCION + HEADERS_DEFUNCION_OPCIONALES,
+        [1000, 45, 'Sí', date.today().year, tipos[0].name if tipos else ''])
+
+
+@defunciones_bp.route('/importar', methods=['GET', 'POST'])
+@permiso_requerido('defunciones.importar', hacia='blueprint')
+def importar():
+    form = ImportarDefuncionForm()
+    if form.validate_on_submit():
+        try:
+            filas = import_excel.leer_filas(
+                form.archivo.data, HEADERS_DEFUNCION, import_excel.MAX_FOLIOS_POR_ARCHIVO,
+                opcionales=HEADERS_DEFUNCION_OPCIONALES)
+        except import_excel.ImportExcelError as e:
+            flash(str(e), 'danger')
+            return render_template('defunciones/importar.html', form=form)
+        preview, payload = _preview_importacion(filas)
+        if not payload:
+            flash('Ninguna fila del archivo tiene datos nuevos que guardar.', 'warning')
+        return render_template(
+            'defunciones/importar.html', form=form, preview=preview,
+            payload_json=json.dumps(payload) if payload else None,
+            total_validas=len(payload), max_mostrar=MAX_PREVIA_MOSTRAR)
+    return render_template('defunciones/importar.html', form=form)
+
+
+@defunciones_bp.route('/importar/confirmar', methods=['POST'])
+@permiso_requerido('defunciones.importar', hacia='blueprint')
+def importar_confirmar():
+    items = _parsear_payload(request.form.get('payload'))
+    if items is None:
+        flash('Datos de importación inválidos. Repita la operación.', 'danger')
+        return redirect(url_for('defunciones.importar'))
+
+    folios = {f.id: f for f in Folio.query.filter(Folio.id.in_([i for i, _, _ in items])).all()}
+    guardados = omitidos = 0
+    for fid, edad, p14 in items:
+        folio = folios.get(fid)
+        if folio is None:
+            omitidos += 1
+            continue
+        try:
+            accion = guardar_datos(folio, edad, p14, current_user.id)
+        except CapturaError:
+            omitidos += 1
+            continue
+        if accion != 'SIN_CAMBIOS':
+            guardados += 1
+    db.session.commit()
+
+    mensaje = f'{guardados} {plural(guardados, "registro")} {plural(guardados, "guardado")}'
+    if omitidos:
+        mensaje += (f'; {omitidos} {plural(omitidos, "omitido")} '
+                    '(folio nulo, inexistente o tipo sin captura)')
+    flash(mensaje + '.', 'success' if guardados else 'warning')
+    return redirect(url_for('defunciones.index'))
