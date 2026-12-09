@@ -145,8 +145,8 @@
             </div>
         </div>
 
-        {% if folio.tipo_cert.captura_defuncion %}
         {% set dd = folio.defuncion %}
+        {% if folio.tipo_cert.captura_defuncion or (dd is not none and dd.edad is not none) %}
         <div class="card border-0 shadow-sm mt-4" id="datos-defuncion">
             <div class="card-header bg-white border-bottom">
                 <h6 class="mb-0 fw-semibold"><i class="fas fa-notes-medical me-2 text-primary"></i>Datos de defunción</h6>
@@ -173,7 +173,7 @@
                 {% else %}
                 <p class="text-muted mb-2">Pendiente de captura.</p>
                 {% endif %}
-                {% if not folio.nulo and puede('defunciones.capturar') and (dd is none or dd.edad is none) %}
+                {% if folio.tipo_cert.captura_defuncion and not folio.nulo and puede('defunciones.capturar') and (dd is none or dd.edad is none) %}
                 <a href="{{ url_for('defunciones.capturar', anio=folio.anioCert, tipo=folio.tipoCert_id) }}" class="btn btn-sm btn-outline-primary">
                     <i class="fas fa-keyboard me-1" aria-hidden="true"></i>Capturar
                 </a>

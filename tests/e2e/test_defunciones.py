@@ -64,3 +64,23 @@ def test_folio_nulo_bloqueado(pagina, base_url):
     expect(pagina.locator('#captura-edad')).to_be_disabled()
     expect(pagina.locator('#captura-guardar')).to_be_disabled()
     pagina.wait_for_load_state('networkidle')
+
+
+def test_cambiar_folio_sin_enter_invalida_el_cargado(pagina, base_url):
+    """Escribir otro número (o cambiar año/tipo) suelta el folio cargado:
+    nunca se guarda en el folio anterior."""
+    pagina.wait_for_load_state('networkidle')
+    pagina.goto(f'{base_url}/defunciones/capturar')
+    pagina.fill('#captura-folio', '1101')
+    pagina.press('#captura-folio', 'Enter')
+    expect(pagina.locator('#captura-edad')).to_be_enabled()
+    pagina.fill('#captura-folio', '1102')
+    expect(pagina.locator('#captura-edad')).to_be_disabled()
+    expect(pagina.locator('#captura-panel')).to_be_hidden()
+
+    pagina.press('#captura-folio', 'Enter')
+    expect(pagina.locator('#captura-edad')).to_be_enabled()
+    # El seed tiene un solo año: se dispara el change como lo haría el select.
+    pagina.dispatch_event('#captura-anio', 'change')
+    expect(pagina.locator('#captura-edad')).to_be_disabled()
+    pagina.wait_for_load_state('networkidle')

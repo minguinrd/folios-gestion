@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from app.extensions import db
 from app.models.recepcion_folio import RecepcionFolio
+from app.models.defuncion_dato import DefuncionDato
 from app.models.folio import Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.models.usuario import Usuario
@@ -300,7 +301,7 @@ def _folios_usados(folios):
     """Subconjunto de `folios` que no se pueden borrar ni reescribir.
 
     Con entrega/devolución registrada, escaneado, comentario, transferencia
-    o estado != 'disponible': el estado y los registros mandan, no solo la
+    datos de defunción o estado != 'disponible': el estado y los registros mandan, no solo la
     existencia de entrega. `folio_comentarios` y `transferencia_folios` tienen
     FK sin ON DELETE → borrar el folio daría IntegrityError (errno 1451 en
     MariaDB).
@@ -317,6 +318,8 @@ def _folios_usados(folios):
     con_registro |= {r.folio_id for r in
                      TransferenciaFolio.query.filter(
                          TransferenciaFolio.folio_id.in_(ids)).all()}
+    con_registro |= {r.folio_id for r in
+                     DefuncionDato.query.filter(DefuncionDato.folio_id.in_(ids)).all()}
     return [f for f in folios
             if f.estado != 'disponible' or f.escaneado or f.id in con_registro]
 

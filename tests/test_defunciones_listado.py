@@ -91,3 +91,14 @@ def test_reportes_export_sin_cambios(auth_client, datos):
 
 def test_listado_requiere_login(client):
     assert client.get('/defunciones/').status_code == 302
+
+
+def test_tipo_desactivado_conserva_datos_capturados_en_listado_y_excel(auth_client, datos, tipo):
+    """Apagar la captura no esconde lo ya capturado (sí los pendientes)."""
+    tipo.captura_defuncion = False
+    db.session.commit()
+    html = auth_client.get('/defunciones/').get_data(as_text=True)
+    assert _numeros(html) == [1, 2]
+    filas = list(load_workbook(BytesIO(
+        auth_client.get('/defunciones/export/excel').data)).active.values)
+    assert [f[0] for f in filas[1:]] == [1, 2]

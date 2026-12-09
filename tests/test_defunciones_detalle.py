@@ -51,3 +51,13 @@ def test_detalle_nulo_sin_enlace_capturar(auth_client, tipo_def):
     assert 'id="datos-defuncion"' in html
     assert '/defunciones/capturar' not in html
     assert 'no admite datos de defunción' in html
+
+
+def test_detalle_tipo_desactivado_muestra_datos_sin_enlace(auth_client, tipo_def, operador):
+    f = make_folio(tipo_def)
+    db.session.add(DefuncionDato(folio_id=f.id, edad=45, pregunta14=True, user_id=operador.id))
+    tipo_def.captura_defuncion = False
+    db.session.commit()
+    html = _html(auth_client, f)
+    assert 'data-edad="45"' in html
+    assert '/defunciones/capturar' not in html

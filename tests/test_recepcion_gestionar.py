@@ -353,3 +353,20 @@ def test_create_valor_fuera_de_int_rechazado(admin_client, tipo):
     )
     assert resp.status_code == 200, 'no debe haber 500 por overflow de INT'
     assert RecepcionFolio.query.count() == 0, 'el form debe rechazar el rango'
+
+
+def test_delete_bloqueado_si_hay_datos_defuncion(admin_client, tipo, admin):
+    """defuncion_datos.folio_id es FK NOT NULL: borrar el folio daba 500."""
+    from app.models.defuncion_dato import DefuncionDato
+    crear_recepcion(admin_client, tipo.id)
+    folio_101 = Folio.query.filter_by(folio=101).one()
+    db.session.add(DefuncionDato(folio_id=folio_101.id, edad=45, pregunta14=True,
+                                 user_id=admin.id))
+    db.session.commit()
+
+    resp = eliminar(admin_client, 1)
+
+    assert resp.status_code == 200
+    assert 'No se puede eliminar' in resp.get_data(as_text=True)
+    assert RecepcionFolio.query.count() == 1
+    assert DefuncionDato.query.count() == 1

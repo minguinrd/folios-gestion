@@ -16,6 +16,7 @@ from flask_login import current_user, login_required
 from app.decorators import permiso_requerido
 from app.defunciones.forms import ImportarDefuncionForm
 from app.extensions import db
+from sqlalchemy import or_
 from sqlalchemy.orm import selectinload
 
 from app.models.centro import Centro
@@ -139,9 +140,12 @@ def _filtrar_defunciones(query):
             'capturado', 'pendiente') else None,
         'busqueda': request.args.get('busqueda', '').strip(),
     }
+    # Tipos con captura, más lo ya capturado de tipos a los que luego se les
+    # apagó: apagar la bandera no debe esconder datos existentes.
     query = query.join(TipoCertificado, Folio.tipoCert_id == TipoCertificado.id) \
-        .filter(TipoCertificado.captura_defuncion.is_(True)) \
-        .outerjoin(DefuncionDato, DefuncionDato.folio_id == Folio.id)
+        .outerjoin(DefuncionDato, DefuncionDato.folio_id == Folio.id) \
+        .filter(or_(TipoCertificado.captura_defuncion.is_(True),
+                    DefuncionDato.edad.isnot(None)))
     if filtros['anio']:
         query = query.filter(Folio.anioCert == filtros['anio'])
     if filtros['tipo']:
@@ -261,7 +265,8 @@ def guardar():
 def _preview_importacion(filas):
     """Filas del Excel → (preview, payload). Payload solo Nuevo/Sobrescribe."""
     preview, payload = [], []
-    for r in resolver_filas(filas):
+    solo = {t.id for t in tipos_con_captura()}
+    for r in resolver_filas(filas, solo_tipos=solo):
         fila = r['fila']
         item = {'n': r['n'], 'folio': r['folio'], 'anio': r['anio'], 'tipo': r['tipo'],
                 'edad': fila.get('edad'), 'pregunta14': fila.get('pregunta14'),

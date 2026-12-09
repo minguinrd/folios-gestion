@@ -69,3 +69,16 @@ def test_conserva_fila_original(app, tipo):
     fila = {'folio': 7, 'anio': None, 'tipo': None, 'edad': 33}
     [r] = resolver_filas([fila])
     assert r['fila'] is fila
+
+
+def test_solo_tipos_acota_filas_sin_tipo(app, tipo):
+    otro = TipoCertificado(name='Nacimientos')
+    db.session.add(otro)
+    db.session.flush()
+    make_folio(otro, 2026, 1000, rangoId=2)
+    f = make_folio(tipo, 2026, 1000, rangoId=1)
+    db.session.commit()
+    [r] = resolver_filas([_fila(1000)], solo_tipos={tipo.id})
+    assert r['error'] is None and r['obj'].id == f.id
+    [r] = resolver_filas([_fila(1000, None, 'Nacimientos')], solo_tipos={tipo.id})
+    assert r['error'] is None and r['obj'].tipoCert_id == otro.id

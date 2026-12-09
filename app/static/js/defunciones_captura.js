@@ -20,6 +20,7 @@
     const p14No = document.getElementById('captura-p14-no');
     const recientes = document.getElementById('captura-recientes');
     let urlActual = '';
+    let consulta = 0; // solo la última búsqueda puede cargar el folio
     const ESTADOS = {disponible: 'Disponible', entregado: 'Entregado', devuelto: 'Devuelto', perdido: 'Perdido'};
 
     function toast(msg, tipo) {
@@ -57,6 +58,7 @@
 
     function cargar() {
         limpiar();
+        const esta = ++consulta;
         const numero = inputFolio.value.trim();
         if (!/^\d+$/.test(numero)) {
             toast('Escriba un número de folio válido.', 'warning');
@@ -66,6 +68,7 @@
         fetch(api + '?' + params.toString(), {headers: {'Accept': 'application/json'}})
             .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
             .then(function (res) {
+                if (esta !== consulta) return;
                 if (!res.ok) {
                     toast('Folio ' + numero + ': ' + res.d.error, 'danger');
                     inputFolio.select();
@@ -103,6 +106,16 @@
         recientes.prepend(li);
         while (recientes.children.length > 10) recientes.lastElementChild.remove();
     }
+
+    // Otro número, año o tipo suelta el folio cargado: guardar nunca debe ir
+    // a un folio distinto del que se ve escrito.
+    function soltar() {
+        consulta++;
+        limpiar();
+    }
+    inputFolio.addEventListener('input', soltar);
+    selAnio.addEventListener('change', soltar);
+    selTipo.addEventListener('change', soltar);
 
     inputFolio.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') {

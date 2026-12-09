@@ -15,12 +15,15 @@ ERROR_AMBIGUO = 'Ambiguo: indique año y tipo'
 ERROR_REPETIDO = 'Repetido en el archivo'
 
 
-def resolver_filas(filas):
+def resolver_filas(filas, solo_tipos=None):
     """Filas (dicts con folio/anio/tipo) → lista de resultados, uno por fila.
 
     Cada resultado: {'n', 'folio', 'anio', 'tipo', 'fila', 'obj', 'error'}.
     `obj` es el Folio único cuando `error is None`; si no, None. Una sola
-    consulta de folios para todo el archivo.
+    consulta de folios para todo el archivo. `solo_tipos` (ids): en filas SIN
+    columna tipo se prefieren coincidencias de esos tipos (un número repetido
+    en un tipo ajeno no vuelve ambigua la fila); si no hay ninguna, cuentan
+    todas. Una fila con tipo explícito no se acota.
     """
     tipos = {t.name.strip().lower(): t.id for t in TipoCertificado.query.all()}
     resultados = []
@@ -72,6 +75,11 @@ def resolver_filas(filas):
             if (anio is None or f.anioCert == anio)
             and (tipo_id is None or f.tipoCert_id == tipo_id)
         ]
+        if tipo_id is None and solo_tipos is not None:
+            preferidas = [f for f in coincidencias if f.tipoCert_id in solo_tipos]
+            # Sin ninguna en los tipos preferidos se usan todas: el llamador
+            # reporta el motivo real (p. ej. "Tipo sin captura").
+            coincidencias = preferidas or coincidencias
         if not coincidencias:
             r['error'] = 'No existe'
         elif len(coincidencias) > 1:

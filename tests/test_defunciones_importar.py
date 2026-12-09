@@ -161,3 +161,24 @@ def test_importar_requiere_permiso(auth_client, tipo_def):
     resp = auth_client.get('/defunciones/importar')
     assert resp.status_code == 302
     assert resp.headers['Location'].endswith('/defunciones/')
+
+
+def test_preview_sin_tipo_ignora_tipos_sin_captura(admin_client, tipo_def):
+    """Sin columna tipo, un 1000 de Nacimientos no vuelve ambiguo el de Defunciones."""
+    otro = TipoCertificado(name='Nacimientos')
+    db.session.add(otro)
+    db.session.flush()
+    make_folio(otro, 2026, 1000, rangoId=2)
+    f = make_folio(tipo_def, 2026, 1000, rangoId=1)
+    db.session.commit()
+    html = previa(admin_client, [[1000, 45, 'Sí']], headers=['folio', 'edad', 'pregunta14'])
+    assert payload_de(html) == [{'id': f.id, 'edad': 45, 'p14': True}]
+
+
+def test_preview_tipo_explicito_sin_captura_sigue_avisando(admin_client, tipo_def):
+    otro = TipoCertificado(name='Nacimientos')
+    db.session.add(otro)
+    db.session.flush()
+    make_folio(otro, 2026, 1000, rangoId=2)
+    db.session.commit()
+    assert 'Tipo sin captura' in previa(admin_client, [[1000, 45, 'Sí', 2026, 'Nacimientos']])
