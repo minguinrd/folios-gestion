@@ -27,7 +27,7 @@ from app.services.audit import log_audit
 from app.services.excel import neutralizar_formulas
 from app.services.mensajes import msg_solape, INTENTE_DE_NUEVO
 from app.services.pdf import encabezado_pdf
-from app.services.queries import (get_or_404, resolver_usuario_nombre,
+from app.services.queries import (anio_solicitado, anios_con_folios, get_or_404, resolver_usuario_nombre,
                                   usuario_activo)
 from app.utils import plural, quiere_json
 from app.decorators import permiso_requerido
@@ -116,22 +116,34 @@ def registrar_rango(*, fecha, anioCert, tipoCert_id, folioInicial, folioFinal,
 @permiso_requerido('recepcion.ver')
 def index():
     page = request.args.get('page', 1, type=int)
-    pagination = RecepcionFolio.query.options(
+    query, anio = _filtrar_recepciones(RecepcionFolio.query.options(
         selectinload(RecepcionFolio.tipo_cert),
         selectinload(RecepcionFolio.usuario),
-    ).order_by(RecepcionFolio.created_at.desc(),
+    ))
+    pagination = query.order_by(RecepcionFolio.created_at.desc(),
                # created_at es DATETIME(0): un import masivo deja muchos con
                # el mismo segundo y sin desempate las páginas se solapan
                # (mismo fix que en folios/index).
                RecepcionFolio.id.desc()).paginate(page=page, per_page=25, error_out=False)
-    return render_template('recepcion/index.html', recepciones=pagination.items, pagination=pagination)
+    return render_template('recepcion/index.html', recepciones=pagination.items,
+                           pagination=pagination, anios=anios_con_folios(),
+                           current_anio=anio)
+
+
+def _filtrar_recepciones(query):
+    """Filtro de año del listado, compartido con sus exports (ausente = año en curso)."""
+    anio = anio_solicitado()
+    if anio:
+        query = query.filter(RecepcionFolio.anioCert == anio)
+    return query, anio
 
 
 def _recepciones_para_exportar():
-    return RecepcionFolio.query.options(
+    query, _ = _filtrar_recepciones(RecepcionFolio.query.options(
         selectinload(RecepcionFolio.tipo_cert),
         selectinload(RecepcionFolio.usuario),
-    ).order_by(RecepcionFolio.id).all()
+    ))
+    return query.order_by(RecepcionFolio.id).all()
 
 
 @recepcion_bp.route('/export/excel')

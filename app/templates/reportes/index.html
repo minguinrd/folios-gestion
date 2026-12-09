@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from 'components/filtro_anio.html' import filtro_anio %}
 
 {% block title %}Reportes{% endblock %}
 
@@ -22,18 +23,7 @@
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body">
         <form method="GET" id="filterForm" class="row g-3 align-items-end">
-            <div class="col-md-3">
-                <label class="form-label small fw-semibold" for="anioCert">Año</label>
-                <select id="anioCert" name="anioCert" class="form-select form-select-sm">
-                    <option value="">Todos</option>
-                    {% for y in anios %}
-                        <option value="{{ y }}" {% if current_anio == y %}selected{% endif %}>{{ y }}</option>
-                    {% endfor %}
-                    {% if current_anio and current_anio not in anios %}
-                        <option value="{{ current_anio }}" selected>{{ current_anio }}</option>
-                    {% endif %}
-                </select>
-            </div>
+            {{ filtro_anio(anios, current_anio, 'col-md-3') }}
             <div class="col-md-4">
                 <label class="form-label small fw-semibold" for="tipoCert">Tipo Certificado</label>
                 <select id="tipoCert" name="tipoCert" class="form-select form-select-sm">

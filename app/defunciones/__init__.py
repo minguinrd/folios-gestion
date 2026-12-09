@@ -28,7 +28,7 @@ from app.services import import_excel
 from app.services.defunciones import (CapturaError, estado_cambio, guardar as guardar_datos,
                                       parsear_edad, parsear_p14, validar_folio)
 from app.services.emparejar_folios import ERROR_AMBIGUO, resolver_filas
-from app.services.queries import anios_con_folios
+from app.services.queries import anio_solicitado, anios_con_folios
 from app.reportes import respuesta_excel, respuesta_pdf
 from app.utils import a_hora_local, plural, quiere_json
 
@@ -131,14 +131,16 @@ def fila_defuncion(f):
 
 def _filtrar_defunciones(query):
     """Folios de tipos con captura + filtros GET del listado (y sus exports)."""
+    busqueda = request.args.get('busqueda', '').strip()
     filtros = {
-        'anio': request.args.get('anioCert', type=int),
+        # Sin año explícito rige el año en curso, salvo al buscar por número.
+        'anio': anio_solicitado(omitir_defecto=busqueda.isdigit()),
         'tipo': request.args.get('tipoCert', type=int),
         'centro': request.args.get('centroId', type=int),
         'p14': _si_no(request.args.get('pregunta14')),
         'captura': request.args.get('captura') if request.args.get('captura') in (
             'capturado', 'pendiente') else None,
-        'busqueda': request.args.get('busqueda', '').strip(),
+        'busqueda': busqueda,
     }
     # Tipos con captura, más lo ya capturado de tipos a los que luego se les
     # apagó: apagar la bandera no debe esconder datos existentes.
@@ -181,7 +183,9 @@ def index():
 
 
 def _volver_listado():
-    return url_for('defunciones.index', **{k: v for k, v in request.args.items() if v})
+    return url_for('defunciones.index', **{k: v for k, v in request.args.items()
+                                  # anioCert vacío = «Todos»: no es lo mismo que ausente.
+                                  if v or k == 'anioCert'})
 
 
 @defunciones_bp.route('/export/excel')

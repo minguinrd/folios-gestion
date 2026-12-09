@@ -42,9 +42,12 @@ def test_opciones_anio_siguen_al_reloj(auth_client, monkeypatch, tipo):
 
 
 def test_template_folios_usa_anios_con_datos():
+    # El select de año es el macro compartido; Folios lo usa con los años con datos.
     src = (TEMPLATES / 'folios' / 'index.html').read_text(encoding='utf-8')
-    assert 'for y in anios' in src, 'el filtro de año debe venir de los datos'
-    assert 'range(2025' not in src and 'range(anio_actual' not in src
+    macro = (TEMPLATES / 'components' / 'filtro_anio.html').read_text(encoding='utf-8')
+    assert 'filtro_anio(anios,' in src, 'Folios debe usar el select de año compartido'
+    assert 'for y in anios' in macro, 'el filtro de año debe venir de los datos'
+    assert 'range(2025' not in src + macro and 'range(anio_actual' not in src + macro
 
 
 # --- Login: autocomplete + mostrar contraseña ---

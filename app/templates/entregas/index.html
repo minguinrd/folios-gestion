@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from 'components/filtro_anio.html' import filtro_anio %}
 {% from 'components/pagination.html' import render_pagination, render_conteo, boton_limpiar %}
 
 {% block title %}Entregas de Folios{% endblock %}
@@ -25,11 +26,12 @@
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body">
         <form method="GET" class="row g-3 align-items-end">
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label small fw-semibold" for="busqueda">Buscar Folio</label>
                 <input type="text" id="busqueda" name="busqueda" class="form-control form-control-sm" placeholder="Número de folio..." value="{{ current_busqueda or '' }}" inputmode="numeric" autocomplete="off">
             </div>
-            <div class="col-md-3">
+            {{ filtro_anio(anios, current_anio, 'col-md-2') }}
+            <div class="col-md-2">
                 <label class="form-label small fw-semibold" for="centroId">Centro de Salud</label>
                 <select id="centroId" name="centroId" class="form-select form-select-sm">
                     <option value="">Todos</option>

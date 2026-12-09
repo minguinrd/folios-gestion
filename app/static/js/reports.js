@@ -25,7 +25,8 @@
     function buildParams(page) {
         const fd = new FormData(filterForm);
         const params = new URLSearchParams();
-        if (fd.get('anioCert')) params.set('anioCert', fd.get('anioCert'));
+        // Siempre se envía, incluso vacío: «Todos» es `anioCert=`; ausente = año en curso.
+        params.set('anioCert', fd.get('anioCert') ?? '');
         if (fd.get('tipoCert')) params.set('tipoCert', fd.get('tipoCert'));
         if (fd.get('centroId')) params.set('centroId', fd.get('centroId'));
         if (fd.get('estado')) params.set('estado', fd.get('estado'));

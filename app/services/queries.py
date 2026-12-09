@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from flask import abort
+from flask import abort, request
 
 from app.extensions import db
 
@@ -64,3 +64,27 @@ def anios_con_folios():
     anios = {a for (a,) in db.session.query(Folio.anioCert).distinct().all()}
     anios.add(date.today().year)
     return sorted(anios, reverse=True)
+
+
+def anio_solicitado(clave='anioCert', omitir_defecto=False):
+    """Año que filtra un listado: ausente = año en curso, vacío = todos.
+
+    El select de año envía `anioCert=` (vacío) con «Todos», así que ausente y
+    vacío se distinguen y los enlaces viejos con `anioCert=` siguen trayendo
+    todos los años. Devuelve None cuando no hay que filtrar por año.
+
+    `omitir_defecto`: la pantalla ya tiene otro filtro que acota (búsqueda por
+    número, rango de fechas). Sin año explícito no se filtra: buscar un folio
+    del año pasado en enero no debe parecer que no existe.
+    """
+    crudo = request.args.get(clave)
+    sin_filtro = None if omitir_defecto else date.today().year
+    if crudo is None:
+        return sin_filtro
+    crudo = crudo.strip()
+    if not crudo:
+        return None
+    try:
+        return int(crudo)
+    except ValueError:
+        return sin_filtro

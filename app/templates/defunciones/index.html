@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from 'components/filtro_anio.html' import filtro_anio %}
 {% from 'components/pagination.html' import render_pagination, render_conteo, boton_limpiar %}
 {% from 'components/estados.html' import estado_badge, marca_si_no, nulo_badge %}
 {% block title %}Datos de defunción{% endblock %}
@@ -33,15 +34,7 @@
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body">
         <form method="GET" class="row g-3 align-items-end">
-            <div class="col-md-2">
-                <label class="form-label small fw-semibold" for="anioCert">Año</label>
-                <select id="anioCert" name="anioCert" class="form-select form-select-sm">
-                    <option value="">Todos</option>
-                    {% for y in anios %}
-                    <option value="{{ y }}" {% if filtros.anio == y %}selected{% endif %}>{{ y }}</option>
-                    {% endfor %}
-                </select>
-            </div>
+            {{ filtro_anio(anios, filtros.anio, 'col-md-2') }}
             {% if tipos|length > 1 %}
             <div class="col-md-2">
                 <label class="form-label small fw-semibold" for="tipoCert">Tipo Certificado</label>

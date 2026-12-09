@@ -11,7 +11,7 @@ from sqlalchemy.orm import selectinload
 from app.extensions import db
 from app.services.excel import celda_segura
 from app.services.kpis import conteos_folios
-from app.services.queries import anios_con_folios
+from app.services.queries import anio_solicitado, anios_con_folios
 from app.services.pdf import encabezado_pdf
 from markupsafe import escape
 from datetime import datetime
@@ -102,13 +102,9 @@ def index():
     tipos = TipoCertificado.query.filter_by(activo=True).order_by(TipoCertificado.name).all()
     centros = Centro.query.filter_by(activo=True).order_by(Centro.name).all()
 
-    # Año del filtro: ausente/vacío = "Todos" (el select no preselecciona);
-    # el form es GET, así que al recargar debe respetar lo elegido.
-    crudo = request.args.get('anioCert', '')
-    try:
-        current_anio = int(crudo) if crudo else None
-    except ValueError:
-        current_anio = None
+    # Año del filtro: ausente = año en curso, vacío = "Todos"; el form es GET,
+    # así que al recargar debe respetar lo elegido.
+    current_anio = anio_solicitado()
 
     return render_template('reportes/index.html',
         folios=[],
@@ -127,7 +123,7 @@ def index():
 @reportes_bp.route('/api/data')
 @login_required
 def api_data():
-    anio = request.args.get('anioCert', type=int)
+    anio = anio_solicitado()
     tipo_id = request.args.get('tipoCert', type=int)
     centro_id = request.args.get('centroId', type=int)
     estado = request.args.get('estado')
@@ -212,7 +208,7 @@ def fila_reporte(f):
 @reportes_bp.route('/export/excel')
 @login_required
 def export_excel():
-    anio = request.args.get('anioCert', type=int)
+    anio = anio_solicitado()
     tipo_id = request.args.get('tipoCert', type=int)
     centro_id = request.args.get('centroId', type=int)
     estado = request.args.get('estado')
@@ -268,7 +264,7 @@ def respuesta_excel(query, anio, columnas=None, fila=None, nombre='folios', hoja
 @reportes_bp.route('/export/pdf')
 @login_required
 def export_pdf():
-    anio = request.args.get('anioCert', type=int)
+    anio = anio_solicitado()
     tipo_id = request.args.get('tipoCert', type=int)
     centro_id = request.args.get('centroId', type=int)
     estado = request.args.get('estado')

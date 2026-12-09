@@ -43,11 +43,17 @@
 </p>
 {% endmacro %}
 
-{#- Botón "Limpiar": solo si algún filtro de la URL tiene valor (page/per_page no cuentan). -#}
+{#- Botón "Limpiar": solo si algún filtro de la URL se aparta del defecto (page/per_page no
+    cuentan). El año es la excepción: el defecto es el año en curso, así que «Todos»
+    (vacío) o cualquier otro año sí es un filtro activo y el año en curso no. -#}
 {% macro boton_limpiar(url) %}
 {% set ns = namespace(activo=false) %}
-{% for clave, valor in request.args.items() if clave not in ('page', 'per_page') and valor %}
-    {% set ns.activo = true %}
+{% for clave, valor in request.args.items() if clave not in ('page', 'per_page') %}
+    {% if clave == 'anioCert' %}
+        {% if valor.strip() != anio_en_curso()|string %}{% set ns.activo = true %}{% endif %}
+    {% elif valor %}
+        {% set ns.activo = true %}
+    {% endif %}
 {% endfor %}
 {% if ns.activo %}
 <a href="{{ url }}" class="btn btn-outline-secondary btn-sm" id="limpiar-filtros">

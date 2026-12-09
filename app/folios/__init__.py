@@ -20,7 +20,7 @@ from app.services.emparejar_folios import resolver_filas
 from app.services.escaneos import validar_carpeta
 from app.services.movimientos import choices_centros
 from app.services.permisos import puede
-from app.services.queries import anios_con_folios, get_or_404
+from app.services.queries import anio_solicitado, anios_con_folios, get_or_404
 from app.utils import plural, quiere_json
 
 folios_bp = Blueprint('folios', __name__, url_prefix='/folios')
@@ -39,10 +39,11 @@ def _filtrar_folios(query):
     """Aplica los filtros del listado (?anioCert, tipoCert, estado, digitado,
     escaneado, busqueda) y los devuelve; el listado y sus exports comparten
     esta función para que un export traiga exactamente lo que se ve."""
-    anio = request.args.get('anioCert', type=int)
     tipo = request.args.get('tipoCert', type=int)
     estado = request.args.get('estado')
     busqueda = request.args.get('busqueda', '').strip()[:50]
+    # Sin año explícito rige el año en curso, salvo al buscar por número.
+    anio = anio_solicitado(omitir_defecto=bool(busqueda))
     # Banderas independientes del estado ('si'/'no'; otro valor = sin filtrar).
     # 'no' incluye NULL: la columna es nullable.
     digitado = _valor_si_no(request.args.get('digitado'))
@@ -80,7 +81,9 @@ def export_excel():
 @login_required
 def export_pdf():
     query, filtros = _filtrar_folios(Folio.query)
-    volver = url_for('folios.index', **{k: v for k, v in request.args.items() if v})
+    volver = url_for('folios.index', **{k: v for k, v in request.args.items()
+                                  # anioCert vacío = «Todos»: no es lo mismo que ausente.
+                                  if v or k == 'anioCert'})
     return respuesta_pdf(query, filtros['anio'], volver)
 
 

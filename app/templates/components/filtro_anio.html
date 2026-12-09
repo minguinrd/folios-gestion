@@ -1,0 +1,17 @@
+{# Select de año de los listados. «Todos» envía `anioCert=` vacío: ausente en
+   la URL significa año en curso (ver app/services/queries.py::anio_solicitado).
+   `actual` es lo que devolvió ese helper: None = Todos. #}
+{% macro filtro_anio(anios, actual, col='col-md-2') %}
+<div class="{{ col }}">
+    <label class="form-label small fw-semibold" for="anioCert">Año</label>
+    <select id="anioCert" name="anioCert" class="form-select form-select-sm">
+        <option value=""{% if actual is none %} selected{% endif %}>Todos</option>
+        {% for y in anios %}
+            <option value="{{ y }}"{% if actual == y %} selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+        {% if actual and actual not in anios %}
+            <option value="{{ actual }}" selected>{{ actual }}</option>
+        {% endif %}
+    </select>
+</div>
+{% endmacro %}

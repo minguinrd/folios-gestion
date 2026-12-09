@@ -109,6 +109,12 @@ def create_app(config_class=None):
         }
 
     @app.template_global()
+    def anio_en_curso():
+        """Año por defecto de los listados (lo que rige sin `anioCert` en la URL)."""
+        from datetime import date
+        return date.today().year
+
+    @app.template_global()
     def pagina_url(pagina):
         """URL de la página `pagina` conservando el resto de query params.
 

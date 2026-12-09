@@ -16,7 +16,7 @@ from app.services import import_excel
 from app.services import movimientos as mov
 from app.services.audit import log_audit
 from app.services.mensajes import REFRESQUE_INTENTE
-from app.services.queries import get_or_404, usuario_activo
+from app.services.queries import anio_solicitado, anios_con_folios, get_or_404, usuario_activo
 from app.utils import plural, parsear_fecha, quiere_json
 from app.decorators import permiso_requerido
 
@@ -38,6 +38,9 @@ def index():
     # inválido → None: el filtro se ignora y la lista queda completa.
     desde = parsear_fecha(request.args.get('desde', ''))
     hasta = parsear_fecha(request.args.get('hasta', ''))
+    # Sin año explícito rige el año en curso, salvo si ya hay otro filtro que
+    # acota (número de folio o rango de fechas).
+    anio = anio_solicitado(omitir_defecto=bool(busqueda or desde or hasta))
 
     query = EntregaFolio.query.options(
         selectinload(EntregaFolio.folio),
@@ -52,6 +55,9 @@ def index():
         # filter() con columna explícita: filter_by tras el join del filtro
         # de folio resolvería la key contra la entidad joined (Folio).
         query = query.filter(EntregaFolio.centroId == centro_id)
+    if anio:
+        query = query.filter(EntregaFolio.fechaEntrega >= date(anio, 1, 1),
+                             EntregaFolio.fechaEntrega <= date(anio, 12, 31))
     if desde:
         query = query.filter(EntregaFolio.fechaEntrega >= desde)
     if hasta:
@@ -63,7 +69,8 @@ def index():
     return render_template('entregas/index.html', entregas=pagination.items,
                            pagination=pagination, centros=centros,
                            current_busqueda=busqueda, current_centro=centro_id,
-                           current_desde=desde, current_hasta=hasta)
+                           current_desde=desde, current_hasta=hasta,
+                           anios=anios_con_folios(), current_anio=anio)
 
 
 @entregas_bp.route('/api/folios-disponibles')
