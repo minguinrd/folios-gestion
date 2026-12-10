@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% from 'components/migas.html' import migas %}
+{% from 'components/estados.html' import resultado_importacion_badge %}
 {% block title %}Importar datos de defunción{% endblock %}
 {% block migas %}{{ migas([('Datos de defunción', url_for('defunciones.index')), ('Importar', none)]) }}{% endblock %}
 
@@ -85,12 +86,8 @@
                                 <td>
                                     {% if p.error %}
                                         <span class="badge bg-danger">{{ p.error }}</span>
-                                    {% elif p.resultado == 'Nuevo' %}
-                                        <span class="badge bg-success">Nuevo</span>
-                                    {% elif p.resultado == 'Sobrescribe' %}
-                                        <span class="badge bg-warning text-dark">Sobrescribe</span>
                                     {% else %}
-                                        <span class="badge bg-secondary">Sin cambios</span>
+                                        {{ resultado_importacion_badge(p.resultado) }}
                                     {% endif %}
                                 </td>
                             </tr>

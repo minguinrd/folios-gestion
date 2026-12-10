@@ -30,3 +30,14 @@
 <span class="text-muted" aria-label="No anulado">—</span>
 {%- endif -%}
 {%- endmacro %}
+
+{#- Resultado de una fila de importación de datos de defunción (vista previa). -#}
+{% macro resultado_importacion_badge(resultado) -%}
+{%- if resultado == 'Nuevo' -%}
+<span class="badge bg-success">Nuevo</span>
+{%- elif resultado == 'Sobrescribe' -%}
+<span class="badge bg-warning text-dark">Sobrescribe</span>
+{%- else -%}
+<span class="badge bg-secondary">Sin cambios</span>
+{%- endif -%}
+{%- endmacro %}

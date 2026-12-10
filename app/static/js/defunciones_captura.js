@@ -66,12 +66,16 @@
             return;
         }
         const params = new URLSearchParams({numero: numero, anio: selAnio.value, tipo: selTipo.value});
+        panel.textContent = 'Buscando folio…';
+        panel.classList.remove('d-none');
         fetch(api + '?' + params.toString(), {headers: {'Accept': 'application/json'}})
             .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
             .then(function (res) {
                 if (esta !== consulta) return;
                 if (!res.ok) {
-                    toast('Folio ' + numero + ': ' + res.d.error, 'danger');
+                    panel.classList.add('d-none');
+                    bloqueo.textContent = 'Folio ' + numero + ': ' + res.d.error;
+                    bloqueo.classList.remove('d-none');
                     inputFolio.select();
                     return;
                 }
@@ -91,7 +95,12 @@
                 inputEdad.focus();
                 inputEdad.select();
             })
-            .catch(function () { toast('Error de conexión.', 'danger'); });
+            .catch(function () {
+                if (esta !== consulta) return;
+                panel.classList.add('d-none');
+                bloqueo.textContent = 'Error de conexión. Intente de nuevo.';
+                bloqueo.classList.remove('d-none');
+            });
     }
 
     function agregarReciente(numero, url) {
