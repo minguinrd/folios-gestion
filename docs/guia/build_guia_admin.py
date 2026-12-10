@@ -32,12 +32,12 @@ PERMISOS = [
     ('inspecciones.ver', 'Ver inspecciones de datos', 'View data inspections', 'a'),
     ('sincronizacion.usar', 'Usar la sincronización con Google Sheets', 'Use the Google Sheets sync', 'a'),
     ('escaneos.subir', 'Subir y validar escaneos', 'Upload and validate scans', 'a'),
+    ('defunciones.capturar', 'Capturar datos de defunción (edad y pregunta 14)', 'Enter death-certificate data (age and question 14)', 'a'),
     ('defunciones.importar', 'Importar datos de defunción desde Excel', 'Import death-certificate data from Excel', 'a'),
     ('entregas.gestionar', 'Crear/editar entregas', 'Create/edit deliveries', 'e'),
     ('devoluciones.gestionar', 'Crear/editar devoluciones', 'Create/edit returns', 'e'),
     ('folios.actualizar', 'Actualizar el estado de folios', 'Update folio status', 'e'),
     ('folios.transferir', 'Transferir folios entre centros', 'Transfer folios between centers', 'e'),
-    ('defunciones.capturar', 'Capturar datos de defunción (edad y pregunta 14)', 'Enter death-certificate data (age and question 14)', 'e'),
 ]
 
 
@@ -345,7 +345,7 @@ La sincronización es de <b>un solo sentido</b>: de la aplicación hacia la hoja
     s.append(('14', 'Datos de defunción', f"""
 <p>Para los folios de <b>Defunciones</b> el sistema guarda dos datos copiados del certificado en papel: la <b>edad</b> del fallecido
 (en años, de 0 a 130) y la respuesta a la <b>pregunta 14</b> (Sí o No). Se registran uno a uno con el teclado, o en bloque desde Excel.
-Qué tipos admiten estos datos se decide en Certificados (sección 6).</p>
+Qué tipos admiten estos datos se decide en Certificados (sección 6). El módulo lo usan los administradores y las personas a quienes usted conceda permiso (ver el recuadro al final de esta sección).</p>
 {fig('a25-defunciones-lista.png', 'Listado «Datos de defunción»')}
 {leyenda(u('Excel') + ' / ' + u('PDF') + ': exportan lo que se ve, con los filtros aplicados.',
          u('Importar') + ': carga masiva desde Excel (solo administradores, o quien tenga el permiso <code>defunciones.importar</code>).',
@@ -385,7 +385,8 @@ Sin columna <code>tipo</code>, el número se busca primero entre los tipos con c
 </ul>
 <p>Nada se guarda hasta pulsar {u('Confirmar importación')}. Al confirmar, el sistema vuelve a comprobar cada folio: si alguno se marcó nulo
 mientras tanto, se <b>omite</b> y el mensaje final lo cuenta.</p>
-{caja('nota', 'Quién puede hacer qué', 'Capturar: administradores y operadores (permiso <code>defunciones.capturar</code>). Importar: solo administradores (permiso <code>defunciones.importar</code>). Ver el listado y exportarlo: cualquier usuario. Cada registro queda en la Auditoría con el número de folio.')}
+{caja('nota', 'Quién puede hacer qué', '<b>El módulo es solo para administradores y usuarios con permiso.</b> Un operador (o lector) no ve «Datos de defunción» en el menú hasta que usted le conceda <code>defunciones.capturar</code> (capturar) o <code>defunciones.importar</code> (importar) en Permisos, sección 8. Los administradores ven y exportan <b>todo</b>. Un usuario con permiso ve, exporta y corrige <b>solo los folios que él mismo capturó</b>: no ve los pendientes ni los datos de otras personas, y el sistema le impide sobrescribirlos («Folio capturado por otro usuario»). Si un administrador corrige un folio, pasa a ser suyo. Cada registro queda en la Auditoría con el número de folio.')}
+{caja('aviso', 'Si actualiza desde una versión anterior', 'Hasta la 1.16 todo operador podía capturar. Desde la 1.17 ese permiso es solo de administrador: <b>antes de actualizar</b>, conceda <code>defunciones.capturar</code> a quienes capturan hoy, o perderán el acceso. Lo que ya capturaron sigue siendo suyo y lo siguen viendo.')}
 {caja('aviso', 'Restaurar copias antiguas', 'Si restaura una copia de respaldo hecha antes de la versión 1.15.0, la captura queda apagada en todos los tipos: vuelva a activarla en Certificados → Defunciones.')}
 """))
 
@@ -398,6 +399,8 @@ mientras tanto, se <b>omite</b> y el mensaje final lo cuenta.</p>
     ['En una importación, una fila sale «Ambiguo»', 'El número existe en varios años o tipos. Complete las columnas <code>anio</code> y <code>tipo</code>.'],
     ['«Folio nulo: no admite datos de defunción»', 'El folio está anulado; no se le registra edad ni pregunta 14. Si fue un error, corrija primero su estado en Folios.'],
     ['No aparece un tipo en Capturar datos de defunción', 'Ese tipo tiene apagada la captura. Actívela en Certificados (sección 6).'],
+    ['Un usuario no ve «Datos de defunción» en el menú', 'El módulo es solo para administradores y quien tenga <code>defunciones.capturar</code> o <code>defunciones.importar</code>. Concédaselo en Permisos (sección 8).'],
+    ['«Folio capturado por otro usuario»', 'Quien no es administrador solo puede corregir lo que él capturó. Pídale a un administrador que lo modifique.'],
     ['«Tipo de certificado desconocido»', 'El nombre del tipo no coincide exactamente con el de la lista de Certificados.'],
     ['Subir escaneos falla con «Error al guardar»', 'Permisos de la carpeta <code>scans</code> del servidor. Avise al responsable técnico.'],
     ['Un usuario dice que no puede entrar', 'Revise que su cuenta esté <b>Activa</b> (o pendiente de aprobar) y restablezca su contraseña si hace falta.'],
@@ -721,7 +724,7 @@ The sync is <b>one-way</b>: from the application to the sheet.</p>
     s.append(('14', 'Death-certificate data (Datos de defunción)', f"""
 <p>For <b>Defunciones</b> (death certificate) folios the system stores two items copied from the paper certificate: the deceased’s
 <b>age</b> (in years, 0 to 130) and the answer to <b>question 14</b> (Sí or No). They are entered one by one with the keyboard, or in bulk
-from Excel. Which types accept this data is set in Certificados (section 6).</p>
+from Excel. Which types accept this data is set in Certificados (section 6). The module is used by administrators and by the people you grant permission to (see the box at the end of this section).</p>
 {fig('a25-defunciones-lista.png', 'The “Datos de defunción” list')}
 {leyenda(u('Excel') + ' / ' + u('PDF') + ': export what you see, with the filters applied.',
          u('Importar') + ' (import): bulk load from Excel (administrators only, or whoever has the <code>defunciones.importar</code> permission).',
@@ -761,7 +764,8 @@ Without a <code>tipo</code> column, the number is looked up first among types wi
 </ul>
 <p>Nothing is saved until you press {u('Confirmar importación')} (confirm import). On confirming, the system checks each folio again: if one was
 marked void in the meantime, it is <b>skipped</b> and the final message counts it.</p>
-{caja('nota', 'Who can do what', 'Entering data: administrators and operators (permission <code>defunciones.capturar</code>). Importing: administrators only (permission <code>defunciones.importar</code>). Viewing and exporting the list: any user. Every entry is recorded in the Audit log with the folio number.')}
+{caja('nota', 'Who can do what', '<b>The module is only for administrators and users who have been granted access.</b> An operator (or reader) does not see “Datos de defunción” in the menu until you grant <code>defunciones.capturar</code> (enter data) or <code>defunciones.importar</code> (import) in Permisos, section 8. Administrators see and export <b>everything</b>. A user with permission sees, exports and corrects <b>only the folios they entered themselves</b>: they do not see pending folios or other people’s data, and the system stops them from overwriting it (“Folio capturado por otro usuario”). If an administrator corrects a folio, it becomes theirs. Every entry is recorded in the Audit log with the folio number.')}
+{caja('aviso', 'When updating from an earlier version', 'Up to 1.16 every operator could enter data. From 1.17 that permission is administrator-only: <b>before updating</b>, grant <code>defunciones.capturar</code> to the people who enter data today, or they lose access. What they already entered stays theirs and they keep seeing it.')}
 {caja('aviso', 'Restoring old backups', 'If you restore a backup made before version 1.15.0, data entry ends up switched off for every type: switch it back on in Certificados → Defunciones.')}
 """))
 
@@ -774,6 +778,8 @@ marked void in the meantime, it is <b>skipped</b> and the final message counts i
     ['In an import, a row shows “Ambiguo”', 'The number exists in several years or types. Fill in the <code>anio</code> and <code>tipo</code> columns.'],
     ['“Folio nulo: no admite datos de defunción” (void folio)', 'The folio is void; no age or question 14 is recorded for it. If that was a mistake, first correct its status in Folios.'],
     ['A type is missing from Capturar datos de defunción', 'Data entry is switched off for that type. Switch it on in Certificados (section 6).'],
+    ['A user does not see “Datos de defunción” in the menu', 'The module is only for administrators and anyone with <code>defunciones.capturar</code> or <code>defunciones.importar</code>. Grant it in Permisos (section 8).'],
+    ['“Folio capturado por otro usuario” (folio entered by another user)', 'Anyone who is not an administrator can only correct what they entered themselves. Ask an administrator to change it.'],
     ['“Tipo de certificado desconocido” (unknown certificate type)', 'The type name does not exactly match the one in the Certificados list.'],
     ['Uploading scans fails with “Error al guardar”', 'Permissions on the server’s <code>scans</code> folder. Tell the technical person.'],
     ['A user says they cannot sign in', 'Check that their account is <b>Activo</b> (or awaiting approval) and reset their password if needed.'],
