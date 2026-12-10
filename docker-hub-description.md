@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.16.1
+    image: m809/folios-gestion:1.17.0
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,20 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.16.1); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.17.0); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.17.0 (sin migración): **Datos de defunción pasa a ser un módulo
+cerrado**. Solo lo usan los administradores y los usuarios con el permiso
+`defunciones.capturar` o `defunciones.importar` (antes `capturar` lo tenía todo
+operador). Quien no es admin ve, exporta y modifica únicamente los folios que él
+capturó, y no puede sobrescribir los de otro usuario. **Antes de actualizar**,
+conceda `defunciones.capturar` en Permisos a los operadores que capturan hoy.
 
 Novedades de 1.16.1 (sin migración, sin cambios en la app): la **guía del
 administrador** (PDF, ES/EN) que trae la imagen incluye el módulo Datos de
@@ -230,7 +237,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.16.1` — versión fija, recomendada en
+- `m809/folios-gestion:1.17.0` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 

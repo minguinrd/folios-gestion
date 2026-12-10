@@ -339,6 +339,14 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.16.1 a 1.17.0:** sin migración (`pull` + `up -d`). **Cambia un permiso por
+defecto**: `defunciones.capturar` pasa de operador a admin, y el módulo Datos de
+defunción solo abre a admins y usuarios con ese permiso o `defunciones.importar`.
+Antes de actualizar, conceda `defunciones.capturar` en Permisos (`/permisos`) a
+quienes capturan hoy; si no, pierden el acceso al desplegar. Sus capturas
+existentes siguen siendo suyas y las ven. Un usuario no admin solo ve y modifica
+lo que él capturó.
+
 **De 1.16.0 a 1.16.1:** sin migración ni cambios en la app (`pull` + `up -d`).
 Baje el `docker-compose.deploy.yml` nuevo: publica el puerto 3306 de MariaDB solo
 en `127.0.0.1` por defecto (acceso por LAN opcional con `DB_PUBLISH_BIND`, ver
