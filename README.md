@@ -106,6 +106,28 @@ Si `.env` y la base quedan desincronizadas, el contenedor sigue saliendo
 **healthy** (el healthcheck `/health` no consulta la base) y cualquier petición
 real falla con 500.
 
+#### Clave de root perdida o desincronizada
+
+La clave real de root **no se puede leer**: MariaDB guarda solo un hash. Si ya no
+entra (`Access denied for user 'root'@'localhost'`), `scripts/db_root_password.sh`
+la verifica o la restablece. Es autocontenido: se baja y corre en la carpeta del
+despliegue, junto al compose y el `.env`.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/scripts/db_root_password.sh
+bash db_root_password.sh verificar   # compara .env, contenedor y el login real de root
+bash db_root_password.sh mostrar     # imprime lo que CREEN .env y el contenedor
+bash db_root_password.sh cambiar     # restablece la clave (genera una) y la deja en .env
+```
+
+`cambiar` respalda con el usuario de la app, pide confirmar escribiendo `CAMBIAR`,
+detiene el stack, arranca MariaDB sin chequeo de claves y **sin red**
+(`--skip-grant-tables --skip-networking`), cambia todas las filas `root`,
+actualiza `.env` (dejando `.env.bak.<fecha>`, que trae la clave vieja: bórrelo
+luego), levanta de nuevo y verifica el login. La app queda caída unos minutos.
+Opciones: `--password CLAVE` (16+ caracteres de `A-Za-z0-9._-`), `--app-lan`
+(pasa `<DB_USER>@localhost` a `<DB_USER>@%`), `--sin-respaldo`, `--yes`.
+
 ## Desarrollo local
 
 ```bash

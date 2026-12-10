@@ -90,3 +90,56 @@ def test_la_documentacion_publica_sigue_a_VERSION():
     assert f'Novedades de {version}' in hub, 'Hub sin entrada de novedades'
     assert f'a {version}:' in (raiz / 'docs' / 'despliegue.md').read_text(), \
         'despliegue.md sin la entrada «De X a {version}»'
+
+
+# --- db_root_password.sh: trampas de las fallas que aparecieron probándolo -----
+
+def _root_pw():
+    return (SCRIPTS / 'db_root_password.sh').read_text(encoding='utf-8')
+
+
+def test_db_root_password_sintaxis_valida():
+    import subprocess
+    r = subprocess.run(['bash', '-n', str(SCRIPTS / 'db_root_password.sh')],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+def test_db_root_password_no_ejecuta_el_env():
+    # `source .env` ejecutaría cualquier cosa que haya en el archivo.
+    for linea in _root_pw().splitlines():
+        t = linea.strip()
+        assert not t.startswith('source ') and not t.startswith('. '), linea
+
+
+def test_db_root_password_exec_sin_stdin():
+    # `compose exec -T` hereda el stdin del script y se traga lo que se escriba:
+    # la confirmación de `cambiar` leía EOF y salía en silencio.
+    texto = _root_pw()
+    assert 'dce() { docker compose exec -T "$@" </dev/null; }' in texto
+    assert 'dc exec' not in texto, 'usar dce, no dc exec'
+
+
+def test_db_root_password_respaldo_se_valida_por_el_cierre_del_dump():
+    # Una base chica comprime a <1 KB: el tamaño no sirve de criterio.
+    texto = _root_pw()
+    assert 'Dump completed' in texto
+    assert 'gzip -t' in texto
+
+
+def test_db_root_password_recuperacion_sin_red_y_flush_antes_de_alter():
+    texto = _root_pw()
+    assert '--skip-grant-tables --skip-networking' in texto
+    # Con los grants apagados ALTER USER falla hasta el primer FLUSH PRIVILEGES.
+    assert texto.index('sql="FLUSH PRIVILEGES;"') < texto.index("ALTER USER 'root'")
+
+
+def test_db_root_password_restaura_el_stack_si_falla():
+    texto = _root_pw()
+    assert 'trap terminar EXIT' in texto
+    assert 'docker rm -f "$RECOVERY"' in texto
+
+
+def test_db_root_password_valida_la_clave_nueva():
+    # Va a .env (sed) y a SQL sin escapes: solo caracteres seguros.
+    assert '^[A-Za-z0-9._-]{16,}$' in _root_pw()

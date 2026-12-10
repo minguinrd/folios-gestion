@@ -25,6 +25,7 @@ python3 run.py                   # Flask dev server on :8089
 venv/bin/python reset_password.py <user|email> [--password X] [--by admin]  # reset contraseña; solo si DB_HOST resuelve desde el host
 venv/bin/python migrar_escaneos.py [--aplicar]                     # escaneos <año>/<n>.jpg → <año>/<tipo_id>/<n>.jpg (simula sin --aplicar)
 venv/bin/python vaciar_tablas.py [--by USER]                        # vacía todas las tablas menos usuarios (doble confirmación: s + BORRAR)
+scripts/db_root_password.sh verificar|mostrar|cambiar [--password X] [--app-lan]      # clave de root de MariaDB (autocontenido: corre en la carpeta del despliegue; la real no es legible, solo restablecible)
 
 # Full Docker stack
 docker compose up -d             # app on :8089 (phpMyAdmin: docker compose --profile tools up -d phpmyadmin)
