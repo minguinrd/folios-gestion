@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.16.0
+    image: m809/folios-gestion:1.16.1
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,21 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.16.0); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.16.1); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.16.1 (sin migración, sin cambios en la app): la **guía del
+administrador** (PDF, ES/EN) que trae la imagen incluye el módulo Datos de
+defunción; nuevo `scripts/db_root_password.sh` para verificar o restablecer la
+clave de root de MariaDB (README → «Clave de root perdida o desincronizada»); y
+el compose de despliegue publica el puerto 3306 **solo en `127.0.0.1`** por
+defecto, con acceso desde la LAN opcional (`DB_PUBLISH_BIND` en `.env`, vea
+`docs/despliegue.md`). Baje el compose nuevo antes de `up -d`.
 
 Novedades de 1.16.0 (sin migración): los listados —Folios, Reportes, Datos de
 defunción, Entregas, Devoluciones y Recepción— abren con el **año en curso**;
@@ -222,7 +230,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.16.0` — versión fija, recomendada en
+- `m809/folios-gestion:1.16.1` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 

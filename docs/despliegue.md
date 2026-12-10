@@ -339,6 +339,12 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.16.0 a 1.16.1:** sin migración ni cambios en la app (`pull` + `up -d`).
+Baje el `docker-compose.deploy.yml` nuevo: publica el puerto 3306 de MariaDB solo
+en `127.0.0.1` por defecto (acceso por LAN opcional con `DB_PUBLISH_BIND`, ver
+«Acceso a la base desde la LAN»). Guía del administrador con Datos de defunción y
+`scripts/db_root_password.sh` para la clave de root.
+
 **De 1.15.0 a 1.16.0:** sin migración (`pull` + `up -d`). Los listados
 (Folios, Reportes, Datos de defunción, Entregas, Devoluciones, Recepción) abren
 con el **año en curso**; el selector de año tiene «Todos». Un enlace o marcador
