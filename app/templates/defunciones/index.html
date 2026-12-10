@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 {% from 'components/filtro_anio.html' import filtro_anio %}
 {% from 'components/pagination.html' import render_pagination, render_conteo, boton_limpiar %}
-{% from 'components/estados.html' import estado_badge, marca_si_no, nulo_badge %}
-{% block title %}Datos de defunción{% endblock %}
+{% from 'components/estados.html' import estado_badge, nulo_badge %}
+{% block title %}BIRMM{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-bold mb-0">
-        <i class="fas fa-notes-medical me-2 text-primary"></i>Datos de defunción
+        <i class="fas fa-notes-medical me-2 text-primary"></i>BIRMM
     </h4>
     <div class="d-flex gap-2 align-items-center">
         {# Exportan lo que se ve: llevan los filtros activos #}
@@ -69,8 +69,9 @@
                 <label class="form-label small fw-semibold" for="pregunta14">Pregunta 14</label>
                 <select id="pregunta14" name="pregunta14" class="form-select form-select-sm">
                     <option value="">Todos</option>
-                    <option value="si" {% if filtros.p14 is sameas true %}selected{% endif %}>Sí</option>
-                    <option value="no" {% if filtros.p14 is sameas false %}selected{% endif %}>No</option>
+                    {% for codigo, texto in p14_opciones.items() %}
+                    <option value="{{ codigo }}" {% if filtros.p14 == codigo %}selected{% endif %}>{{ codigo }}. {{ texto }}</option>
+                    {% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
@@ -120,7 +121,7 @@
                         <td>{{ estado_badge(f.estado) }}</td>
                         <td>{{ nulo_badge(f.nulo) }}</td>
                         <td>{{ d.edad if capturado else '—' }}</td>
-                        <td>{{ marca_si_no(d.pregunta14) if capturado else '—' }}</td>
+                        <td>{{ d.pregunta14_texto or '—' if capturado else '—' }}</td>
                         <td>
                             {% if capturado %}
                             {{ d.usuario.username if d.usuario else '—' }}

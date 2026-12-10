@@ -16,8 +16,7 @@
     const bloqueo = document.getElementById('captura-bloqueo');
     const datos = document.getElementById('captura-datos');
     const inputEdad = document.getElementById('captura-edad');
-    const p14Si = document.getElementById('captura-p14-si');
-    const p14No = document.getElementById('captura-p14-no');
+    const selP14 = document.getElementById('captura-p14');
     const recientes = document.getElementById('captura-recientes');
     let urlActual = '';
     let guardando = false; // evita enviar dos veces el mismo folio
@@ -31,8 +30,7 @@
     function limpiar() {
         inputId.value = '';
         inputEdad.value = '';
-        p14Si.checked = false;
-        p14No.checked = false;
+        selP14.value = '';
         datos.disabled = true;
         panel.classList.add('d-none');
         bloqueo.classList.add('d-none');
@@ -90,7 +88,7 @@
                 inputId.value = f.id;
                 urlActual = f.url;
                 if (f.edad !== null) inputEdad.value = f.edad;
-                if (f.pregunta14 !== null) (f.pregunta14 ? p14Si : p14No).checked = true;
+                if (f.pregunta14 !== null) selP14.value = String(f.pregunta14);
                 datos.disabled = false;
                 inputEdad.focus();
                 inputEdad.select();
@@ -134,12 +132,28 @@
         }
     });
 
-    // Atajos S / N para la pregunta 14 mientras el foco está en los datos.
+    // Atajos 1–6 para la pregunta 14 mientras el foco no está en la edad.
     datos.addEventListener('keydown', function (e) {
-        const tecla = e.key.toLowerCase();
-        if (tecla === 's' || tecla === 'n') {
+        if (e.target === inputEdad || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (/^[1-6]$/.test(e.key)) {
             e.preventDefault();
-            (tecla === 's' ? p14Si : p14No).checked = true;
+            selP14.value = e.key;
+        }
+    });
+
+    // Enter en la edad pasa a la pregunta 14 (completa, no guarda a medias).
+    inputEdad.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && inputEdad.value !== '') {
+            e.preventDefault();
+            selP14.focus();
+        }
+    });
+
+    // Enter sobre la pregunta 14 guarda (el select no envía el formulario solo).
+    selP14.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            form.requestSubmit();
         }
     });
 
@@ -149,9 +163,9 @@
             inputFolio.focus();
             return;
         }
-        if (inputEdad.value === '' || !(p14Si.checked || p14No.checked)) {
+        if (inputEdad.value === '' || selP14.value === '') {
             toast('Complete la edad y la pregunta 14.', 'warning');
-            (inputEdad.value === '' ? inputEdad : p14Si).focus();
+            (inputEdad.value === '' ? inputEdad : selP14).focus();
             return;
         }
         if (guardando) return; // doble Enter / doble clic: un solo envío

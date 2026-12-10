@@ -152,7 +152,7 @@
         {% if acceso_def and (folio.tipo_cert.captura_defuncion or (dd is not none and dd.edad is not none)) %}
         <div class="card border-0 shadow-sm mt-4" id="datos-defuncion">
             <div class="card-header bg-white border-bottom">
-                <h6 class="mb-0 fw-semibold"><i class="fas fa-notes-medical me-2 text-primary"></i>Datos de defunción</h6>
+                <h6 class="mb-0 fw-semibold"><i class="fas fa-notes-medical me-2 text-primary"></i>BIRMM</h6>
             </div>
             <div class="card-body">
                 {% if dd_visible %}
@@ -163,7 +163,7 @@
                     </tr>
                     <tr>
                         <td class="text-muted">Pregunta 14</td>
-                        <td data-p14="{{ 'Sí' if dd.pregunta14 else 'No' }}">{{ 'Sí' if dd.pregunta14 else 'No' }}</td>
+                        <td data-p14="{{ dd.pregunta14 }}">{{ dd.pregunta14_texto or '—' }}</td>
                     </tr>
                     <tr>
                         <td class="text-muted">Capturado por</td>

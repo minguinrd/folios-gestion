@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 {% from 'components/migas.html' import migas %}
-{% block title %}Capturar datos de defunción{% endblock %}
-{% block migas %}{{ migas([('Datos de defunción', url_for('defunciones.index')), ('Capturar', none)]) }}{% endblock %}
+{% block title %}Capturar BIRMM{% endblock %}
+{% block migas %}{{ migas([('BIRMM', url_for('defunciones.index')), ('Capturar', none)]) }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-bold mb-0">
-        <i class="fas fa-keyboard me-2 text-primary"></i>Capturar datos de defunción
+        <i class="fas fa-keyboard me-2 text-primary"></i>Capturar BIRMM
     </h4>
     <a href="{{ url_for('defunciones.index') }}" class="btn btn-outline-secondary">
         <i class="fas fa-arrow-left me-1"></i>Volver
@@ -19,7 +19,7 @@
             <div class="card-body p-4">
                 {% if not tipos %}
                 <div class="alert alert-warning mb-0" role="alert">
-                    Ningún tipo de certificado tiene activada la captura de datos de defunción.
+                    Ningún tipo de certificado tiene activada la captura de BIRMM.
                     Actívela en <strong>Certificados</strong>.
                 </div>
                 {% else %}
@@ -67,19 +67,13 @@
                                        min="0" max="130" step="1" required>
                             </div>
                             <div class="col-md-5">
-                                <span class="form-label fw-semibold d-block" id="captura-p14-label">Pregunta 14</span>
-                                <div role="radiogroup" aria-labelledby="captura-p14-label">
-                                    <div class="form-check form-check-inline">
-                                        <input class="form-check-input" type="radio" name="pregunta14"
-                                               id="captura-p14-si" value="si" required>
-                                        <label class="form-check-label" for="captura-p14-si">Sí <kbd>S</kbd></label>
-                                    </div>
-                                    <div class="form-check form-check-inline">
-                                        <input class="form-check-input" type="radio" name="pregunta14"
-                                               id="captura-p14-no" value="no">
-                                        <label class="form-check-label" for="captura-p14-no">No <kbd>N</kbd></label>
-                                    </div>
-                                </div>
+                                <label class="form-label fw-semibold" for="captura-p14">Pregunta 14</label>
+                                <select id="captura-p14" name="pregunta14" class="form-select" required>
+                                    <option value="">Seleccione (teclas 1 a 6)</option>
+                                    {% for codigo, texto in p14_opciones.items() %}
+                                    <option value="{{ codigo }}">{{ codigo }}. {{ texto }}</option>
+                                    {% endfor %}
+                                </select>
                             </div>
                             <div class="col-md-4 d-flex justify-content-end gap-2">
                                 <a href="{{ url_for('defunciones.index') }}" class="btn btn-outline-secondary">Cancelar</a>

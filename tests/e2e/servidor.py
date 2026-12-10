@@ -50,7 +50,7 @@ def sembrar(db):
     # Folio 1150 de Defunciones ya capturado por el admin: el operador no debe verlo.
     from app.models.defuncion_dato import DefuncionDato
     f1150 = Folio.query.filter_by(tipoCert_id=tipos[0].id, folio=1150).one()
-    db.session.add(DefuncionDato(folio_id=f1150.id, edad=52, pregunta14=False, user_id=admin.id))
+    db.session.add(DefuncionDato(folio_id=f1150.id, edad=52, pregunta14=5, user_id=admin.id))
 
     # Defunciones 1000–1029 entregados al Hospital Central hace 150 días; 18 ya devueltos.
     # Quedan 12 pendientes en el centro → con objetivo manual 40 el sugerido es 28.

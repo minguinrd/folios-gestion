@@ -74,7 +74,7 @@ def test_defunciones_pdf_escapa_html_inyectado(admin_client, app, tipo, centro, 
     html = _FakeHTML.captured[-1]
     assert '<script>' not in html and '<img src=x' not in html
     assert '&lt;script&gt;' in html
-    assert 'Datos de defunción' in html
+    assert 'BIRMM' in html
     assert '<th>Pregunta 14</th>' in html
 
 

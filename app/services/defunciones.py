@@ -1,22 +1,21 @@
-"""Reglas de captura de datos de defunción (edad y pregunta 14).
+"""Reglas de captura de datos de defunción (edad y pregunta 14, 6 opciones).
 
 Única puerta de escritura de `defuncion_datos`: la pantalla de captura y la
 importación pasan por `guardar`, que rechaza folios nulos y tipos sin
 `captura_defuncion` (el JS solo avisa; el gate real es este).
 """
 
+import re
 import unicodedata
 
 from app.extensions import db
-from app.models.defuncion_dato import EDAD_MAX, EDAD_MIN, DefuncionDato
+from app.models.defuncion_dato import EDAD_MAX, EDAD_MIN, P14_OPCIONES, DefuncionDato
 from app.services.audit import log_audit
 
 ERROR_NULO = 'Folio nulo: no admite datos de defunción.'
 ERROR_TIPO = 'El tipo de certificado no admite datos de defunción.'
 ERROR_AJENO = 'Folio capturado por otro usuario: solo un administrador puede modificarlo.'
 
-_P14_SI = {'si', 's', '1', 'true'}
-_P14_NO = {'no', 'n', '0', 'false'}
 
 
 class CapturaError(ValueError):
@@ -46,18 +45,32 @@ def _sin_acentos(texto):
                    if unicodedata.category(c) != 'Mn')
 
 
+def _normalizar(texto):
+    texto = _sin_acentos(texto.strip().lower()).rstrip('.')
+    return re.sub(r'\s+', ' ', texto)
+
+
+_P14_POR_TEXTO = {_normalizar(t): c for c, t in P14_OPCIONES.items()}
+
+
 def parsear_p14(valor):
-    """Sí/No (sin importar mayúsculas ni acentos), 1/0, true/false → bool."""
+    """Código 1–6 (int o texto) o el texto de la opción (sin importar
+    mayúsculas, acentos ni un prefijo «3.») → código int. Si no, ValueError."""
     if isinstance(valor, bool):
-        return valor
-    if isinstance(valor, (int, float)) and valor in (0, 1):
-        return bool(valor)
+        raise ValueError('Pregunta 14 inválida')
+    if isinstance(valor, float) and valor.is_integer():
+        valor = int(valor)
+    if isinstance(valor, int):
+        if valor in P14_OPCIONES:
+            return valor
+        raise ValueError('Pregunta 14 inválida')
     if isinstance(valor, str):
-        texto = _sin_acentos(valor.strip().lower())
-        if texto in _P14_SI:
-            return True
-        if texto in _P14_NO:
-            return False
+        texto = _normalizar(valor)
+        if texto.isdigit() and int(texto) in P14_OPCIONES:
+            return int(texto)
+        sin_prefijo = re.sub(r'^\d+\s*[.)-]\s*', '', texto)
+        if sin_prefijo in _P14_POR_TEXTO:
+            return _P14_POR_TEXTO[sin_prefijo]
     raise ValueError('Pregunta 14 inválida')
 
 

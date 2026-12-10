@@ -7,7 +7,7 @@
         ('dashboard', url_for('dashboard.index'), 'fa-tachometer-alt', 'Dashboard', true),
         ('recepcion', url_for('recepcion.index'), 'fa-inbox', 'Recepción', puede('recepcion.ver')),
         ('folios', url_for('folios.index'), 'fa-file-alt', 'Folios', true),
-        ('defunciones', url_for('defunciones.index'), 'fa-notes-medical', 'Datos de defunción', puede('defunciones.capturar') or puede('defunciones.importar')),
+        ('defunciones', url_for('defunciones.index'), 'fa-notes-medical', 'BIRMM', puede('defunciones.capturar') or puede('defunciones.importar')),
         ('entregas', url_for('entregas.index'), 'fa-paper-plane', 'Entregas', true),
         ('devoluciones', url_for('devoluciones.index'), 'fa-undo', 'Devoluciones', true),
         ('centros', url_for('centros.index'), 'fa-hospital', 'Centros', true),

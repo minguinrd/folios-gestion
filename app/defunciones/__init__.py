@@ -20,7 +20,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import selectinload
 
 from app.models.centro import Centro
-from app.models.defuncion_dato import DefuncionDato
+from app.models.defuncion_dato import P14_OPCIONES, DefuncionDato
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.tipo_certificado import TipoCertificado
@@ -135,8 +135,12 @@ COLUMNAS_DEFUNCION = ['Folio', 'Año', 'Tipo', 'Centro', 'Estado', 'Nulo', 'Edad
 _CARGA_DEFUNCION = (selectinload(Folio.defuncion).selectinload(DefuncionDato.usuario),)
 
 
-def _si_no(valor):
-    return {'si': True, 'no': False}.get(valor)
+def _opcion_p14(valor):
+    """Filtro GET pregunta14 (código 1–6) → int o None."""
+    try:
+        return parsear_p14(valor) if valor else None
+    except ValueError:
+        return None
 
 
 def fila_defuncion(f):
@@ -152,7 +156,7 @@ def fila_defuncion(f):
         f.estado,
         'Sí' if f.nulo else 'No',
         d.edad if capturado else '',
-        ('Sí' if d.pregunta14 else 'No') if capturado else '',
+        (d.pregunta14_texto or '') if capturado else '',
         d.usuario.username if capturado and d.usuario else '',
         actualizado.strftime('%d/%m/%Y %H:%M') if actualizado else '',
     ]
@@ -166,7 +170,7 @@ def _filtrar_defunciones(query):
         'anio': anio_solicitado(omitir_defecto=busqueda.isdigit()),
         'tipo': request.args.get('tipoCert', type=int),
         'centro': request.args.get('centroId', type=int),
-        'p14': _si_no(request.args.get('pregunta14')),
+        'p14': _opcion_p14(request.args.get('pregunta14')),
         'captura': request.args.get('captura') if request.args.get('captura') in (
             'capturado', 'pendiente') else None,
         'busqueda': busqueda,
@@ -191,7 +195,7 @@ def _filtrar_defunciones(query):
         query = query.join(EntregaFolio, EntregaFolio.folio_id == Folio.id) \
             .filter(EntregaFolio.centroId == filtros['centro'])
     if filtros['p14'] is not None:
-        query = query.filter(DefuncionDato.pregunta14.is_(filtros['p14']))
+        query = query.filter(DefuncionDato.pregunta14 == filtros['p14'])
     if filtros['captura'] == 'capturado':
         query = query.filter(DefuncionDato.edad.isnot(None))
     elif filtros['captura'] == 'pendiente':
@@ -214,7 +218,8 @@ def index():
     return render_template(
         'defunciones/index.html', pagination=pagination, folios=pagination.items,
         tipos=tipos_con_captura(), anios=anios_con_folios(),
-        centros=Centro.query.order_by(Centro.name).all(), filtros=filtros)
+        centros=Centro.query.order_by(Centro.name).all(), filtros=filtros,
+        p14_opciones=P14_OPCIONES)
 
 
 def _volver_listado():
@@ -228,7 +233,7 @@ def _volver_listado():
 def export_excel():
     query, filtros = _filtrar_defunciones(Folio.query)
     return respuesta_excel(query, filtros['anio'], COLUMNAS_DEFUNCION, fila_defuncion,
-                           nombre='datos_defuncion', hoja='Defunción',
+                           nombre='birmm', hoja='BIRMM',
                            opciones=_CARGA_DEFUNCION)
 
 
@@ -237,8 +242,8 @@ def export_excel():
 def export_pdf():
     query, filtros = _filtrar_defunciones(Folio.query)
     return respuesta_pdf(query, filtros['anio'], _volver_listado(), COLUMNAS_DEFUNCION,
-                         fila_defuncion, nombre='datos_defuncion',
-                         titulo='Datos de defunción', opciones=_CARGA_DEFUNCION)
+                         fila_defuncion, nombre='birmm',
+                         titulo='BIRMM', opciones=_CARGA_DEFUNCION)
 
 
 @defunciones_bp.route('/capturar')
@@ -253,7 +258,8 @@ def capturar():
     por_id = {f.id: f for f in Folio.query.filter(Folio.id.in_(ids)).all()} if ids else {}
     recientes = [por_id[i] for i in ids if i in por_id]
     return render_template('defunciones/capturar.html', tipos=tipos, anios=anios_con_folios(),
-                           current_anio=anio, current_tipo=tipo_id, recientes=recientes)
+                           current_anio=anio, current_tipo=tipo_id, recientes=recientes,
+                           p14_opciones=P14_OPCIONES)
 
 
 @defunciones_bp.route('/api/folio')
@@ -330,7 +336,7 @@ def _preview_importacion(filas):
         if solo_propios() and capturado_por_otro(folio, current_user.id):
             item['error'] = 'Capturado por otro usuario'
             continue
-        item['edad'], item['pregunta14'] = edad, 'Sí' if p14 else 'No'
+        item['edad'], item['pregunta14'] = edad, P14_OPCIONES[p14]
         item['resultado'] = estado_cambio(folio, edad, p14)
         if item['resultado'] != 'Sin cambios':
             payload.append({'id': folio.id, 'edad': edad, 'p14': p14})
@@ -357,7 +363,8 @@ def _parsear_payload(raw):
         fid, edad, p14 = d['id'], d['edad'], d['p14']
         if not isinstance(fid, int) or isinstance(fid, bool) or fid <= 0 or fid in ids:
             return None
-        if not isinstance(p14, bool) or not isinstance(edad, int) or isinstance(edad, bool):
+        if isinstance(p14, bool) or p14 not in P14_OPCIONES \
+                or not isinstance(edad, int) or isinstance(edad, bool):
             return None
         try:
             parsear_edad(edad)
@@ -374,7 +381,7 @@ def plantilla():
     tipos = tipos_con_captura()
     return import_excel.respuesta_plantilla(
         'plantilla_defunciones.xlsx', HEADERS_DEFUNCION + HEADERS_DEFUNCION_OPCIONALES,
-        [1000, 45, 'Sí', date.today().year, tipos[0].name if tipos else ''])
+        [1000, 45, 5, date.today().year, tipos[0].name if tipos else ''])
 
 
 @defunciones_bp.route('/importar', methods=['GET', 'POST'])
@@ -388,15 +395,16 @@ def importar():
                 opcionales=HEADERS_DEFUNCION_OPCIONALES)
         except import_excel.ImportExcelError as e:
             flash(str(e), 'danger')
-            return render_template('defunciones/importar.html', form=form)
+            return render_template('defunciones/importar.html', form=form, p14_opciones=P14_OPCIONES)
         preview, payload = _preview_importacion(filas)
         if not payload:
             flash('Ninguna fila del archivo tiene datos nuevos que guardar.', 'warning')
         return render_template(
             'defunciones/importar.html', form=form, preview=preview,
             payload_json=json.dumps(payload) if payload else None,
-            total_validas=len(payload), max_mostrar=MAX_PREVIA_MOSTRAR)
-    return render_template('defunciones/importar.html', form=form)
+            total_validas=len(payload), max_mostrar=MAX_PREVIA_MOSTRAR,
+            p14_opciones=P14_OPCIONES)
+    return render_template('defunciones/importar.html', form=form, p14_opciones=P14_OPCIONES)
 
 
 @defunciones_bp.route('/importar/confirmar', methods=['POST'])

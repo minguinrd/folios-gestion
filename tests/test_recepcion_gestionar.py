@@ -360,7 +360,7 @@ def test_delete_bloqueado_si_hay_datos_defuncion(admin_client, tipo, admin):
     from app.models.defuncion_dato import DefuncionDato
     crear_recepcion(admin_client, tipo.id)
     folio_101 = Folio.query.filter_by(folio=101).one()
-    db.session.add(DefuncionDato(folio_id=folio_101.id, edad=45, pregunta14=True,
+    db.session.add(DefuncionDato(folio_id=folio_101.id, edad=45, pregunta14=1,
                                  user_id=admin.id))
     db.session.commit()
 

@@ -38,9 +38,9 @@ def escenario(app, tipo_def, operador, admin):
     otro = make_user('otrousuario', 'operador')
     f = {n: make_folio(tipo_def, numero=n) for n in (1, 2, 3, 4)}
     db.session.add_all([
-        DefuncionDato(folio_id=f[1].id, edad=30, pregunta14=True, user_id=operador.id),
-        DefuncionDato(folio_id=f[2].id, edad=40, pregunta14=False, user_id=operador.id),
-        DefuncionDato(folio_id=f[3].id, edad=50, pregunta14=True, user_id=otro.id),
+        DefuncionDato(folio_id=f[1].id, edad=30, pregunta14=1, user_id=operador.id),
+        DefuncionDato(folio_id=f[2].id, edad=40, pregunta14=5, user_id=operador.id),
+        DefuncionDato(folio_id=f[3].id, edad=50, pregunta14=1, user_id=otro.id),
     ])
     db.session.commit()
     return {'folios': f, 'otro': otro}
@@ -72,7 +72,7 @@ def url_defunciones():
 
 def test_operador_ya_no_captura_por_defecto(auth_client, escenario):
     resp = auth_client.post('/defunciones/guardar', data={
-        'folio_id': escenario['folios'][4].id, 'edad': '20', 'pregunta14': 'si'})
+        'folio_id': escenario['folios'][4].id, 'edad': '20', 'pregunta14': '1'})
     assert resp.status_code == 302
     assert db.session.query(DefuncionDato).filter_by(
         folio_id=escenario['folios'][4].id).first() is None
@@ -139,7 +139,7 @@ def test_export_del_admin_lleva_todo(admin_client, escenario):
 def test_servicio_bloquea_sobrescribir_captura_ajena(escenario, operador):
     ajeno = escenario['folios'][3]
     with pytest.raises(CapturaError, match='otro usuario'):
-        guardar(ajeno, 20, False, operador.id, solo_propios=True)
+        guardar(ajeno, 20, 5, operador.id, solo_propios=True)
     assert ajeno.defuncion.edad == 50
 
 
@@ -151,19 +151,19 @@ def en_request(app):
 
 
 def test_servicio_permite_corregir_lo_propio_y_capturar_pendientes(escenario, operador, en_request):
-    assert guardar(escenario['folios'][1], 31, True, operador.id, solo_propios=True) == 'UPDATE'
-    assert guardar(escenario['folios'][4], 20, False, operador.id, solo_propios=True) == 'INSERT'
+    assert guardar(escenario['folios'][1], 31, 1, operador.id, solo_propios=True) == 'UPDATE'
+    assert guardar(escenario['folios'][4], 20, 5, operador.id, solo_propios=True) == 'INSERT'
 
 
 def test_servicio_sin_solo_propios_conserva_el_comportamiento_de_admin(escenario, admin, en_request):
-    assert guardar(escenario['folios'][3], 20, False, admin.id) == 'UPDATE'
+    assert guardar(escenario['folios'][3], 20, 5, admin.id) == 'UPDATE'
 
 
 def test_guardar_via_http_rechaza_folio_ajeno(client, operador, escenario):
     _conceder(operador, 'defunciones.capturar')
     _entrar(client, operador)
     resp = client.post('/defunciones/guardar', data={
-        'folio_id': escenario['folios'][3].id, 'edad': '20', 'pregunta14': 'no'},
+        'folio_id': escenario['folios'][3].id, 'edad': '20', 'pregunta14': '5'},
         headers={'Accept': 'application/json'})
     assert resp.status_code == 400
     assert 'otro usuario' in resp.get_json()['error']

@@ -16,7 +16,7 @@ COLUMNAS = ['Folio', 'Año', 'Tipo', 'Centro', 'Estado', 'Nulo', 'Edad',
 
 @pytest.fixture()
 def datos(app, tipo, operador):
-    """Defunciones con captura: 1 (45, Sí), 2 (60, No), 3 pendiente; Nacimientos 9."""
+    """Defunciones con captura: 1 (45, opción 1), 2 (60, opción 5), 3 pendiente; Nacimientos 9."""
     tipo.captura_defuncion = True
     otro = TipoCertificado(name='Nacimientos')
     db.session.add(otro)
@@ -26,8 +26,8 @@ def datos(app, tipo, operador):
     make_folio(tipo, numero=3)
     make_folio(otro, numero=9, rangoId=2)
     db.session.add_all([
-        DefuncionDato(folio_id=f1.id, edad=45, pregunta14=True, user_id=operador.id),
-        DefuncionDato(folio_id=f2.id, edad=60, pregunta14=False, user_id=operador.id),
+        DefuncionDato(folio_id=f1.id, edad=45, pregunta14=1, user_id=operador.id),
+        DefuncionDato(folio_id=f2.id, edad=60, pregunta14=5, user_id=operador.id),
     ])
     db.session.commit()
 
@@ -44,7 +44,7 @@ def test_listado_solo_tipos_con_captura(admin_client, datos):
 
 @pytest.mark.parametrize('filtro, esperado', [
     ('captura=pendiente', [3]), ('captura=capturado', [1, 2]),
-    ('pregunta14=si', [1]), ('pregunta14=no', [2]), ('busqueda=2', [2]),
+    ('pregunta14=1', [1]), ('pregunta14=5', [2]), ('busqueda=2', [2]),
 ])
 def test_filtros(admin_client, datos, filtro, esperado):
     html = admin_client.get(f'/defunciones/?{filtro}').get_data(as_text=True)
@@ -73,13 +73,13 @@ def test_export_excel_columnas_y_valores(admin_client, datos):
     filas = list(ws.values)
     assert list(filas[0]) == COLUMNAS
     uno = filas[1]
-    assert uno[0] == 1 and uno[6] == 45 and uno[7] == 'Sí' and uno[8] == 'operador'
+    assert uno[0] == 1 and uno[6] == 45 and uno[7] == 'El Embarazo' and uno[8] == 'operador'
     assert filas[3][6] in (None, '')  # pendiente: sin edad
     assert len(filas) == 4
 
 
 def test_export_excel_respeta_filtros(admin_client, datos):
-    resp = admin_client.get('/defunciones/export/excel?pregunta14=no')
+    resp = admin_client.get('/defunciones/export/excel?pregunta14=5')
     filas = list(load_workbook(BytesIO(resp.data)).active.values)
     assert [f[0] for f in filas[1:]] == [2]
 
@@ -111,3 +111,12 @@ def test_tipo_desactivado_conserva_datos_capturados_en_listado_y_excel(admin_cli
     filas = list(load_workbook(BytesIO(
         admin_client.get('/defunciones/export/excel').data)).active.values)
     assert [f[0] for f in filas[1:]] == [1, 2]
+
+
+def test_listado_muestra_etiqueta_y_filtro_con_las_6_opciones(admin_client, datos):
+    html = admin_client.get('/defunciones/').get_data(as_text=True)
+    assert 'El Embarazo' in html
+    assert 'No estuvo embarazada durante los 11 meses previos a la muerte' in html
+    for codigo in range(1, 7):
+        assert f'<option value="{codigo}"' in html
+    assert admin_client.get('/defunciones/?pregunta14=9').status_code == 200  # ignorado

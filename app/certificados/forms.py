@@ -13,5 +13,5 @@ class TipoCertificadoForm(FlaskForm):
         validators=[Regexp(r'^#[0-9A-Fa-f]{6}$', message='Formato de color inválido. Use #RRGGBB.')])
     # Reactivación: delete solo desactiva; edit es la única forma de volver.
     activo = BooleanField('Activo', default=True)
-    captura_defuncion = BooleanField('Captura datos de defunción', default=False)
+    captura_defuncion = BooleanField('Captura BIRMM', default=False)
     submit = SubmitField('Guardar')

@@ -24,9 +24,9 @@ def test_tipo_captura_defuncion_default_false(app):
 
 def test_defuncion_dato_unico_por_folio(app, tipo, operador):
     folio = make_folio(tipo)
-    _dato(folio, operador, edad=40, pregunta14=True)
+    _dato(folio, operador, edad=40, pregunta14=1)
     db.session.commit()
-    _dato(folio, operador, edad=41, pregunta14=False)
+    _dato(folio, operador, edad=41, pregunta14=5)
     with pytest.raises(IntegrityError):
         db.session.commit()
     db.session.rollback()
@@ -35,7 +35,7 @@ def test_defuncion_dato_unico_por_folio(app, tipo, operador):
 @pytest.mark.parametrize('edad', [-1, 131])
 def test_defuncion_edad_check_rechaza(app, tipo, operador, edad):
     folio = make_folio(tipo)
-    _dato(folio, operador, edad=edad, pregunta14=True)
+    _dato(folio, operador, edad=edad, pregunta14=1)
     with pytest.raises(IntegrityError):
         db.session.commit()
     db.session.rollback()
@@ -44,13 +44,13 @@ def test_defuncion_edad_check_rechaza(app, tipo, operador, edad):
 @pytest.mark.parametrize('edad', [0, 130])
 def test_defuncion_edad_check_acepta_limites(app, tipo, operador, edad):
     folio = make_folio(tipo)
-    _dato(folio, operador, edad=edad, pregunta14=False)
+    _dato(folio, operador, edad=edad, pregunta14=5)
     db.session.commit()
 
 
 def test_folio_defuncion_relacion(app, tipo, operador):
     folio = make_folio(tipo)
-    _dato(folio, operador, edad=45, pregunta14=True)
+    _dato(folio, operador, edad=45, pregunta14=1)
     db.session.commit()
     assert folio.defuncion.edad == 45
     assert folio.defuncion.folio is folio

@@ -4,6 +4,16 @@ from app.utils import utcnow
 EDAD_MIN = 0
 EDAD_MAX = 130
 
+# Pregunta 14 (relación de la muerte con el embarazo): código guardado → texto.
+P14_OPCIONES = {
+    1: 'El Embarazo',
+    2: 'El Parto',
+    3: 'Puerperio (0 a 42 días después del parto o aborto)',
+    4: 'Los 43 días a 11 meses después del parto o aborto',
+    5: 'No estuvo embarazada durante los 11 meses previos a la muerte',
+    6: 'Ignorado',
+}
+
 
 class DefuncionDato(db.Model):
     """Datos transcritos del certificado de defunción (1:1 con el folio).
@@ -16,18 +26,25 @@ class DefuncionDato(db.Model):
         db.CheckConstraint(
             f'edad IS NULL OR (edad >= {EDAD_MIN} AND edad <= {EDAD_MAX})',
             name='ck_defuncion_edad'),
+        db.CheckConstraint(
+            f'pregunta14 IS NULL OR (pregunta14 >= 1 AND pregunta14 <= {len(P14_OPCIONES)})',
+            name='ck_defuncion_p14'),
     )
 
     id = db.Column(db.Integer, primary_key=True)
     folio_id = db.Column(db.Integer, db.ForeignKey('folios.id'), nullable=False, unique=True)
     edad = db.Column(db.SmallInteger)
-    pregunta14 = db.Column(db.Boolean)
+    pregunta14 = db.Column(db.SmallInteger)  # código 1–6, ver P14_OPCIONES
     # Último usuario que guardó (el historial completo está en audit_logs).
     user_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False, index=True)
     createAt = db.Column(db.DateTime, default=utcnow)
     updateAt = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
     usuario = db.relationship('Usuario')
+
+    @property
+    def pregunta14_texto(self):
+        return P14_OPCIONES.get(self.pregunta14)
 
     def __repr__(self):
         return f'<DefuncionDato folio={self.folio_id}>'
