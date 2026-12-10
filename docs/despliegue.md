@@ -339,6 +339,20 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.17.1 a 1.18.0:** **con migración** `0015_defuncion_p14_opciones` (se aplica sola
+al arrancar; dump SQL antes, §7). El módulo Datos de defunción pasa a llamarse
+**BIRMM** (solo cambia el nombre visible: rutas `/defunciones`, permisos
+`defunciones.*` y tablas siguen igual) y la **pregunta 14** deja de ser Sí/No: ahora
+son 6 opciones guardadas como código 1–6 (`ck_defuncion_p14`). **Los Sí/No ya
+capturados se descartan** (no se pueden convertir con certeza): se conserva la edad
+y quién capturó, pero esos folios necesitan su pregunta 14 de nuevo. La edad que
+se acepta al capturar o importar es de 10 a 49 años (el CHECK de la base sigue en
+0–130, no invalida lo guardado). La importación Excel acepta en `pregunta14` el
+número 1–6 o el texto de la opción. Un respaldo JSON anterior a 1.18.0 no restaura
+bien la pregunta 14 (verdadero/falso contra códigos 1–6): hágalo antes de
+actualizar solo si no necesita esos datos. `flask db stamp` de una base creada con
+`init_db.py` apunta ahora a `0015_defuncion_p14_opciones`.
+
 **De 1.17.0 a 1.17.1:** sin migración ni cambios en la app (`pull` + `up -d`); solo
 la guía del administrador de la imagen. Si viene de 1.16, vea antes «De 1.16.1 a 1.17.0»
 (permiso `defunciones.capturar`).

@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.17.1
+    image: m809/folios-gestion:1.18.0
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,26 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.17.1); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.18.0); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.18.0 (**con migración 0015**, automática al arrancar; haga un
+dump SQL antes): el módulo **Datos de defunción pasa a llamarse BIRMM** (rutas,
+permisos y tablas no cambian). La **pregunta 14** tiene ahora **6 opciones** en
+lugar de Sí/No: El Embarazo, El Parto, Puerperio (0 a 42 días), 43 días a 11
+meses después del parto o aborto, No estuvo embarazada en los 11 meses previos
+y Ignorado. La captura rápida las elige con las teclas 1 a 6 (Enter en la edad
+pasa a la pregunta 14) y la importación Excel acepta el número o el texto de la
+opción. La **edad** válida es de 10 a 49 años. **Atención:** los Sí/No ya
+capturados se descartan en la migración (la edad se conserva) y hay que volver a
+capturar la pregunta 14 de esos folios. La guía del administrador de la imagen
+describe el módulo con su nombre nuevo. También: «Cancelar» y errores fijos en
+la pantalla de captura, y el botón Guardar protegido contra el doble envío.
 
 Novedades de 1.17.1 (sin migración, sin cambios en la app): la **guía del
 administrador** (PDF, ES/EN) que trae la imagen describe el nuevo acceso a Datos de
@@ -243,7 +256,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.17.1` — versión fija, recomendada en
+- `m809/folios-gestion:1.18.0` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 
