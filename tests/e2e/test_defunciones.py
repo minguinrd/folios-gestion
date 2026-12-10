@@ -40,7 +40,7 @@ def test_captura_por_teclado(pagina, base_url):
     pagina.keyboard.press('Enter')
     expect(pagina.locator('#captura-panel')).to_contain_text('Defunciones')
     expect(pagina.locator('#captura-edad')).to_be_focused()
-    pagina.keyboard.type('67')
+    pagina.keyboard.type('27')
     pagina.keyboard.press('Enter')
     expect(pagina.locator('#captura-p14')).to_be_focused()
     pagina.keyboard.press('1')
@@ -53,7 +53,7 @@ def test_captura_por_teclado(pagina, base_url):
     pagina.wait_for_load_state('networkidle')
     pagina.goto(f'{base_url}/defunciones/?busqueda=1100')
     fila = pagina.locator('tr[data-folio="1100"]')
-    expect(fila).to_contain_text('67')
+    expect(fila).to_contain_text('27')
     expect(fila).to_contain_text('operador')
 
 
@@ -100,4 +100,18 @@ def test_cambiar_folio_sin_enter_invalida_el_cargado(pagina, base_url):
     # El seed tiene un solo año: se dispara el change como lo haría el select.
     pagina.dispatch_event('#captura-anio', 'change')
     expect(pagina.locator('#captura-edad')).to_be_disabled()
+    pagina.wait_for_load_state('networkidle')
+
+
+def test_edad_fuera_de_10_a_49_no_avanza_ni_guarda(pagina, base_url):
+    pagina.wait_for_load_state('networkidle')
+    pagina.goto(f'{base_url}/defunciones/capturar')
+    pagina.fill('#captura-folio', '1101')
+    pagina.press('#captura-folio', 'Enter')
+    expect(pagina.locator('#captura-edad')).to_be_enabled()
+    for edad in ('9', '50'):
+        pagina.fill('#captura-edad', edad)
+        pagina.press('#captura-edad', 'Enter')
+        expect(pagina.locator('#captura-edad')).to_be_focused()
+        expect(pagina.locator('#flash-toasts')).to_contain_text('entre 10 y 49')
     pagina.wait_for_load_state('networkidle')

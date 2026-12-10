@@ -27,13 +27,13 @@ def tipo_def(tipo):
 
 
 @pytest.mark.parametrize('valor, esperado', [
-    (45, 45), (45.0, 45), (' 45 ', 45), ('45', 45), (0, 0), (130, 130),
+    (45, 45), (45.0, 45), (' 45 ', 45), ('45', 45), (10, 10), (49, 49),
 ])
 def test_parsear_edad_ok(valor, esperado):
     assert parsear_edad(valor) == esperado
 
 
-@pytest.mark.parametrize('valor', [-1, 131, '45 años', 45.5, None, '', True])
+@pytest.mark.parametrize('valor', [-1, 0, 9, 50, 130, 131, '9', '50', '45 años', 45.5, None, '', True])
 def test_parsear_edad_invalida(valor):
     with pytest.raises(ValueError, match='Edad inválida'):
         parsear_edad(valor)

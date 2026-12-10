@@ -141,11 +141,24 @@
         }
     });
 
+    // Rango permitido (atributos min/max del input; el servidor es el gate).
+    // Vacío no se avisa aquí: lo cubre «Complete la edad…».
+    function edadEnRango() {
+        if (inputEdad.value === '') return true;
+        const edad = Number(inputEdad.value);
+        const min = Number(inputEdad.min), max = Number(inputEdad.max);
+        if (Number.isInteger(edad) && edad >= min && edad <= max) return true;
+        toast('La edad debe estar entre ' + min + ' y ' + max + ' años.', 'warning');
+        inputEdad.focus();
+        inputEdad.select();
+        return false;
+    }
+
     // Enter en la edad pasa a la pregunta 14 (completa, no guarda a medias).
     inputEdad.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && inputEdad.value !== '') {
             e.preventDefault();
-            selP14.focus();
+            if (edadEnRango()) selP14.focus();
         }
     });
 
@@ -163,6 +176,7 @@
             inputFolio.focus();
             return;
         }
+        if (!edadEnRango()) return;
         if (inputEdad.value === '' || selP14.value === '') {
             toast('Complete la edad y la pregunta 14.', 'warning');
             (inputEdad.value === '' ? inputEdad : selP14).focus();

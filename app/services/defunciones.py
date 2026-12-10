@@ -9,11 +9,12 @@ import re
 import unicodedata
 
 from app.extensions import db
-from app.models.defuncion_dato import EDAD_MAX, EDAD_MIN, P14_OPCIONES, DefuncionDato
+from app.models.defuncion_dato import EDAD_CAPTURA_MAX, EDAD_CAPTURA_MIN, P14_OPCIONES, DefuncionDato
 from app.services.audit import log_audit
 
 ERROR_NULO = 'Folio nulo: no admite datos de defunción.'
 ERROR_TIPO = 'El tipo de certificado no admite datos de defunción.'
+ERROR_EDAD = f'Edad inválida: debe estar entre {EDAD_CAPTURA_MIN} y {EDAD_CAPTURA_MAX} años.'
 ERROR_AJENO = 'Folio capturado por otro usuario: solo un administrador puede modificarlo.'
 
 
@@ -23,20 +24,20 @@ class CapturaError(ValueError):
 
 
 def parsear_edad(valor):
-    """Edad en años (int 0–130) desde int, float entero o texto; si no, ValueError."""
+    """Edad en años (int 10–49) desde int, float entero o texto; si no, ValueError."""
     if isinstance(valor, bool):
-        raise ValueError('Edad inválida')
+        raise ValueError(ERROR_EDAD)
     if isinstance(valor, float):
         if not valor.is_integer():
-            raise ValueError('Edad inválida')
+            raise ValueError(ERROR_EDAD)
         valor = int(valor)
     elif isinstance(valor, str):
         texto = valor.strip()
         if not texto.isdigit():
-            raise ValueError('Edad inválida')
+            raise ValueError(ERROR_EDAD)
         valor = int(texto)
-    if not isinstance(valor, int) or not EDAD_MIN <= valor <= EDAD_MAX:
-        raise ValueError('Edad inválida')
+    if not isinstance(valor, int) or not EDAD_CAPTURA_MIN <= valor <= EDAD_CAPTURA_MAX:
+        raise ValueError(ERROR_EDAD)
     return valor
 
 

@@ -20,7 +20,8 @@ from sqlalchemy import or_
 from sqlalchemy.orm import selectinload
 
 from app.models.centro import Centro
-from app.models.defuncion_dato import P14_OPCIONES, DefuncionDato
+from app.models.defuncion_dato import (EDAD_CAPTURA_MAX, EDAD_CAPTURA_MIN, P14_OPCIONES,
+                                        DefuncionDato)
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.tipo_certificado import TipoCertificado
@@ -59,6 +60,9 @@ def _exigir_acceso():
 
 
 MAX_RECIENTES = 10
+# Reglas que muestran las pantallas de captura e importación.
+_REGLAS_CAPTURA = {'p14_opciones': P14_OPCIONES, 'edad_min': EDAD_CAPTURA_MIN,
+                   'edad_max': EDAD_CAPTURA_MAX}
 HEADERS_DEFUNCION = ['folio', 'edad', 'pregunta14']
 HEADERS_DEFUNCION_OPCIONALES = ['anio', 'tipo']
 MAX_PREVIA_MOSTRAR = 200
@@ -259,7 +263,7 @@ def capturar():
     recientes = [por_id[i] for i in ids if i in por_id]
     return render_template('defunciones/capturar.html', tipos=tipos, anios=anios_con_folios(),
                            current_anio=anio, current_tipo=tipo_id, recientes=recientes,
-                           p14_opciones=P14_OPCIONES)
+                           **_REGLAS_CAPTURA)
 
 
 @defunciones_bp.route('/api/folio')
@@ -395,7 +399,7 @@ def importar():
                 opcionales=HEADERS_DEFUNCION_OPCIONALES)
         except import_excel.ImportExcelError as e:
             flash(str(e), 'danger')
-            return render_template('defunciones/importar.html', form=form, p14_opciones=P14_OPCIONES)
+            return render_template('defunciones/importar.html', form=form, **_REGLAS_CAPTURA)
         preview, payload = _preview_importacion(filas)
         if not payload:
             flash('Ninguna fila del archivo tiene datos nuevos que guardar.', 'warning')
@@ -403,8 +407,8 @@ def importar():
             'defunciones/importar.html', form=form, preview=preview,
             payload_json=json.dumps(payload) if payload else None,
             total_validas=len(payload), max_mostrar=MAX_PREVIA_MOSTRAR,
-            p14_opciones=P14_OPCIONES)
-    return render_template('defunciones/importar.html', form=form, p14_opciones=P14_OPCIONES)
+            **_REGLAS_CAPTURA)
+    return render_template('defunciones/importar.html', form=form, **_REGLAS_CAPTURA)
 
 
 @defunciones_bp.route('/importar/confirmar', methods=['POST'])

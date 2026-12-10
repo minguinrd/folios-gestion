@@ -4,6 +4,7 @@ import pytest
 
 from app.extensions import db
 from app.models.defuncion_dato import DefuncionDato
+from app.services.defunciones import ERROR_EDAD
 from tests.conftest import make_folio, make_user
 
 JSON = {'Accept': 'application/json'}
@@ -132,8 +133,8 @@ def test_guardar_tipo_desactivado_400(admin_client, folio, tipo_def):
 
 
 @pytest.mark.parametrize('edad, p14, error', [
-    ('200', 'si', 'Edad inválida'), ('', 'si', 'Edad inválida'),
-    ('45', '', 'Pregunta 14 inválida'),
+    ('200', '1', ERROR_EDAD), ('', '1', ERROR_EDAD), ('9', '1', ERROR_EDAD),
+    ('50', '1', ERROR_EDAD), ('10', '', 'Pregunta 14 inválida'),
 ])
 def test_guardar_valores_invalidos_400(admin_client, folio, tipo_def, edad, p14, error):
     resp = admin_client.post('/defunciones/guardar', headers=JSON,
@@ -171,7 +172,7 @@ def test_recientes_max_10(admin_client, tipo_def):
     db.session.commit()
     for f in folios:
         admin_client.post('/defunciones/guardar', headers=JSON,
-                         data={'folio_id': f.id, 'edad': '1', 'pregunta14': '1'})
+                         data={'folio_id': f.id, 'edad': '20', 'pregunta14': '1'})
     with admin_client.session_transaction() as s:
         recientes = s['defunciones_recientes']
     assert recientes == [f.id for f in reversed(folios)][:10]

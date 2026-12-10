@@ -3,6 +3,10 @@ from app.utils import utcnow
 
 EDAD_MIN = 0
 EDAD_MAX = 130
+# Edades que se aceptan al capturar/importar (el CHECK de la base queda más
+# amplio para no invalidar lo ya guardado).
+EDAD_CAPTURA_MIN = 10
+EDAD_CAPTURA_MAX = 49
 
 # Pregunta 14 (relación de la muerte con el embarazo): código guardado → texto.
 P14_OPCIONES = {

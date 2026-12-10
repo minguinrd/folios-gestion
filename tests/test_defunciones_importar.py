@@ -55,10 +55,10 @@ def test_preview_nuevo_y_sobrescribe(admin_client, tipo_def, admin):
     f2 = make_folio(tipo_def, numero=2, rangoId=1)
     db.session.add(DefuncionDato(folio_id=f2.id, edad=30, pregunta14=5, user_id=admin.id))
     db.session.commit()
-    html = previa(admin_client, [[1, 45, 1], [2, 50, 5]])
+    html = previa(admin_client, [[1, 45, 1], [2, 40, 5]])
     assert 'Nuevo' in html and 'Sobrescribe' in html
     assert payload_de(html) == [{'id': f1.id, 'edad': 45, 'p14': 1},
-                                {'id': f2.id, 'edad': 50, 'p14': 5}]
+                                {'id': f2.id, 'edad': 40, 'p14': 5}]
 
 
 def test_preview_sin_cambios_fuera_del_payload(admin_client, tipo_def, admin):
