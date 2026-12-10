@@ -339,6 +339,10 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.17.0 a 1.17.1:** sin migración ni cambios en la app (`pull` + `up -d`); solo
+la guía del administrador de la imagen. Si viene de 1.16, vea antes «De 1.16.1 a 1.17.0»
+(permiso `defunciones.capturar`).
+
 **De 1.16.1 a 1.17.0:** sin migración (`pull` + `up -d`). **Cambia un permiso por
 defecto**: `defunciones.capturar` pasa de operador a admin, y el módulo Datos de
 defunción solo abre a admins y usuarios con ese permiso o `defunciones.importar`.
