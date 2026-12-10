@@ -20,44 +20,44 @@ def _html(client, folio):
     return resp.get_data(as_text=True)
 
 
-def test_detalle_muestra_datos_defuncion(auth_client, tipo_def, operador):
+def test_detalle_muestra_datos_defuncion(admin_client, tipo_def, operador):
     f = make_folio(tipo_def)
     db.session.add(DefuncionDato(folio_id=f.id, edad=45, pregunta14=True, user_id=operador.id))
     db.session.commit()
-    html = _html(auth_client, f)
+    html = _html(admin_client, f)
     assert 'id="datos-defuncion"' in html
     assert 'data-edad="45"' in html
     assert 'data-p14="Sí"' in html
 
 
-def test_detalle_sin_tarjeta_si_tipo_sin_captura(auth_client, tipo):
+def test_detalle_sin_tarjeta_si_tipo_sin_captura(admin_client, tipo):
     f = make_folio(tipo)
     db.session.commit()
-    assert 'id="datos-defuncion"' not in _html(auth_client, f)
+    assert 'id="datos-defuncion"' not in _html(admin_client, f)
 
 
-def test_detalle_pendiente_muestra_enlace_capturar(auth_client, tipo_def):
+def test_detalle_pendiente_muestra_enlace_capturar(admin_client, tipo_def):
     f = make_folio(tipo_def)
     db.session.commit()
-    html = _html(auth_client, f)
+    html = _html(admin_client, f)
     assert 'Pendiente de captura' in html
     assert f'/defunciones/capturar?anio={f.anioCert}' in html
 
 
-def test_detalle_nulo_sin_enlace_capturar(auth_client, tipo_def):
+def test_detalle_nulo_sin_enlace_capturar(admin_client, tipo_def):
     f = make_folio(tipo_def, nulo=True)
     db.session.commit()
-    html = _html(auth_client, f)
+    html = _html(admin_client, f)
     assert 'id="datos-defuncion"' in html
     assert '/defunciones/capturar' not in html
     assert 'no admite datos de defunción' in html
 
 
-def test_detalle_tipo_desactivado_muestra_datos_sin_enlace(auth_client, tipo_def, operador):
+def test_detalle_tipo_desactivado_muestra_datos_sin_enlace(admin_client, tipo_def, operador):
     f = make_folio(tipo_def)
     db.session.add(DefuncionDato(folio_id=f.id, edad=45, pregunta14=True, user_id=operador.id))
     tipo_def.captura_defuncion = False
     db.session.commit()
-    html = _html(auth_client, f)
+    html = _html(admin_client, f)
     assert 'data-edad="45"' in html
     assert '/defunciones/capturar' not in html

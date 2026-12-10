@@ -146,13 +146,16 @@
         </div>
 
         {% set dd = folio.defuncion %}
-        {% if folio.tipo_cert.captura_defuncion or (dd is not none and dd.edad is not none) %}
+        {# Módulo solo para admin y usuarios con permiso; un no-admin ve únicamente lo que capturó. #}
+        {% set acceso_def = puede('defunciones.capturar') or puede('defunciones.importar') %}
+        {% set dd_visible = dd is not none and dd.edad is not none and (current_user.is_admin() or dd.user_id == current_user.id) %}
+        {% if acceso_def and (folio.tipo_cert.captura_defuncion or (dd is not none and dd.edad is not none)) %}
         <div class="card border-0 shadow-sm mt-4" id="datos-defuncion">
             <div class="card-header bg-white border-bottom">
                 <h6 class="mb-0 fw-semibold"><i class="fas fa-notes-medical me-2 text-primary"></i>Datos de defunción</h6>
             </div>
             <div class="card-body">
-                {% if dd is not none and dd.edad is not none %}
+                {% if dd_visible %}
                 <table class="table table-borderless mb-0">
                     <tr>
                         <td class="text-muted" style="width:40%">Edad</td>
@@ -168,6 +171,8 @@
                             <small class="text-muted">{{ (dd.updateAt|localtime).strftime('%d/%m/%Y %H:%M') if dd.updateAt else '' }}</small></td>
                     </tr>
                 </table>
+                {% elif dd is not none and dd.edad is not none %}
+                <p class="text-muted mb-0">Datos capturados por otro usuario.</p>
                 {% elif folio.nulo %}
                 <p class="text-muted mb-0">Folio nulo: no admite datos de defunción.</p>
                 {% else %}

@@ -37,8 +37,8 @@ def _numeros(html):
     return sorted(int(n) for n in re.findall(r'data-folio="(\d+)"', html))
 
 
-def test_listado_solo_tipos_con_captura(auth_client, datos):
-    html = auth_client.get('/defunciones/').get_data(as_text=True)
+def test_listado_solo_tipos_con_captura(admin_client, datos):
+    html = admin_client.get('/defunciones/').get_data(as_text=True)
     assert _numeros(html) == [1, 2, 3]
 
 
@@ -46,19 +46,28 @@ def test_listado_solo_tipos_con_captura(auth_client, datos):
     ('captura=pendiente', [3]), ('captura=capturado', [1, 2]),
     ('pregunta14=si', [1]), ('pregunta14=no', [2]), ('busqueda=2', [2]),
 ])
-def test_filtros(auth_client, datos, filtro, esperado):
-    html = auth_client.get(f'/defunciones/?{filtro}').get_data(as_text=True)
+def test_filtros(admin_client, datos, filtro, esperado):
+    html = admin_client.get(f'/defunciones/?{filtro}').get_data(as_text=True)
     assert _numeros(html) == esperado
 
 
-def test_listado_muestra_botones_segun_permiso(auth_client, datos):
-    html = auth_client.get('/defunciones/').get_data(as_text=True)
+def test_listado_muestra_botones_segun_permiso(client, operador, datos):
+    from app.models.permiso_usuario import PermisoUsuario
+    db.session.add(PermisoUsuario(user_id=operador.id, permiso='defunciones.capturar'))
+    db.session.commit()
+    client.post('/auth/login', data={'username': operador.username, 'password': 'pass12345'})
+    html = client.get('/defunciones/').get_data(as_text=True)
     assert '/defunciones/capturar' in html
-    assert '/defunciones/importar' not in html  # operador: sin defunciones.importar
+    assert '/defunciones/importar' not in html  # solo tiene defunciones.capturar
 
 
-def test_export_excel_columnas_y_valores(auth_client, datos):
-    resp = auth_client.get('/defunciones/export/excel')
+def test_listado_admin_muestra_capturar_e_importar(admin_client, datos):
+    html = admin_client.get('/defunciones/').get_data(as_text=True)
+    assert '/defunciones/capturar' in html and '/defunciones/importar' in html
+
+
+def test_export_excel_columnas_y_valores(admin_client, datos):
+    resp = admin_client.get('/defunciones/export/excel')
     assert resp.status_code == 200
     ws = load_workbook(BytesIO(resp.data)).active
     filas = list(ws.values)
@@ -69,22 +78,22 @@ def test_export_excel_columnas_y_valores(auth_client, datos):
     assert len(filas) == 4
 
 
-def test_export_excel_respeta_filtros(auth_client, datos):
-    resp = auth_client.get('/defunciones/export/excel?pregunta14=no')
+def test_export_excel_respeta_filtros(admin_client, datos):
+    resp = admin_client.get('/defunciones/export/excel?pregunta14=no')
     filas = list(load_workbook(BytesIO(resp.data)).active.values)
     assert [f[0] for f in filas[1:]] == [2]
 
 
-def test_export_pdf_sobre_tope_redirige(auth_client, app, datos):
+def test_export_pdf_sobre_tope_redirige(admin_client, app, datos):
     app.config['REPORTE_PDF_MAX_FILAS'] = 1
-    resp = auth_client.get('/defunciones/export/pdf')
+    resp = admin_client.get('/defunciones/export/pdf')
     assert resp.status_code == 302
     assert '/defunciones/' in resp.headers['Location']
 
 
-def test_reportes_export_sin_cambios(auth_client, datos):
+def test_reportes_export_sin_cambios(admin_client, datos):
     from app.reportes import COLUMNAS_REPORTE
-    resp = auth_client.get('/reportes/export/excel')
+    resp = admin_client.get('/reportes/export/excel')
     filas = list(load_workbook(BytesIO(resp.data)).active.values)
     assert list(filas[0]) == COLUMNAS_REPORTE
 
@@ -93,12 +102,12 @@ def test_listado_requiere_login(client):
     assert client.get('/defunciones/').status_code == 302
 
 
-def test_tipo_desactivado_conserva_datos_capturados_en_listado_y_excel(auth_client, datos, tipo):
+def test_tipo_desactivado_conserva_datos_capturados_en_listado_y_excel(admin_client, datos, tipo):
     """Apagar la captura no esconde lo ya capturado (sí los pendientes)."""
     tipo.captura_defuncion = False
     db.session.commit()
-    html = auth_client.get('/defunciones/').get_data(as_text=True)
+    html = admin_client.get('/defunciones/').get_data(as_text=True)
     assert _numeros(html) == [1, 2]
     filas = list(load_workbook(BytesIO(
-        auth_client.get('/defunciones/export/excel').data)).active.values)
+        admin_client.get('/defunciones/export/excel').data)).active.values)
     assert [f[0] for f in filas[1:]] == [1, 2]

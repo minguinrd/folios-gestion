@@ -34,7 +34,9 @@ PERMISOS = {
     'folios.actualizar': ('Actualizar estado de folios', 'edit'),
     'folios.transferir': ('Transferir folios entre centros', 'edit'),
     'escaneos.subir': ('Subir escaneos', 'admin'),
-    'defunciones.capturar': ('Capturar datos de defunción', 'edit'),
+    # Módulo cerrado por defecto: solo admin y quien tenga un grant (capturar o
+    # importar). Un no-admin ve y edita únicamente lo que él capturó.
+    'defunciones.capturar': ('Capturar datos de defunción', 'admin'),
     'defunciones.importar': ('Importar datos de defunción', 'admin'),
 }
 

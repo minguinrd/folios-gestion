@@ -13,6 +13,7 @@ from app.services.audit import log_audit
 
 ERROR_NULO = 'Folio nulo: no admite datos de defunción.'
 ERROR_TIPO = 'El tipo de certificado no admite datos de defunción.'
+ERROR_AJENO = 'Folio capturado por otro usuario: solo un administrador puede modificarlo.'
 
 _P14_SI = {'si', 's', '1', 'true'}
 _P14_NO = {'no', 'n', '0', 'false'}
@@ -68,6 +69,18 @@ def validar_folio(folio):
         raise CapturaError(ERROR_NULO)
 
 
+def capturado_por_otro(folio, user_id):
+    """True si el folio ya tiene datos y el último que los guardó es otro usuario."""
+    dato = folio.defuncion
+    return dato is not None and dato.edad is not None and dato.user_id != user_id
+
+
+def validar_autoria(folio, user_id):
+    """CapturaError si los datos del folio los capturó otro usuario."""
+    if capturado_por_otro(folio, user_id):
+        raise CapturaError(ERROR_AJENO)
+
+
 def estado_cambio(folio, edad, p14):
     """'Nuevo' | 'Sobrescribe' | 'Sin cambios' respecto de lo guardado."""
     dato = folio.defuncion
@@ -78,12 +91,15 @@ def estado_cambio(folio, edad, p14):
     return 'Sobrescribe'
 
 
-def guardar(folio, edad, p14, user_id):
+def guardar(folio, edad, p14, user_id, solo_propios=False):
     """Crea/actualiza los datos del folio y audita. No hace commit.
 
     Devuelve 'INSERT' | 'UPDATE' | 'SIN_CAMBIOS' (este último no audita).
+    `solo_propios` (no-admin): no toca datos que capturó otro usuario.
     """
     validar_folio(folio)
+    if solo_propios:
+        validar_autoria(folio, user_id)
     dato = folio.defuncion
     nuevos = {'folio_numero': folio.folio, 'edad': edad, 'pregunta14': p14}
     if dato is None:

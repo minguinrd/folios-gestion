@@ -60,7 +60,7 @@ def test_centros_pdf_escapa_html_inyectado(auth_client, app, tipo, centro, folio
     assert '&lt;img src=x' in html, 'el HTML no contiene el texto escapado'
 
 
-def test_defunciones_pdf_escapa_html_inyectado(auth_client, app, tipo, centro, folio_entregado, monkeypatch):
+def test_defunciones_pdf_escapa_html_inyectado(admin_client, app, tipo, centro, folio_entregado, monkeypatch):
     from app.extensions import db
     tipo.captura_defuncion = True
     db.session.commit()
@@ -68,7 +68,7 @@ def test_defunciones_pdf_escapa_html_inyectado(auth_client, app, tipo, centro, f
     _FakeHTML.captured = []
     monkeypatch.setattr(weasyprint, 'HTML', _FakeHTML)
 
-    resp = auth_client.get('/defunciones/export/pdf')
+    resp = admin_client.get('/defunciones/export/pdf')
 
     assert resp.status_code == 200
     html = _FakeHTML.captured[-1]
@@ -78,10 +78,10 @@ def test_defunciones_pdf_escapa_html_inyectado(auth_client, app, tipo, centro, f
     assert '<th>Pregunta 14</th>' in html
 
 
-def test_defunciones_pdf_real(auth_client, tipo, folio_entregado):
+def test_defunciones_pdf_real(admin_client, tipo, folio_entregado):
     from app.extensions import db
     tipo.captura_defuncion = True
     db.session.commit()
-    resp = auth_client.get('/defunciones/export/pdf')
+    resp = admin_client.get('/defunciones/export/pdf')
     assert resp.status_code == 200
     assert resp.data.startswith(b'%PDF')

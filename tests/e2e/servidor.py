@@ -35,6 +35,9 @@ def sembrar(db):
     centros = [Centro(name=n, activo=True) for n in ('Hospital Central', 'CPN Norte', 'Clínica Sur')]
     db.session.add_all([admin, op] + tipos + centros)
     db.session.flush()
+    # Datos de defunción es solo para admin y usuarios con grant: el operador captura.
+    from app.models.permiso_usuario import PermisoUsuario
+    db.session.add(PermisoUsuario(user_id=op.id, permiso='defunciones.capturar'))
 
     # 200 folios (1000–1199) por tipo
     for i, t in enumerate(tipos):
@@ -43,6 +46,11 @@ def sembrar(db):
         for n in range(1000, 1200):
             db.session.add(Folio(rangoId=i + 1, anioCert=2026, tipoCert_id=t.id, folio=n, estado='disponible'))
     db.session.flush()
+
+    # Folio 1150 de Defunciones ya capturado por el admin: el operador no debe verlo.
+    from app.models.defuncion_dato import DefuncionDato
+    f1150 = Folio.query.filter_by(tipoCert_id=tipos[0].id, folio=1150).one()
+    db.session.add(DefuncionDato(folio_id=f1150.id, edad=52, pregunta14=False, user_id=admin.id))
 
     # Defunciones 1000–1029 entregados al Hospital Central hace 150 días; 18 ya devueltos.
     # Quedan 12 pendientes en el centro → con objetivo manual 40 el sugerido es 28.

@@ -15,7 +15,7 @@ from flask_login import current_user, login_required
 
 from app.decorators import permiso_requerido
 from app.defunciones.forms import ImportarDefuncionForm
-from app.extensions import db
+from app.extensions import db, login_manager
 from sqlalchemy import or_
 from sqlalchemy.orm import selectinload
 
@@ -25,14 +25,38 @@ from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.services import import_excel
-from app.services.defunciones import (CapturaError, estado_cambio, guardar as guardar_datos,
-                                      parsear_edad, parsear_p14, validar_folio)
+from app.services.defunciones import (CapturaError, capturado_por_otro, estado_cambio,
+                                      guardar as guardar_datos, parsear_edad, parsear_p14,
+                                      validar_autoria, validar_folio)
 from app.services.emparejar_folios import ERROR_AMBIGUO, resolver_filas
+from app.services.permisos import puede
 from app.services.queries import anio_solicitado, anios_con_folios
 from app.reportes import respuesta_excel, respuesta_pdf
 from app.utils import a_hora_local, plural, quiere_json
 
 defunciones_bp = Blueprint('defunciones', __name__, url_prefix='/defunciones')
+
+
+
+def tiene_acceso(user=None):
+    """Admin o usuario con grant de capturar/importar (el default de ambos es admin)."""
+    return puede('defunciones.capturar', user) or puede('defunciones.importar', user)
+
+
+def solo_propios():
+    """Quien no es admin trabaja únicamente con los folios que él capturó."""
+    return not current_user.is_admin()
+
+
+@defunciones_bp.before_request
+def _exigir_acceso():
+    """Un solo gate para todo el módulo (listado, exports, captura, importación)."""
+    if not current_user.is_authenticated:
+        return login_manager.unauthorized()
+    if not tiene_acceso():
+        flash('No tiene permisos para acceder a esta sección.', 'danger')
+        return redirect(url_for('dashboard.index'))
+
 
 MAX_RECIENTES = 10
 HEADERS_DEFUNCION = ['folio', 'edad', 'pregunta14']
@@ -77,6 +101,9 @@ def _buscar_folio(numero, anio, tipo_id):
 
 def _folio_json(folio):
     dato = folio.defuncion
+    ajeno = solo_propios() and capturado_por_otro(folio, current_user.id)
+    if ajeno:
+        dato = None  # ni edad ni P14 de lo que capturó otro usuario
     data = {
         'id': folio.id,
         'folio': folio.folio,
@@ -91,6 +118,8 @@ def _folio_json(folio):
     }
     try:
         validar_folio(folio)
+        if solo_propios():
+            validar_autoria(folio, current_user.id)
     except CapturaError as e:
         data['bloqueado'] = str(e)
     return data
@@ -141,13 +170,19 @@ def _filtrar_defunciones(query):
         'captura': request.args.get('captura') if request.args.get('captura') in (
             'capturado', 'pendiente') else None,
         'busqueda': busqueda,
+        'propios': solo_propios(),
     }
+    if filtros['propios']:
+        filtros['captura'] = None  # no ve pendientes: solo lo que capturó
     # Tipos con captura, más lo ya capturado de tipos a los que luego se les
     # apagó: apagar la bandera no debe esconder datos existentes.
     query = query.join(TipoCertificado, Folio.tipoCert_id == TipoCertificado.id) \
         .outerjoin(DefuncionDato, DefuncionDato.folio_id == Folio.id) \
         .filter(or_(TipoCertificado.captura_defuncion.is_(True),
                     DefuncionDato.edad.isnot(None)))
+    if filtros['propios']:
+        query = query.filter(DefuncionDato.user_id == current_user.id,
+                             DefuncionDato.edad.isnot(None))
     if filtros['anio']:
         query = query.filter(Folio.anioCert == filtros['anio'])
     if filtros['tipo']:
@@ -252,7 +287,8 @@ def guardar():
     try:
         edad = parsear_edad(request.form.get('edad', ''))
         p14 = parsear_p14(request.form.get('pregunta14', ''))
-        accion = guardar_datos(folio, edad, p14, current_user.id)
+        accion = guardar_datos(folio, edad, p14, current_user.id,
+                               solo_propios=solo_propios())
     except ValueError as e:  # incluye CapturaError
         return _fallo(str(e))
     db.session.commit()
@@ -290,6 +326,9 @@ def _preview_importacion(filas):
             continue
         if folio.nulo:
             item['error'] = 'Folio nulo'
+            continue
+        if solo_propios() and capturado_por_otro(folio, current_user.id):
+            item['error'] = 'Capturado por otro usuario'
             continue
         item['edad'], item['pregunta14'] = edad, 'Sí' if p14 else 'No'
         item['resultado'] = estado_cambio(folio, edad, p14)
@@ -376,7 +415,8 @@ def importar_confirmar():
             omitidos += 1
             continue
         try:
-            accion = guardar_datos(folio, edad, p14, current_user.id)
+            accion = guardar_datos(folio, edad, p14, current_user.id,
+                                   solo_propios=solo_propios())
         except CapturaError:
             omitidos += 1
             continue
@@ -387,6 +427,6 @@ def importar_confirmar():
     mensaje = f'{guardados} {plural(guardados, "registro")} {plural(guardados, "guardado")}'
     if omitidos:
         mensaje += (f'; {omitidos} {plural(omitidos, "omitido")} '
-                    '(folio nulo, inexistente o tipo sin captura)')
+                    '(folio nulo, inexistente, tipo sin captura o capturado por otro usuario)')
     flash(mensaje + '.', 'success' if guardados else 'warning')
     return redirect(url_for('defunciones.index'))

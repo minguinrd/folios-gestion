@@ -157,8 +157,13 @@ def test_confirm_id_de_tipo_sin_captura_omitido(admin_client, tipo_def):
     assert '1 omitido' in html
 
 
-def test_importar_requiere_permiso(auth_client, tipo_def):
-    resp = auth_client.get('/defunciones/importar')
+def test_importar_requiere_permiso(client, operador, tipo_def):
+    """Con solo `capturar` el módulo abre pero importar vuelve al listado."""
+    from app.models.permiso_usuario import PermisoUsuario
+    db.session.add(PermisoUsuario(user_id=operador.id, permiso='defunciones.capturar'))
+    db.session.commit()
+    client.post('/auth/login', data={'username': operador.username, 'password': 'pass12345'})
+    resp = client.get('/defunciones/importar')
     assert resp.status_code == 302
     assert resp.headers['Location'].endswith('/defunciones/')
 

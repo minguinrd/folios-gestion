@@ -139,16 +139,16 @@ class TestDefunciones:
         make_folio(tipo, anio=HOY, numero=222, rangoId=2)
         db.session.commit()
 
-    def test_por_defecto_solo_el_anio_en_curso(self, auth_client, con_captura):
-        html = _pagina(auth_client, '/defunciones/')
+    def test_por_defecto_solo_el_anio_en_curso(self, admin_client, con_captura):
+        html = _pagina(admin_client, '/defunciones/')
         assert '222' in html and '111' not in html
 
-    def test_todos(self, auth_client, con_captura):
-        html = _pagina(auth_client, '/defunciones/?anioCert=')
+    def test_todos(self, admin_client, con_captura):
+        html = _pagina(admin_client, '/defunciones/?anioCert=')
         assert '222' in html and '111' in html
 
-    def test_buscar_numero_ignora_el_anio_por_defecto(self, auth_client, con_captura):
-        assert '111' in _pagina(auth_client, '/defunciones/?busqueda=111')
+    def test_buscar_numero_ignora_el_anio_por_defecto(self, admin_client, con_captura):
+        assert '111' in _pagina(admin_client, '/defunciones/?busqueda=111')
 
 
 # ------------------------------------------------- Entregas y Devoluciones

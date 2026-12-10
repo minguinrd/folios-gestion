@@ -55,6 +55,7 @@
                     {% endfor %}
                 </select>
             </div>
+            {% if not filtros.propios %}
             <div class="col-md-2">
                 <label class="form-label small fw-semibold" for="captura">Captura</label>
                 <select id="captura" name="captura" class="form-select form-select-sm">
@@ -63,6 +64,7 @@
                     <option value="pendiente" {% if filtros.captura == 'pendiente' %}selected{% endif %}>Pendiente</option>
                 </select>
             </div>
+            {% endif %}
             <div class="col-md-2">
                 <label class="form-label small fw-semibold" for="pregunta14">Pregunta 14</label>
                 <select id="pregunta14" name="pregunta14" class="form-select form-select-sm">

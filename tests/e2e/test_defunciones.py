@@ -55,6 +55,21 @@ def test_captura_por_teclado(pagina, base_url):
     expect(fila).to_contain_text('operador')
 
 
+def test_lo_capturado_por_otro_no_aparece_ni_se_puede_tocar(pagina, base_url):
+    """El 1150 lo capturó el admin: el operador (con permiso) no lo ve en su listado
+    y la captura rápida lo bloquea sin mostrar la edad."""
+    pagina.wait_for_load_state('networkidle')
+    pagina.goto(f'{base_url}/defunciones/?busqueda=1150')
+    expect(pagina.locator('tr[data-folio="1150"]')).to_have_count(0)
+    pagina.wait_for_load_state('networkidle')
+    pagina.goto(f'{base_url}/defunciones/capturar')
+    pagina.fill('#captura-folio', '1150')
+    pagina.press('#captura-folio', 'Enter')
+    expect(pagina.locator('#captura-bloqueo')).to_contain_text('otro usuario')
+    expect(pagina.locator('#captura-guardar')).to_be_disabled()
+    pagina.wait_for_load_state('networkidle')
+
+
 def test_folio_nulo_bloqueado(pagina, base_url):
     pagina.wait_for_load_state('networkidle')
     pagina.goto(f'{base_url}/defunciones/capturar')
