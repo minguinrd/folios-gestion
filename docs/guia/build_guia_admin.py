@@ -32,8 +32,8 @@ PERMISOS = [
     ('inspecciones.ver', 'Ver inspecciones de datos', 'View data inspections', 'a'),
     ('sincronizacion.usar', 'Usar la sincronización con Google Sheets', 'Use the Google Sheets sync', 'a'),
     ('escaneos.subir', 'Subir y validar escaneos', 'Upload and validate scans', 'a'),
-    ('defunciones.capturar', 'Capturar datos de defunción (edad y pregunta 14)', 'Enter death-certificate data (age and question 14)', 'a'),
-    ('defunciones.importar', 'Importar datos de defunción desde Excel', 'Import death-certificate data from Excel', 'a'),
+    ('defunciones.capturar', 'Capturar BIRMM (edad y pregunta 14)', 'Enter BIRMM data (age and question 14)', 'a'),
+    ('defunciones.importar', 'Importar BIRMM desde Excel', 'Import BIRMM from Excel', 'a'),
     ('entregas.gestionar', 'Crear/editar entregas', 'Create/edit deliveries', 'e'),
     ('devoluciones.gestionar', 'Crear/editar devoluciones', 'Create/edit returns', 'e'),
     ('folios.actualizar', 'Actualizar el estado de folios', 'Update folio status', 'e'),
@@ -59,7 +59,7 @@ def contenido_es():
 centros; vea la <i>Guía del Operador</i>) y además <b>prepara y mantiene</b> el sistema: registra los folios que llegan, da de alta
 centros, usuarios y tipos de certificado, controla quién puede hacer qué, y vela por que los datos estén correctos y respaldados.</p>
 {fig('a01-menu-admin.png', 'Menú lateral de un administrador: tres secciones')}
-{leyenda('<b>Operación.</b> Además de Dashboard, Folios, Datos de defunción, Entregas, Devoluciones, Centros y Reportes, usted ve ' + u('Recepción') + ' y ' + u('Escaneos') + '.',
+{leyenda('<b>Operación.</b> Además de Dashboard, Folios, BIRMM, Entregas, Devoluciones, Centros y Reportes, usted ve ' + u('Recepción') + ' y ' + u('Escaneos') + '.',
          '<b>Control.</b> ' + u('Auditoría') + ' (quién hizo qué) e ' + u('Inspecciones') + ' (errores detectados en los datos).',
          '<b>Administración.</b> ' + ', '.join(u(x) for x in ['Usuarios', 'Permisos', 'Certificados', 'Marca', 'Copias', 'Sincronización']) + '.')}
 <h2>Los tres roles</h2>
@@ -212,9 +212,9 @@ entrega decide la cantidad real. Los valores de 6 y 3 meses son los predetermina
 <li>Cambiar el nombre de un tipo lo cambia en todos los folios (están vinculados, no copiados).</li>
 <li>Los tipos nunca se borran: se desactivan.</li>
 </ul>
-<h2>Captura de datos de defunción</h2>
-{fig('a29-certificado-captura.png', 'Edición de un tipo: interruptor «Captura datos de defunción»')}
-{leyenda(u('Captura datos de defunción') + ': habilita el registro de <b>edad</b> y <b>pregunta 14</b> para los folios de este tipo (sección 14). Viene activado solo en <i>Defunciones</i>.')}
+<h2>Captura BIRMM</h2>
+{fig('a29-certificado-captura.png', 'Edición de un tipo: interruptor «Captura BIRMM»')}
+{leyenda(u('Captura BIRMM') + ': habilita el registro de <b>edad</b> y <b>pregunta 14</b> para los folios de este tipo (sección 14). Viene activado solo en <i>Defunciones</i>.')}
 <p>Apagarlo impide registrar datos nuevos de ese tipo, pero <b>no borra ni oculta</b> los ya registrados: siguen en el listado, las exportaciones y el detalle del folio.</p>
 """))
 
@@ -342,29 +342,29 @@ La sincronización es de <b>un solo sentido</b>: de la aplicación hacia la hoja
 <p>Si el último intento falló, el motivo aparece en <b>Último resultado</b>. Una sincronización manual o automática queda anotada en la auditoría como <b>SYNC</b>.</p>
 """))
 
-    s.append(('14', 'Datos de defunción', f"""
+    s.append(('14', 'BIRMM', f"""
 <p>Para los folios de <b>Defunciones</b> el sistema guarda dos datos copiados del certificado en papel: la <b>edad</b> del fallecido
-(en años, de 0 a 130) y la respuesta a la <b>pregunta 14</b> (Sí o No). Se registran uno a uno con el teclado, o en bloque desde Excel.
+(en años, de <b>10 a 49</b>) y la respuesta a la <b>pregunta 14</b> (relación de la muerte con el embarazo, <b>6 opciones</b>). Se registran uno a uno con el teclado, o en bloque desde Excel.
 Qué tipos admiten estos datos se decide en Certificados (sección 6). El módulo lo usan los administradores y las personas a quienes usted conceda permiso (ver el recuadro al final de esta sección).</p>
-{fig('a25-defunciones-lista.png', 'Listado «Datos de defunción»')}
+{fig('a25-defunciones-lista.png', 'Listado «BIRMM»')}
 {leyenda(u('Excel') + ' / ' + u('PDF') + ': exportan lo que se ve, con los filtros aplicados.',
          u('Importar') + ': carga masiva desde Excel (solo administradores, o quien tenga el permiso <code>defunciones.importar</code>).',
          u('Capturar') + ': la pantalla de captura rápida.',
          '<b>Captura</b>: muestre solo los folios <i>Capturados</i> o los <i>Pendientes</i> de registrar.',
-         '<b>Pregunta 14</b>: filtre por la respuesta.',
-         'Edad, pregunta 14 y quién la registró (con fecha y hora). Los pendientes dicen <i>Pendiente</i>.')}
+         '<b>Pregunta 14</b>: filtre por la opción (1 a 6).',
+         'Edad, pregunta 14 (con el texto de la opción) y quién la registró (con fecha y hora). Los pendientes dicen <i>Pendiente</i>.')}
 <h2>Captura rápida con el teclado</h2>
 <p>Pensada para trabajar una pila de certificados sin tocar el ratón:</p>
-{fig('a26-defunciones-captura.png', 'Pantalla «Capturar datos de defunción»')}
+{fig('a26-defunciones-captura.png', 'Pantalla «Capturar BIRMM»')}
 {leyenda('<b>Año</b> de los certificados (por defecto, el actual).',
          '<b>Tipo de certificado.</b> Solo aparecen los tipos con captura activada.',
          '<b>Número de folio.</b> Escríbalo y pulse <b>Enter</b>.',
          'Datos del folio encontrado: centro y estado, para confirmar que es el correcto.',
-         '<b>Edad</b> en años.',
-         '<b>Pregunta 14</b>: pulse la tecla <b>S</b> (Sí) o <b>N</b> (No).',
+         '<b>Edad</b> en años, de 10 a 49. Con otro valor la pantalla avisa y no avanza.',
+         '<b>Pregunta 14</b>: elija la opción o pulse su número, <b>1</b> a <b>6</b>.',
          u('Guardar y siguiente') + ' (o <b>Enter</b>): guarda y deja el cursor listo para el próximo folio.',
          '<b>Últimos guardados</b>: los 10 más recientes de su sesión; cada número abre el folio.')}
-{pasos('Escriba el número de folio y pulse <b>Enter</b>.', 'Escriba la edad.', 'Pulse <b>S</b> o <b>N</b>.', 'Pulse <b>Enter</b>. El folio pasa a la lista de últimos guardados y puede seguir con el próximo.')}
+{pasos('Escriba el número de folio y pulse <b>Enter</b>.', 'Escriba la edad y pulse <b>Enter</b>.', 'Pulse la tecla <b>1</b> a <b>6</b> de la pregunta 14.', 'Pulse <b>Enter</b>. El folio pasa a la lista de últimos guardados y puede seguir con el próximo.')}
 <ul>
 <li>Si el folio ya tenía datos, se muestran y la pantalla avisa que se <b>sobrescribirán</b> al guardar.</li>
 <li>Si cambia el número, el año o el tipo sin pulsar Enter, la pantalla <b>suelta</b> el folio anterior: nunca se guarda en un folio distinto del que está escrito.</li>
@@ -372,21 +372,23 @@ Qué tipos admiten estos datos se decide en Certificados (sección 6). El módul
 </ul>
 {fig('a27-defunciones-nulo.png', 'Un folio nulo no admite datos')}
 {leyenda('Los folios <b>nulos</b> se bloquean: la pantalla avisa y no deja escribir. El servidor también lo rechaza, aunque se intente por otra vía.')}
+{caja('nota', 'Las 6 opciones de la pregunta 14', '<b>1</b> El Embarazo · <b>2</b> El Parto · <b>3</b> Puerperio (0 a 42 días después del parto o aborto) · <b>4</b> Los 43 días a 11 meses después del parto o aborto · <b>5</b> No estuvo embarazada durante los 11 meses previos a la muerte · <b>6</b> Ignorado.')}
 <h2>Importar desde Excel</h2>
 <p>Descargue la plantilla con {u('Descargar plantilla')}. Columnas: <code>folio</code>, <code>edad</code>, <code>pregunta14</code> y, opcionalmente
-juntas, <code>anio</code> y <code>tipo</code>. La pregunta 14 acepta <code>Sí</code>/<code>No</code> (también <code>si</code>, <code>1</code>/<code>0</code>).
+juntas, <code>anio</code> y <code>tipo</code>. La pregunta 14 acepta el <b>número 1 a 6</b> de la opción o su texto exacto (sin importar mayúsculas ni acentos). La edad debe estar entre 10 y 49.
 Sin columna <code>tipo</code>, el número se busca primero entre los tipos con captura activada.</p>
-{fig('a28-defunciones-importar-previa.png', 'Vista previa de una importación de datos de defunción')}
+{fig('a28-defunciones-importar-previa.png', 'Vista previa de una importación de BIRMM')}
 <ul>
 <li>{estado('b-dev', 'Nuevo')}: el folio no tenía datos; se guardarán.</li>
 <li>{estado('b-perd', 'Sobrescribe')}: ya tenía datos distintos; se reemplazarán por los del archivo.</li>
 <li>{estado('b-disp', 'Sin cambios')}: ya tenía exactamente esos datos; no se toca.</li>
-<li>En rojo, filas que <b>no</b> se guardan: <i>Folio nulo</i>, <i>Edad inválida</i> (por ejemplo «45 años»: escriba solo el número), <i>Pregunta 14 inválida</i>, <i>Tipo sin captura</i>, <i>No existe</i> o <i>Ambiguo</i>.</li>
+<li>En rojo, filas que <b>no</b> se guardan: <i>Folio nulo</i>, <i>Edad inválida</i> (fuera de 10 a 49, o por ejemplo «45 años»: escriba solo el número), <i>Pregunta 14 inválida</i>, <i>Tipo sin captura</i>, <i>No existe</i> o <i>Ambiguo</i>.</li>
 </ul>
 <p>Nada se guarda hasta pulsar {u('Confirmar importación')}. Al confirmar, el sistema vuelve a comprobar cada folio: si alguno se marcó nulo
 mientras tanto, se <b>omite</b> y el mensaje final lo cuenta.</p>
-{caja('nota', 'Quién puede hacer qué', '<b>El módulo es solo para administradores y usuarios con permiso.</b> Un operador (o lector) no ve «Datos de defunción» en el menú hasta que usted le conceda <code>defunciones.capturar</code> (capturar) o <code>defunciones.importar</code> (importar) en Permisos, sección 8. Los administradores ven y exportan <b>todo</b>. Un usuario con permiso ve, exporta y corrige <b>solo los folios que él mismo capturó</b>: no ve los pendientes ni los datos de otras personas, y el sistema le impide sobrescribirlos («Folio capturado por otro usuario»). Si un administrador corrige un folio, pasa a ser suyo. Cada registro queda en la Auditoría con el número de folio.')}
+{caja('nota', 'Quién puede hacer qué', '<b>El módulo es solo para administradores y usuarios con permiso.</b> Un operador (o lector) no ve «BIRMM» en el menú hasta que usted le conceda <code>defunciones.capturar</code> (capturar) o <code>defunciones.importar</code> (importar) en Permisos, sección 8. Los administradores ven y exportan <b>todo</b>. Un usuario con permiso ve, exporta y corrige <b>solo los folios que él mismo capturó</b>: no ve los pendientes ni los datos de otras personas, y el sistema le impide sobrescribirlos («Folio capturado por otro usuario»). Si un administrador corrige un folio, pasa a ser suyo. Cada registro queda en la Auditoría con el número de folio.')}
 {caja('aviso', 'Si actualiza desde una versión anterior', 'Hasta la 1.16 todo operador podía capturar. Desde la 1.17 ese permiso es solo de administrador: <b>antes de actualizar</b>, conceda <code>defunciones.capturar</code> a quienes capturan hoy, o perderán el acceso. Lo que ya capturaron sigue siendo suyo y lo siguen viendo.')}
+{caja('aviso', 'Al actualizar a BIRMM (migración 0015)', 'La pregunta 14 pasa de Sí/No a 6 opciones. Las respuestas Sí/No ya capturadas <b>se descartan</b> (no se pueden convertir con certeza); la edad y quién capturó se conservan. Esos folios deben volver a recibir su pregunta 14. Una copia de respaldo anterior a este cambio no restaura bien la pregunta 14.')}
 {caja('aviso', 'Restaurar copias antiguas', 'Si restaura una copia de respaldo hecha antes de la versión 1.15.0, la captura queda apagada en todos los tipos: vuelva a activarla en Certificados → Defunciones.')}
 """))
 
@@ -398,8 +400,8 @@ mientras tanto, se <b>omite</b> y el mensaje final lo cuenta.</p>
     ['«El rango se solapa con la recepción existente…»', 'Ya registró folios de ese año y tipo en esos números. Revise la lista de recepciones.'],
     ['En una importación, una fila sale «Ambiguo»', 'El número existe en varios años o tipos. Complete las columnas <code>anio</code> y <code>tipo</code>.'],
     ['«Folio nulo: no admite datos de defunción»', 'El folio está anulado; no se le registra edad ni pregunta 14. Si fue un error, corrija primero su estado en Folios.'],
-    ['No aparece un tipo en Capturar datos de defunción', 'Ese tipo tiene apagada la captura. Actívela en Certificados (sección 6).'],
-    ['Un usuario no ve «Datos de defunción» en el menú', 'El módulo es solo para administradores y quien tenga <code>defunciones.capturar</code> o <code>defunciones.importar</code>. Concédaselo en Permisos (sección 8).'],
+    ['No aparece un tipo en Capturar BIRMM', 'Ese tipo tiene apagada la captura. Actívela en Certificados (sección 6).'],
+    ['Un usuario no ve «BIRMM» en el menú', 'El módulo es solo para administradores y quien tenga <code>defunciones.capturar</code> o <code>defunciones.importar</code>. Concédaselo en Permisos (sección 8).'],
     ['«Folio capturado por otro usuario»', 'Quien no es administrador solo puede corregir lo que él capturó. Pídale a un administrador que lo modifique.'],
     ['«Tipo de certificado desconocido»', 'El nombre del tipo no coincide exactamente con el de la lista de Certificados.'],
     ['Subir escaneos falla con «Error al guardar»', 'Permisos de la carpeta <code>scans</code> del servidor. Avise al responsable técnico.'],
@@ -437,7 +439,7 @@ def contenido_en():
 <i>Operator User Guide</i>) and also <b>sets up and maintains</b> the system: records incoming folios, creates centers, users and certificate
 types, controls who can do what, and makes sure the data is correct and backed up.</p>
 {fig('a01-menu-admin.png', 'An administrator’s side menu: three sections')}
-{leyenda('<b>Operación</b> (Operations). Besides Dashboard, Folios, Datos de defunción (death-certificate data), Entregas, Devoluciones, Centros and Reportes, you also see ' + u('Recepción') + ' (Reception) and ' + u('Escaneos') + ' (Scans).',
+{leyenda('<b>Operación</b> (Operations). Besides Dashboard, Folios, BIRMM, Entregas, Devoluciones, Centros and Reportes, you also see ' + u('Recepción') + ' (Reception) and ' + u('Escaneos') + ' (Scans).',
          '<b>Control.</b> ' + u('Auditoría') + ' (the audit log: who did what) and ' + u('Inspecciones') + ' (inspections: errors detected in the data).',
          '<b>Administración</b> (Administration). ' + ', '.join(u(x) for x in ['Usuarios', 'Permisos', 'Certificados', 'Marca', 'Copias', 'Sincronización']) + ' (Users, Permissions, Certificates, Branding, Backups, Sync).')}
 {caja('nota', 'The screen is in Spanish', 'The application is displayed in Spanish. Button and field names in this guide, written like ' + u('Nueva Recepción') + ', are exactly what you will see on screen; the English meaning is given next to them.')}
@@ -592,8 +594,8 @@ delivery decides the real quantity. The 6- and 3-month values are the defaults a
 <li>Types are never deleted: they are deactivated.</li>
 </ul>
 <h2>Death-certificate data entry</h2>
-{fig('a29-certificado-captura.png', 'Editing a type: the “Captura datos de defunción” switch')}
-{leyenda(u('Captura datos de defunción') + ' (record death-certificate data): enables entering <b>age</b> and <b>question 14</b> for this type’s folios (section 14). It comes switched on only for <i>Defunciones</i>.')}
+{fig('a29-certificado-captura.png', 'Editing a type: the “Captura BIRMM” switch')}
+{leyenda(u('Captura BIRMM') + ' (record BIRMM data): enables entering <b>age</b> and <b>question 14</b> for this type’s folios (section 14). It comes switched on only for <i>Defunciones</i>.')}
 <p>Switching it off stops new entries for that type, but it <b>does not delete or hide</b> the data already entered: it stays in the list, the exports and the folio’s detail page.</p>
 """))
 
@@ -721,29 +723,29 @@ The sync is <b>one-way</b>: from the application to the sheet.</p>
 <p>If the last attempt failed, the reason appears under <b>Último resultado</b> (last result). Every manual or automatic sync is recorded in the audit log as <b>SYNC</b>.</p>
 """))
 
-    s.append(('14', 'Death-certificate data (Datos de defunción)', f"""
+    s.append(('14', 'BIRMM', f"""
 <p>For <b>Defunciones</b> (death certificate) folios the system stores two items copied from the paper certificate: the deceased’s
-<b>age</b> (in years, 0 to 130) and the answer to <b>question 14</b> (Sí or No). They are entered one by one with the keyboard, or in bulk
+<b>age</b> (in years, <b>10 to 49</b>) and the answer to <b>question 14</b> (how the death relates to pregnancy, <b>6 options</b>). They are entered one by one with the keyboard, or in bulk
 from Excel. Which types accept this data is set in Certificados (section 6). The module is used by administrators and by the people you grant permission to (see the box at the end of this section).</p>
-{fig('a25-defunciones-lista.png', 'The “Datos de defunción” list')}
+{fig('a25-defunciones-lista.png', 'The “BIRMM” list')}
 {leyenda(u('Excel') + ' / ' + u('PDF') + ': export what you see, with the filters applied.',
          u('Importar') + ' (import): bulk load from Excel (administrators only, or whoever has the <code>defunciones.importar</code> permission).',
          u('Capturar') + ' (enter): the quick-entry screen.',
          '<b>Captura</b> (entry): show only <i>Capturado</i> (entered) or <i>Pendiente</i> (pending) folios.',
-         '<b>Pregunta 14</b>: filter by the answer.',
-         'Age, question 14 and who entered it (with date and time). Pending folios say <i>Pendiente</i>.')}
+         '<b>Pregunta 14</b>: filter by the option (1 to 6).',
+         'Age, question 14 (with the option’s text) and who entered it (with date and time). Pending folios say <i>Pendiente</i>.')}
 <h2>Quick entry with the keyboard</h2>
 <p>Designed to work through a stack of certificates without touching the mouse:</p>
-{fig('a26-defunciones-captura.png', 'The “Capturar datos de defunción” screen')}
+{fig('a26-defunciones-captura.png', 'The “Capturar BIRMM” screen')}
 {leyenda('<b>Año</b> (year) of the certificates (the current one by default).',
          '<b>Tipo de certificado</b> (type). Only types with data entry switched on are listed.',
          '<b>Número de folio</b> (folio number). Type it and press <b>Enter</b>.',
          'The folio found: center and status, so you can confirm it is the right one.',
-         '<b>Edad</b>: age in years.',
-         '<b>Pregunta 14</b>: press the <b>S</b> key (Sí, yes) or <b>N</b> (No).',
+         '<b>Edad</b>: age in years, 10 to 49. Any other value shows a warning and does not move on.',
+         '<b>Pregunta 14</b>: pick the option or press its number, <b>1</b> to <b>6</b>.',
          u('Guardar y siguiente') + ' (save and next), or <b>Enter</b>: saves and leaves the cursor ready for the next folio.',
          '<b>Últimos guardados</b> (last saved): the 10 most recent in your session; each number opens the folio.')}
-{pasos('Type the folio number and press <b>Enter</b>.', 'Type the age.', 'Press <b>S</b> or <b>N</b>.', 'Press <b>Enter</b>. The folio joins the last-saved list and you can carry on with the next one.')}
+{pasos('Type the folio number and press <b>Enter</b>.', 'Type the age and press <b>Enter</b>.', 'Press the <b>1</b> to <b>6</b> key for question 14.', 'Press <b>Enter</b>. The folio joins the last-saved list and you can carry on with the next one.')}
 <ul>
 <li>If the folio already had data, it is shown and the screen warns that saving will <b>overwrite</b> it.</li>
 <li>If you change the number, year or type without pressing Enter, the screen <b>lets go</b> of the previous folio: data is never saved to a folio other than the one typed.</li>
@@ -751,21 +753,23 @@ from Excel. Which types accept this data is set in Certificados (section 6). The
 </ul>
 {fig('a27-defunciones-nulo.png', 'A void folio does not accept data')}
 {leyenda('<b>Void</b> (<i>nulo</i>) folios are blocked: the screen warns and does not let you type. The server also refuses it, whatever route is tried.')}
+{caja('nota', 'The 6 options of question 14', '<b>1</b> El Embarazo (pregnancy) · <b>2</b> El Parto (childbirth) · <b>3</b> Puerperio (0 to 42 days after childbirth or abortion) · <b>4</b> Los 43 días a 11 meses después del parto o aborto (43 days to 11 months after) · <b>5</b> No estuvo embarazada durante los 11 meses previos a la muerte (not pregnant in the 11 months before death) · <b>6</b> Ignorado (unknown).')}
 <h2>Importing from Excel</h2>
 <p>Download the template with {u('Descargar plantilla')} (download template). Columns: <code>folio</code>, <code>edad</code>, <code>pregunta14</code> and, optionally
-together, <code>anio</code> and <code>tipo</code>. Question 14 accepts <code>Sí</code>/<code>No</code> (also <code>si</code>, <code>1</code>/<code>0</code>).
+together, <code>anio</code> and <code>tipo</code>. Question 14 accepts the option’s <b>number 1 to 6</b> or its exact text (case and accents ignored). Age must be between 10 and 49.
 Without a <code>tipo</code> column, the number is looked up first among types with data entry switched on.</p>
-{fig('a28-defunciones-importar-previa.png', 'Preview of a death-certificate data import')}
+{fig('a28-defunciones-importar-previa.png', 'Preview of a BIRMM import')}
 <ul>
 <li>{estado('b-dev', 'Nuevo')} (new): the folio had no data; it will be saved.</li>
 <li>{estado('b-perd', 'Sobrescribe')} (overwrites): it had different data; it will be replaced by the file’s.</li>
 <li>{estado('b-disp', 'Sin cambios')} (no changes): it already had exactly that data; left untouched.</li>
-<li>In red, rows that are <b>not</b> saved: <i>Folio nulo</i> (void), <i>Edad inválida</i> (invalid age, e.g. “45 años”: type the number only), <i>Pregunta 14 inválida</i>, <i>Tipo sin captura</i> (type without data entry), <i>No existe</i> (does not exist) or <i>Ambiguo</i>.</li>
+<li>In red, rows that are <b>not</b> saved: <i>Folio nulo</i> (void), <i>Edad inválida</i> (invalid age: outside 10 to 49, or e.g. “45 años”: type the number only), <i>Pregunta 14 inválida</i>, <i>Tipo sin captura</i> (type without data entry), <i>No existe</i> (does not exist) or <i>Ambiguo</i>.</li>
 </ul>
 <p>Nothing is saved until you press {u('Confirmar importación')} (confirm import). On confirming, the system checks each folio again: if one was
 marked void in the meantime, it is <b>skipped</b> and the final message counts it.</p>
-{caja('nota', 'Who can do what', '<b>The module is only for administrators and users who have been granted access.</b> An operator (or reader) does not see “Datos de defunción” in the menu until you grant <code>defunciones.capturar</code> (enter data) or <code>defunciones.importar</code> (import) in Permisos, section 8. Administrators see and export <b>everything</b>. A user with permission sees, exports and corrects <b>only the folios they entered themselves</b>: they do not see pending folios or other people’s data, and the system stops them from overwriting it (“Folio capturado por otro usuario”). If an administrator corrects a folio, it becomes theirs. Every entry is recorded in the Audit log with the folio number.')}
+{caja('nota', 'Who can do what', '<b>The module is only for administrators and users who have been granted access.</b> An operator (or reader) does not see “BIRMM” in the menu until you grant <code>defunciones.capturar</code> (enter data) or <code>defunciones.importar</code> (import) in Permisos, section 8. Administrators see and export <b>everything</b>. A user with permission sees, exports and corrects <b>only the folios they entered themselves</b>: they do not see pending folios or other people’s data, and the system stops them from overwriting it (“Folio capturado por otro usuario”). If an administrator corrects a folio, it becomes theirs. Every entry is recorded in the Audit log with the folio number.')}
 {caja('aviso', 'When updating from an earlier version', 'Up to 1.16 every operator could enter data. From 1.17 that permission is administrator-only: <b>before updating</b>, grant <code>defunciones.capturar</code> to the people who enter data today, or they lose access. What they already entered stays theirs and they keep seeing it.')}
+{caja('aviso', 'When updating to BIRMM (migration 0015)', 'Question 14 changes from Sí/No to 6 options. Sí/No answers already entered <b>are discarded</b> (they cannot be converted reliably); the age and who entered it are kept. Those folios need their question 14 entered again. A backup made before this change does not restore question 14 correctly.')}
 {caja('aviso', 'Restoring old backups', 'If you restore a backup made before version 1.15.0, data entry ends up switched off for every type: switch it back on in Certificados → Defunciones.')}
 """))
 
@@ -777,8 +781,8 @@ marked void in the meantime, it is <b>skipped</b> and the final message counts i
     ['“El rango se solapa con la recepción existente…” (the range overlaps…)', 'You already recorded folios of that year and type at those numbers. Check the list of receptions.'],
     ['In an import, a row shows “Ambiguo”', 'The number exists in several years or types. Fill in the <code>anio</code> and <code>tipo</code> columns.'],
     ['“Folio nulo: no admite datos de defunción” (void folio)', 'The folio is void; no age or question 14 is recorded for it. If that was a mistake, first correct its status in Folios.'],
-    ['A type is missing from Capturar datos de defunción', 'Data entry is switched off for that type. Switch it on in Certificados (section 6).'],
-    ['A user does not see “Datos de defunción” in the menu', 'The module is only for administrators and anyone with <code>defunciones.capturar</code> or <code>defunciones.importar</code>. Grant it in Permisos (section 8).'],
+    ['A type is missing from Capturar BIRMM', 'Data entry is switched off for that type. Switch it on in Certificados (section 6).'],
+    ['A user does not see “BIRMM” in the menu', 'The module is only for administrators and anyone with <code>defunciones.capturar</code> or <code>defunciones.importar</code>. Grant it in Permisos (section 8).'],
     ['“Folio capturado por otro usuario” (folio entered by another user)', 'Anyone who is not an administrator can only correct what they entered themselves. Ask an administrator to change it.'],
     ['“Tipo de certificado desconocido” (unknown certificate type)', 'The type name does not exactly match the one in the Certificados list.'],
     ['Uploading scans fails with “Error al guardar”', 'Permissions on the server’s <code>scans</code> folder. Tell the technical person.'],

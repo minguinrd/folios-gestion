@@ -147,25 +147,27 @@ def capturar(page, base, tmp):
     page.wait_for_load_state('networkidle')
     foto(page, 'a08-escaneos-resultado', completa=True, toast=True)
 
-    # 5b. Datos de defunción: captura por teclado, folio nulo, importar y listado
+    # 5b. BIRMM: captura por teclado, folio nulo, importar y listado
     ir(page, base, '/defunciones/capturar')
-    for numero, edad, p14 in (('1000', '81', 's'), ('1001', '67', 'n'), ('1002', '45', 's')):
+    for numero, edad, p14 in (('1000', '31', '1'), ('1001', '27', '5'), ('1002', '45', '3')):
         page.fill('#captura-folio', numero)
         page.press('#captura-folio', 'Enter')
         page.wait_for_selector('#captura-datos:not([disabled])')
         page.fill('#captura-edad', edad)
-        page.press('#captura-edad', p14)
         page.press('#captura-edad', 'Enter')
+        page.press('#captura-p14', p14)
+        page.press('#captura-p14', 'Enter')
         page.wait_for_selector(f'#captura-recientes a:text-is("{numero}")')
         page.wait_for_load_state('networkidle')
     page.fill('#captura-folio', '1003')
     page.press('#captura-folio', 'Enter')
     page.wait_for_selector('#captura-datos:not([disabled])')
-    page.fill('#captura-edad', '72')
-    page.press('#captura-edad', 's')
+    page.fill('#captura-edad', '38')
+    page.press('#captura-edad', 'Enter')
+    page.press('#captura-p14', '2')
     foto(page, 'a26-defunciones-captura', [('#captura-anio', 1, 'dentro'), ('#captura-tipo', 2, 'dentro'),
                                            ('#captura-folio', 3, 'dentro'), ('#captura-panel', 4, 'dentro'),
-                                           ('#captura-edad', 5, 'dentro'), ('#captura-p14-si', 6, 'abajo'),
+                                           ('#captura-edad', 5, 'dentro'), ('#captura-p14', 6, 'dentro'),
                                            ('#captura-guardar', 7, 'abajo'), ('#captura-recientes', 8, 'dentro')])
     page.fill('#captura-folio', '1040')
     page.press('#captura-folio', 'Enter')
@@ -173,9 +175,9 @@ def capturar(page, base, tmp):
     foto(page, 'a27-defunciones-nulo', [('#captura-bloqueo', 1, 'dentro')])
     ir(page, base, '/defunciones/importar')
     x = excel(os.path.join(tmp, 'defunciones.xlsx'), ['folio', 'edad', 'pregunta14', 'anio', 'tipo'],
-              [[1004, 58, 'No', 2026, 'Defunciones'], [1000, 80, 'Sí', 2026, 'Defunciones'],
-               [1002, 45, 'Sí', 2026, 'Defunciones'], [1040, 30, 'Sí', 2026, 'Defunciones'],
-               [1005, '45 años', 'Sí', 2026, 'Defunciones']])
+              [[1004, 28, 5, 2026, 'Defunciones'], [1000, 32, 1, 2026, 'Defunciones'],
+               [1002, 45, 3, 2026, 'Defunciones'], [1040, 30, 6, 2026, 'Defunciones'],
+               [1005, '45 años', 2, 2026, 'Defunciones']])
     page.set_input_files('[name=archivo]', x)
     page.click('[name=submit]')
     page.wait_for_load_state('networkidle')
@@ -183,7 +185,7 @@ def capturar(page, base, tmp):
     ir(page, base, '/defunciones/?anioCert=2026')
     foto(page, 'a25-defunciones-lista', [('.btn-group', 1, 'abajo'), ('a[href$="/defunciones/importar"]', 2, 'abajo'),
                                          ('a[href$="/defunciones/capturar"]', 3, 'abajo'), ('#captura', 4, 'dentro'),
-                                         ('#pregunta14', 5, 'dentro'), ('tbody tr:first-child td:nth-child(7)', 6, 'dentro')])
+                                         ('#pregunta14', 5, 'dentro'), ('tbody tr:first-child td:nth-child(8)', 6, 'dentro')])
     ir(page, base, '/certificados/1/edit')
     foto(page, 'a29-certificado-captura', [('[name=captura_defuncion]', 1, 'arriba')])
 

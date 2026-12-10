@@ -66,7 +66,7 @@
                                 <input type="number" id="captura-edad" name="edad" class="form-control"
                                        min="{{ edad_min }}" max="{{ edad_max }}" step="1" required>
                             </div>
-                            <div class="col-md-5">
+                            <div class="col-md-4">
                                 <label class="form-label fw-semibold" for="captura-p14">Pregunta 14</label>
                                 <select id="captura-p14" name="pregunta14" class="form-select" required>
                                     <option value="">Seleccione (teclas 1 a 6)</option>
@@ -75,9 +75,9 @@
                                     {% endfor %}
                                 </select>
                             </div>
-                            <div class="col-md-4 d-flex justify-content-end gap-2">
+                            <div class="col-md-5 d-flex justify-content-end gap-2">
                                 <a href="{{ url_for('defunciones.index') }}" class="btn btn-outline-secondary">Cancelar</a>
-                                <button type="submit" class="btn btn-primary" id="captura-guardar">
+                                <button type="submit" class="btn btn-primary text-nowrap" id="captura-guardar">
                                     <i class="fas fa-save me-1" aria-hidden="true"></i>Guardar y siguiente
                                 </button>
                             </div>
