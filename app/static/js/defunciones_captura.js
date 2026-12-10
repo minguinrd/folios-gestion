@@ -20,6 +20,7 @@
     const p14No = document.getElementById('captura-p14-no');
     const recientes = document.getElementById('captura-recientes');
     let urlActual = '';
+    let guardando = false; // evita enviar dos veces el mismo folio
     let consulta = 0; // solo la última búsqueda puede cargar el folio
     const ESTADOS = {disponible: 'Disponible', entregado: 'Entregado', devuelto: 'Devuelto', perdido: 'Perdido'};
 
@@ -144,6 +145,10 @@
             (inputEdad.value === '' ? inputEdad : p14Si).focus();
             return;
         }
+        if (guardando) return; // doble Enter / doble clic: un solo envío
+        guardando = true;
+        const btnGuardar = document.getElementById('captura-guardar');
+        btnGuardar.disabled = true;
         const url = urlActual;
         fetch(form.action, {method: 'POST', body: new FormData(form), headers: {'Accept': 'application/json'}})
             .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
@@ -158,6 +163,10 @@
                 inputFolio.value = '';
                 inputFolio.focus();
             })
-            .catch(function () { toast('Error de conexión.', 'danger'); });
+            .catch(function () { toast('Error de conexión.', 'danger'); })
+            .finally(function () {
+                guardando = false;
+                btnGuardar.disabled = false;
+            });
     });
 })();

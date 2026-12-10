@@ -8,7 +8,7 @@
     <h4 class="fw-bold mb-0">
         <i class="fas fa-notes-medical me-2 text-primary"></i>Datos de defunción
     </h4>
-    <div class="d-flex gap-2 flex-wrap">
+    <div class="d-flex gap-2 align-items-center">
         {# Exportan lo que se ve: llevan los filtros activos #}
         <div class="btn-group">
             <a href="{{ url_for('defunciones.export_excel', **request.args.to_dict()) }}" class="btn btn-success">
@@ -18,14 +18,14 @@
                 <i class="fas fa-file-pdf me-1" aria-hidden="true"></i>PDF
             </a>
         </div>
-        {% if puede('defunciones.importar') %}
-        <a href="{{ url_for('defunciones.importar') }}" class="btn btn-outline-primary">
-            <i class="fas fa-file-import me-1" aria-hidden="true"></i>Importar
-        </a>
-        {% endif %}
         {% if puede('defunciones.capturar') %}
         <a href="{{ url_for('defunciones.capturar') }}" class="btn btn-primary">
             <i class="fas fa-keyboard me-1" aria-hidden="true"></i>Capturar
+        </a>
+        {% endif %}
+        {% if puede('defunciones.importar') %}
+        <a href="{{ url_for('defunciones.importar') }}" class="btn btn-outline-success">
+            <i class="fas fa-file-import me-1" aria-hidden="true"></i>Importar
         </a>
         {% endif %}
     </div>
