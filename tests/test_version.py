@@ -64,5 +64,6 @@ def test_descripcion_dockerhub_valida():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     datos = mod.payload()
-    assert 0 < len(datos['description']) <= 100
+    # Hub cuenta bytes, no caracteres (una tilde son 2).
+    assert 0 < len(datos['description'].encode('utf-8')) <= 100
     assert datos['full_description'].startswith('# folios-gestion')

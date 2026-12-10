@@ -29,7 +29,8 @@ API = 'https://hub.docker.com/v2'
 
 # Docker Hub limita la descripción corta a 100 BYTES. El texto vive en
 # scripts/descripciones.py, compartido con la descripción de GitHub.
-from descripciones import HUB_CORTA as DESCRIPCION_CORTA
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # también al cargarlo por ruta (tests)
+from descripciones import HUB_CORTA as DESCRIPCION_CORTA  # noqa: E402
 MAX_CORTA = 100
 MAX_LARGA = 25000
 

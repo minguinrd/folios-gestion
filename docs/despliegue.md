@@ -260,6 +260,26 @@ COMPOSE_FILE=docker-compose.deploy.yml scripts/dump_db.sh backups
 También está el respaldo JSON desde la UI (**Copias**), que además permite
 restaurar *renombrando* tablas para previsualizar.
 
+### Acceso a la base desde la LAN (opcional)
+
+Por defecto MariaDB **no** es accesible desde fuera del servidor: el compose
+publica el puerto 3306 solo en `127.0.0.1`. Para conectarse desde otra máquina
+(DBeaver, etc.), en el `.env`:
+
+```bash
+DB_PUBLISH_BIND=192.168.1.20     # IP de LAN del servidor (no 0.0.0.0)
+# DB_PUBLISH_PORT=3306           # opcional
+```
+
+y `docker compose up -d` (recrea solo `db`, unos segundos). Conéctese con el
+usuario de la app (`DB_USER`, privilegios solo sobre `DB_NAME`), **no con
+root**: `root@%` existe en la base y exponerlo no hace falta. Limite el puerto
+en el firewall a las IP que lo necesiten. Para volver a cerrarlo, quite
+`DB_PUBLISH_BIND` y repita `up -d`.
+
+Si necesita comprobar o restablecer la clave de root, vea
+`scripts/db_root_password.sh` (README → «Clave de root perdida o desincronizada»).
+
 ## 8. Reverse proxy con TLS
 
 La app escucha en `:8089` HTTP. Detrás de nginx/Caddy con certificado,
