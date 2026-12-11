@@ -10,7 +10,7 @@ from app.models.defuncion_dato import DefuncionDato
 from app.models.tipo_certificado import TipoCertificado
 from tests.conftest import make_folio
 
-COLUMNAS = ['Folio', 'Año', 'Tipo', 'Centro', 'Estado', 'Nulo', 'Edad',
+COLUMNAS = ['Folio', 'Año', 'Tipo', 'Centro', 'Edad',
             'Pregunta 14', 'Capturado por', 'Actualizado']
 
 
@@ -37,13 +37,19 @@ def _numeros(html):
     return sorted(int(n) for n in re.findall(r'data-folio="(\d+)"', html))
 
 
-def test_listado_solo_tipos_con_captura(admin_client, datos):
+def test_listado_solo_capturados(admin_client, datos):
     html = admin_client.get('/defunciones/').get_data(as_text=True)
-    assert _numeros(html) == [1, 2, 3]
+    assert _numeros(html) == [1, 2]  # el 3 está pendiente
+    assert 'id="captura"' not in html
+    assert '<th>Estado</th>' not in html and '<th>Nulo</th>' not in html
+
+
+def test_filtro_captura_ignorado(admin_client, datos):
+    html = admin_client.get('/defunciones/?captura=pendiente').get_data(as_text=True)
+    assert _numeros(html) == [1, 2]
 
 
 @pytest.mark.parametrize('filtro, esperado', [
-    ('captura=pendiente', [3]), ('captura=capturado', [1, 2]),
     ('pregunta14=1', [1]), ('pregunta14=5', [2]), ('busqueda=2', [2]),
 ])
 def test_filtros(admin_client, datos, filtro, esperado):
@@ -73,9 +79,8 @@ def test_export_excel_columnas_y_valores(admin_client, datos):
     filas = list(ws.values)
     assert list(filas[0]) == COLUMNAS
     uno = filas[1]
-    assert uno[0] == 1 and uno[6] == 45 and uno[7] == 'El Embarazo' and uno[8] == 'operador'
-    assert filas[3][6] in (None, '')  # pendiente: sin edad
-    assert len(filas) == 4
+    assert uno[0] == 1 and uno[4] == 45 and uno[5] == 'El Embarazo' and uno[6] == 'operador'
+    assert len(filas) == 3  # el pendiente no se exporta
 
 
 def test_export_excel_respeta_filtros(admin_client, datos):
@@ -103,7 +108,7 @@ def test_listado_requiere_login(client):
 
 
 def test_tipo_desactivado_conserva_datos_capturados_en_listado_y_excel(admin_client, datos, tipo):
-    """Apagar la captura no esconde lo ya capturado (sí los pendientes)."""
+    """Apagar la captura no esconde lo ya capturado."""
     tipo.captura_defuncion = False
     db.session.commit()
     html = admin_client.get('/defunciones/').get_data(as_text=True)

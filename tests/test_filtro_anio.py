@@ -133,10 +133,14 @@ class TestReportes:
 
 class TestDefunciones:
     @pytest.fixture()
-    def con_captura(self, app, tipo):
+    def con_captura(self, app, tipo, operador):
+        # El listado BIRMM solo muestra folios capturados (con edad).
+        from app.models.defuncion_dato import DefuncionDato
         tipo.captura_defuncion = True
-        make_folio(tipo, anio=ANTES, numero=111, rangoId=1)
-        make_folio(tipo, anio=HOY, numero=222, rangoId=2)
+        for f in (make_folio(tipo, anio=ANTES, numero=111, rangoId=1),
+                  make_folio(tipo, anio=HOY, numero=222, rangoId=2)):
+            db.session.add(DefuncionDato(folio_id=f.id, edad=30, pregunta14=1,
+                                         user_id=operador.id))
         db.session.commit()
 
     def test_por_defecto_solo_el_anio_en_curso(self, admin_client, con_captura):

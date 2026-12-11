@@ -1,7 +1,6 @@
 {% extends 'base.html' %}
 {% from 'components/filtro_anio.html' import filtro_anio %}
 {% from 'components/pagination.html' import render_pagination, render_conteo, boton_limpiar %}
-{% from 'components/estados.html' import estado_badge, nulo_badge %}
 {% block title %}BIRMM{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -55,16 +54,6 @@
                     {% endfor %}
                 </select>
             </div>
-            {% if not filtros.propios %}
-            <div class="col-md-2">
-                <label class="form-label small fw-semibold" for="captura">Captura</label>
-                <select id="captura" name="captura" class="form-select form-select-sm">
-                    <option value="">Todos</option>
-                    <option value="capturado" {% if filtros.captura == 'capturado' %}selected{% endif %}>Capturado</option>
-                    <option value="pendiente" {% if filtros.captura == 'pendiente' %}selected{% endif %}>Pendiente</option>
-                </select>
-            </div>
-            {% endif %}
             <div class="col-md-2">
                 <label class="form-label small fw-semibold" for="pregunta14">Pregunta 14</label>
                 <select id="pregunta14" name="pregunta14" class="form-select form-select-sm">
@@ -102,8 +91,6 @@
                         <th>Tipo</th>
                         <th>Año</th>
                         <th>Centro</th>
-                        <th>Estado</th>
-                        <th>Nulo</th>
                         <th>Edad</th>
                         <th>Pregunta 14</th>
                         <th>Capturado por</th>
@@ -112,30 +99,23 @@
                 <tbody>
                     {% for f in folios %}
                     {% set d = f.defuncion %}
-                    {% set capturado = d is not none and d.edad is not none %}
                     <tr data-folio="{{ f.folio }}">
                         <td class="col-folio"><a href="{{ url_for('folios.details', id=f.id) }}" class="fw-bold text-decoration-none">{{ f.folio }}</a></td>
                         <td><span class="badge" style="background-color: {{ f.tipo_cert.color or '#0D6EFD' }}">{{ f.tipo_cert.name }}</span></td>
                         <td>{{ f.anioCert }}</td>
                         <td>{{ f.entrega.centro.name if f.entrega and f.entrega.centro else '—' }}</td>
-                        <td>{{ estado_badge(f.estado) }}</td>
-                        <td>{{ nulo_badge(f.nulo) }}</td>
-                        <td>{{ d.edad if capturado else '—' }}</td>
-                        <td>{{ d.pregunta14_texto or '—' if capturado else '—' }}</td>
+                        <td>{{ d.edad }}</td>
+                        <td>{{ d.pregunta14_texto or '—' }}</td>
                         <td>
-                            {% if capturado %}
                             {{ d.usuario.username if d.usuario else '—' }}
                             <small class="d-block text-muted">{{ (d.updateAt|localtime).strftime('%d/%m/%Y %H:%M') if d.updateAt else '' }}</small>
-                            {% else %}
-                            <span class="text-muted">Pendiente</span>
-                            {% endif %}
                         </td>
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="9" class="text-center text-muted py-4">
+                        <td colspan="7" class="text-center text-muted py-4">
                             <i class="fas fa-notes-medical fa-2x mb-2 d-block"></i>
-                            No hay folios con captura de defunción para estos filtros
+                            No hay folios capturados para estos filtros
                         </td>
                     </tr>
                     {% endfor %}

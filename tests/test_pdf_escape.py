@@ -60,9 +60,18 @@ def test_centros_pdf_escapa_html_inyectado(auth_client, app, tipo, centro, folio
     assert '&lt;img src=x' in html, 'el HTML no contiene el texto escapado'
 
 
+def _capturar(folio):
+    """El PDF de BIRMM solo lleva folios capturados."""
+    from app.models.defuncion_dato import DefuncionDato
+    from app.models.usuario import Usuario
+    operador = Usuario.query.filter_by(username='operador').one()
+    return DefuncionDato(folio_id=folio.id, edad=30, pregunta14=1, user_id=operador.id)
+
+
 def test_defunciones_pdf_escapa_html_inyectado(admin_client, app, tipo, centro, folio_entregado, monkeypatch):
     from app.extensions import db
     tipo.captura_defuncion = True
+    db.session.add(_capturar(folio_entregado))
     db.session.commit()
     _seed_nombres_con_html(app, tipo, centro)
     _FakeHTML.captured = []
@@ -81,6 +90,7 @@ def test_defunciones_pdf_escapa_html_inyectado(admin_client, app, tipo, centro, 
 def test_defunciones_pdf_real(admin_client, tipo, folio_entregado):
     from app.extensions import db
     tipo.captura_defuncion = True
+    db.session.add(_capturar(folio_entregado))
     db.session.commit()
     resp = admin_client.get('/defunciones/export/pdf')
     assert resp.status_code == 200

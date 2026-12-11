@@ -16,7 +16,6 @@ from flask_login import current_user, login_required
 from app.decorators import permiso_requerido
 from app.defunciones.forms import ImportarDefuncionForm
 from app.extensions import db, login_manager
-from sqlalchemy import or_
 from sqlalchemy.orm import selectinload
 
 from app.models.centro import Centro
@@ -134,7 +133,7 @@ def _recordar(folio_id):
     session[_SESION_RECIENTES] = [folio_id] + recientes[:MAX_RECIENTES - 1]
 
 
-COLUMNAS_DEFUNCION = ['Folio', 'Año', 'Tipo', 'Centro', 'Estado', 'Nulo', 'Edad',
+COLUMNAS_DEFUNCION = ['Folio', 'Año', 'Tipo', 'Centro', 'Edad',
                       'Pregunta 14', 'Capturado por', 'Actualizado']
 _CARGA_DEFUNCION = (selectinload(Folio.defuncion).selectinload(DefuncionDato.usuario),)
 
@@ -148,26 +147,28 @@ def _opcion_p14(valor):
 
 
 def fila_defuncion(f):
-    """Valores en orden COLUMNAS_DEFUNCION; idénticos en Excel y PDF."""
+    """Valores en orden COLUMNAS_DEFUNCION; idénticos en Excel y PDF.
+
+    El listado solo trae folios capturados (`_filtrar_defunciones`): `f.defuncion`
+    siempre existe y tiene edad."""
     d = f.defuncion
-    capturado = d is not None and d.edad is not None
-    actualizado = a_hora_local(d.updateAt) if capturado and d.updateAt else None
+    actualizado = a_hora_local(d.updateAt) if d.updateAt else None
     return [
         f.folio,
         f.anioCert,
         f.tipo_cert.name if f.tipo_cert else '',
         f.entrega.centro.name if f.entrega and f.entrega.centro else '',
-        f.estado,
-        'Sí' if f.nulo else 'No',
-        d.edad if capturado else '',
-        (d.pregunta14_texto or '') if capturado else '',
-        d.usuario.username if capturado and d.usuario else '',
+        d.edad,
+        d.pregunta14_texto or '',
+        d.usuario.username if d.usuario else '',
         actualizado.strftime('%d/%m/%Y %H:%M') if actualizado else '',
     ]
 
 
 def _filtrar_defunciones(query):
-    """Folios de tipos con captura + filtros GET del listado (y sus exports)."""
+    """Folios capturados (con edad) + filtros GET del listado (y sus exports).
+
+    Los pendientes no salen nunca: se capturan desde /capturar o /importar."""
     busqueda = request.args.get('busqueda', '').strip()
     filtros = {
         # Sin año explícito rige el año en curso, salvo al buscar por número.
@@ -175,22 +176,15 @@ def _filtrar_defunciones(query):
         'tipo': request.args.get('tipoCert', type=int),
         'centro': request.args.get('centroId', type=int),
         'p14': _opcion_p14(request.args.get('pregunta14')),
-        'captura': request.args.get('captura') if request.args.get('captura') in (
-            'capturado', 'pendiente') else None,
         'busqueda': busqueda,
         'propios': solo_propios(),
     }
+    # Solo lo capturado, también de tipos a los que luego se les apagó la
+    # captura: apagar la bandera no debe esconder datos existentes.
+    query = query.join(DefuncionDato, DefuncionDato.folio_id == Folio.id) \
+        .filter(DefuncionDato.edad.isnot(None))
     if filtros['propios']:
-        filtros['captura'] = None  # no ve pendientes: solo lo que capturó
-    # Tipos con captura, más lo ya capturado de tipos a los que luego se les
-    # apagó: apagar la bandera no debe esconder datos existentes.
-    query = query.join(TipoCertificado, Folio.tipoCert_id == TipoCertificado.id) \
-        .outerjoin(DefuncionDato, DefuncionDato.folio_id == Folio.id) \
-        .filter(or_(TipoCertificado.captura_defuncion.is_(True),
-                    DefuncionDato.edad.isnot(None)))
-    if filtros['propios']:
-        query = query.filter(DefuncionDato.user_id == current_user.id,
-                             DefuncionDato.edad.isnot(None))
+        query = query.filter(DefuncionDato.user_id == current_user.id)
     if filtros['anio']:
         query = query.filter(Folio.anioCert == filtros['anio'])
     if filtros['tipo']:
@@ -200,10 +194,6 @@ def _filtrar_defunciones(query):
             .filter(EntregaFolio.centroId == filtros['centro'])
     if filtros['p14'] is not None:
         query = query.filter(DefuncionDato.pregunta14 == filtros['p14'])
-    if filtros['captura'] == 'capturado':
-        query = query.filter(DefuncionDato.edad.isnot(None))
-    elif filtros['captura'] == 'pendiente':
-        query = query.filter(DefuncionDato.edad.is_(None))
     if filtros['busqueda'].isdigit():
         query = query.filter(Folio.folio == int(filtros['busqueda']))
     return query, filtros

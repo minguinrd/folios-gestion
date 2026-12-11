@@ -114,10 +114,10 @@ def test_usuario_con_permiso_no_encuentra_folio_ajeno_por_busqueda(client, opera
     assert _numeros_listados(html) == set()
 
 
-def test_admin_ve_todo_lo_capturado_y_los_pendientes(admin_client, escenario):
+def test_admin_ve_todo_lo_capturado_sin_pendientes(admin_client, escenario):
     html = admin_client.get('/defunciones/?anioCert=').get_data(as_text=True)
-    assert _numeros_listados(html) == {1, 2, 3, 4}
-    assert 'id="captura"' in html
+    assert _numeros_listados(html) == {1, 2, 3}
+    assert 'id="captura"' not in html
 
 
 def test_exports_del_usuario_solo_llevan_sus_folios(client, operador, escenario):
@@ -128,10 +128,10 @@ def test_exports_del_usuario_solo_llevan_sus_folios(client, operador, escenario)
     assert sorted(f[0] for f in filas) == [1, 2]
 
 
-def test_export_del_admin_lleva_todo(admin_client, escenario):
+def test_export_del_admin_lleva_todo_lo_capturado(admin_client, escenario):
     resp = admin_client.get('/defunciones/export/excel?anioCert=')
     filas = list(load_workbook(BytesIO(resp.data)).active.values)[1:]
-    assert sorted(f[0] for f in filas) == [1, 2, 3, 4]
+    assert sorted(f[0] for f in filas) == [1, 2, 3]
 
 
 # ------------------------------------------------- no tocar lo de otro usuario
