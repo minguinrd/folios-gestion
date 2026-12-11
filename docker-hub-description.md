@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.18.0
+    image: m809/folios-gestion:1.18.1
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,19 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.18.0); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.18.1); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.18.1 (sin migración): el listado de **BIRMM** (y sus exports
+Excel/PDF) muestra **solo los folios capturados**, sin el filtro «Captura» ni las
+columnas Estado y Nulo. La **sincronización con Google Sheets** escribe además una
+pestaña **BIRMM** (se crea sola en la misma hoja) con los datos capturados: folio,
+año, tipo, centro, edad, pregunta 14, quién la capturó y cuándo.
 
 Novedades de 1.18.0 (**con migración 0015**, automática al arrancar; haga un
 dump SQL antes): el módulo **Datos de defunción pasa a llamarse BIRMM** (rutas,
@@ -256,7 +262,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.18.0` — versión fija, recomendada en
+- `m809/folios-gestion:1.18.1` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 
