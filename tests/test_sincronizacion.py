@@ -14,7 +14,9 @@ from app.models.sync_config import (
     proximo_intento,
     registrar_intento,
 )
-from app.services.gsheets import ENCABEZADOS, ErrorSincronizacion, fila_folio
+from app.models.defuncion_dato import DefuncionDato
+from app.services.gsheets import (ENCABEZADOS, ENCABEZADOS_BIRMM, HOJA_BIRMM,
+                                  ErrorSincronizacion, fila_birmm, fila_folio)
 from app.utils import utcnow
 from tests.conftest import make_folio
 
@@ -58,12 +60,23 @@ class FakeWS:
 
 
 @pytest.fixture()
-def fake_ws(monkeypatch):
-    """sincronizar() usa este worksheet; get_client no toca la red."""
-    ws = FakeWS()
+def hojas(monkeypatch):
+    """Pestañas en memoria por nombre; get_client/_abrir_hoja no tocan la red."""
+    pestanas = {}
     monkeypatch.setattr('app.services.gsheets.get_client', lambda cfg=None: object())
-    monkeypatch.setattr('app.services.gsheets._worksheet', lambda gc: ws)
-    return ws
+    monkeypatch.setattr('app.services.gsheets._abrir_hoja', lambda gc, cfg=None: object())
+    monkeypatch.setattr('app.services.gsheets._worksheet',
+                        lambda sh, nombre, columnas: pestanas.setdefault(nombre, FakeWS()))
+    return pestanas
+
+
+@pytest.fixture()
+def fake_ws(hojas):
+    """La pestaña de folios (GOOGLE_SHEET_WORKSHEET, default «folios»)."""
+    return hojas.setdefault('folios', FakeWS())
+
+
+SIN_CAMBIOS = {'agregadas': 0, 'actualizadas': 0, 'eliminadas': 0, 'total': 0}
 
 
 # ------------------------------------------------------------------ upsert
@@ -77,7 +90,8 @@ def test_sincronizar_hoja_vacia_escribe_header_y_append(app, tipo, fake_ws):
     counts = sincronizar()
 
     assert fake_ws.values[0] == ENCABEZADOS
-    assert counts == {'agregadas': 2, 'actualizadas': 0, 'eliminadas': 0, 'total': 2}
+    assert counts == {'agregadas': 2, 'actualizadas': 0, 'eliminadas': 0, 'total': 2,
+                      'birmm': SIN_CAMBIOS}
     assert len(fake_ws.append_llamadas) == 1
     assert len(fake_ws.append_llamadas[0]) == 2
     # id como primera columna, folio en la segunda
@@ -101,7 +115,8 @@ def test_sincronizar_upsert_actualiza_elimina_agrega(app, tipo, fake_ws):
     from app.services.gsheets import sincronizar
     counts = sincronizar()
 
-    assert counts == {'agregadas': 1, 'actualizadas': 1, 'eliminadas': 1, 'total': 2}
+    assert counts == {'agregadas': 1, 'actualizadas': 1, 'eliminadas': 1, 'total': 2,
+                      'birmm': SIN_CAMBIOS}
     assert fake_ws.values[1] == deseada          # fila actualizada con valores de la DB
     assert fake_ws.delete_llamadas               # huérfana borrada
     assert str(nueva_en_db.id) in [r[0] for r in fake_ws.append_llamadas[0]]
@@ -130,6 +145,72 @@ def test_sincronizar_fila_vacia_no_se_borra(app, tipo, fake_ws):
 
     assert counts['eliminadas'] == 0
     assert fake_ws.delete_llamadas == []
+
+
+# ------------------------------------------------------------- pestaña BIRMM
+
+@pytest.fixture()
+def capturados(app, tipo, operador):
+    """Folio 1 capturado (45, opción 1), 2 capturado (60, opción 5), 3 sin captura."""
+    tipo.captura_defuncion = True
+    f = {n: make_folio(tipo, numero=n) for n in (1, 2, 3)}
+    db.session.add_all([
+        DefuncionDato(folio_id=f[1].id, edad=45, pregunta14=1, user_id=operador.id),
+        DefuncionDato(folio_id=f[2].id, edad=60, pregunta14=5, user_id=operador.id),
+    ])
+    db.session.commit()
+    return f
+
+
+def test_birmm_crea_pestana_solo_con_capturados(capturados, hojas):
+    from app.services.gsheets import sincronizar
+    counts = sincronizar()
+
+    ws = hojas[HOJA_BIRMM]
+    assert HOJA_BIRMM == 'BIRMM'
+    assert ws.values[0] == ENCABEZADOS_BIRMM
+    assert [r[1] for r in ws.values[1:]] == ['1', '2']      # el 3 (pendiente) no va
+    uno = ws.values[1]
+    assert uno[0] == str(capturados[1].id)
+    assert uno[5] == '45' and uno[6] == 'El Embarazo' and uno[7] == 'operador'
+    assert counts['birmm'] == {'agregadas': 2, 'actualizadas': 0, 'eliminadas': 0, 'total': 2}
+    assert counts['total'] == 3                              # la pestaña de folios lleva todos
+
+
+def test_birmm_upsert_actualiza_y_borra(capturados, hojas):
+    vieja = fila_birmm(capturados[1])
+    vieja[5] = '30'                                          # edad corregida en la DB
+    huerfana = ['999', '999', '2020', 'X', '', '20', 'El Parto', 'x', '']
+    hojas[HOJA_BIRMM] = FakeWS([ENCABEZADOS_BIRMM, vieja, huerfana])
+
+    from app.services.gsheets import sincronizar
+    counts = sincronizar()['birmm']
+
+    ws = hojas[HOJA_BIRMM]
+    assert counts == {'agregadas': 1, 'actualizadas': 1, 'eliminadas': 1, 'total': 2}
+    assert ws.values[1] == fila_birmm(capturados[1])
+    assert ws.batch_llamadas[0]['range'] == 'A2:I2'          # 9 columnas
+    assert '999' not in [r[0] for r in ws.values[1:]]
+
+
+def test_birmm_sin_cambios_no_escribe(capturados, hojas):
+    from app.services.gsheets import sincronizar
+    sincronizar()
+    ws = hojas[HOJA_BIRMM]
+    ws.update_llamadas, ws.append_llamadas, ws.batch_llamadas = [], [], []
+
+    assert sincronizar()['birmm'] == {'agregadas': 0, 'actualizadas': 0,
+                                      'eliminadas': 0, 'total': 2}
+    assert not (ws.update_llamadas or ws.append_llamadas or ws.batch_llamadas)
+
+
+def test_resumen_incluye_birmm(app):
+    from app.models.sync_config import resumen_sync
+    texto = resumen_sync({'agregadas': 1, 'actualizadas': 0, 'eliminadas': 0, 'total': 5,
+                          'birmm': {'agregadas': 2, 'actualizadas': 0, 'eliminadas': 0,
+                                    'total': 2}})
+    assert texto == ('1 agregadas, 0 actualizadas, 0 eliminadas (total 5); '
+                     'BIRMM: 2 agregadas, 0 actualizadas, 0 eliminadas (total 2)')
 
 
 def test_sincronizar_sin_credencial_lanza_error_en_espanol(app, monkeypatch):

@@ -259,7 +259,10 @@ Después de reparar, `flask db check` puede seguir reportando objetos extra here
 
 La tabla `folios` se replica a una hoja de Google Sheets con cuenta de servicio
 (estrategia upsert por `id`: solo se actualizan las celdas que cambiaron, se
-agregan los folios nuevos y se eliminan las filas huérfanas). Se dispara de dos
+agregan los folios nuevos y se eliminan las filas huérfanas). En la misma hoja
+de cálculo, la pestaña **BIRMM** (se crea sola) recibe con la misma estrategia
+los folios con datos BIRMM capturados: id, folio, año, tipo, centro, edad,
+pregunta 14, quién la capturó y cuándo. Se dispara de dos
 formas: botón **Sincronizar ahora** (solo administradores) y el servicio
 `sync-worker` (APScheduler), cuya frecuencia se configura desde el módulo
 **Sincronización** sin reiniciar nada.

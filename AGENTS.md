@@ -87,7 +87,7 @@ app/
   marca/           # /marca — marca de la app: nombre, subtítulo, logo, favicon (admin)
   backup/          # /backup — copias de respaldo y restauración (admin)
   inspecciones/    # /inspecciones — panel de inconsistencias (services/inspecciones.py)
-  sincronizacion/  # /sincronizacion — sync folios → Google Sheets (services/gsheets.py)
+  sincronizacion/  # /sincronizacion — sync folios → Google Sheets (services/gsheets.py; pestaña de folios + pestaña «BIRMM» con lo capturado, mismo `_upsert`)
   pwa/             # /manifest.webmanifest + /sw.js (app instalable Android/iOS)
   main/            # `/` redirects to dashboard
 migrar_al_arrancar.py  # entrypoint Docker: flask db upgrade antes de gunicorn

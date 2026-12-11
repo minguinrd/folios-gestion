@@ -1,6 +1,10 @@
-"""Sincronización de la tabla folios hacia Google Sheets (cuenta de servicio).
+"""Sincronización hacia Google Sheets (cuenta de servicio).
 
-Estrategia: upsert por fila con key = folio.id —
+Dos pestañas en la misma hoja de cálculo:
+  - GOOGLE_SHEET_WORKSHEET (default «folios»): todos los folios.
+  - «BIRMM» (HOJA_BIRMM): solo los folios con datos BIRMM capturados (edad).
+
+Estrategia en cada pestaña: upsert por fila con key = folio.id —
   1. actualizaciones (solo celdas que difieren, preserva formato manual),
   2. eliminación de filas huérfanas (key en el sheet y no en la DB),
   3. append de filas nuevas.
@@ -15,6 +19,7 @@ from sqlalchemy import text as sa_text
 from sqlalchemy.orm import selectinload
 
 from app.extensions import db
+from app.models.defuncion_dato import DefuncionDato
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.devolucion_folio import DevolucionFolio
@@ -25,6 +30,13 @@ ENCABEZADOS = [
     'ID', 'Folio', 'Tipo Certificado', 'Año', 'Centro', 'Estado',
     'Digitado', 'Escaneado', 'Nulo',
     'Fecha Entrega', 'Entregado por', 'Fecha Devolución', 'Recibido Por',
+]
+
+HOJA_BIRMM = 'BIRMM'
+# Columnas del listado/exports de BIRMM (COLUMNAS_DEFUNCION) precedidas del id.
+ENCABEZADOS_BIRMM = [
+    'ID', 'Folio', 'Año', 'Tipo Certificado', 'Centro', 'Edad',
+    'Pregunta 14', 'Capturado por', 'Actualizado',
 ]
 
 LOCK_NAME = 'gsheet_sync'
@@ -113,96 +125,136 @@ def _liberar_lock():
     db.session.execute(sa_text('SELECT RELEASE_LOCK(:nombre)'), {'nombre': LOCK_NAME})
 
 
-def _worksheet(gc):
-    import gspread
-    _, sheet_id, nombre = _config(None)
+def fila_birmm(f):
+    """Fila de ENCABEZADOS_BIRMM: id + los valores del Excel de BIRMM, como texto
+    (get_all_values devuelve texto: así una fila sin cambios compara igual)."""
+    from app.defunciones import fila_defuncion
+    return [str(f.id)] + ['' if v is None else str(v) for v in fila_defuncion(f)]
+
+
+def _folios_birmm():
+    return Folio.query.join(DefuncionDato, DefuncionDato.folio_id == Folio.id) \
+        .filter(DefuncionDato.edad.isnot(None)) \
+        .options(
+            selectinload(Folio.tipo_cert),
+            selectinload(Folio.entrega).selectinload(EntregaFolio.centro),
+            selectinload(Folio.defuncion).selectinload(DefuncionDato.usuario),
+        ).order_by(Folio.folio, Folio.id).all()
+
+
+def _abrir_hoja(gc, app_config=None):
+    _, sheet_id, _ = _config(app_config)
     if not sheet_id:
         raise ErrorSincronizacion('Falta la hoja de cálculo: configure GOOGLE_SHEET_ID.')
     try:
-        sh = gc.open_by_key(sheet_id)
+        return gc.open_by_key(sheet_id)
     except Exception as exc:
         logger.exception('No se pudo abrir la hoja %s', sheet_id)
         raise ErrorSincronizacion(
             'No se pudo abrir la hoja. Verifique GOOGLE_SHEET_ID y que la hoja '
             'esté compartida con la cuenta de servicio como editor.') from exc
+
+
+def _worksheet(sh, nombre, columnas):
+    """Pestaña `nombre` de la hoja; la crea si no existe."""
+    import gspread
     try:
         return sh.worksheet(nombre)
     except gspread.WorksheetNotFound:
-        return sh.add_worksheet(title=nombre, rows=1000, cols=len(ENCABEZADOS))
+        return sh.add_worksheet(title=nombre, rows=1000, cols=columnas)
 
 
 def _fila_vacia(row):
     return not row or not any(str(c).strip() for c in row)
 
 
+def _letra_columna(n):
+    """1 → A, 26 → Z, 27 → AA."""
+    letras = ''
+    while n:
+        n, resto = divmod(n - 1, 26)
+        letras = chr(65 + resto) + letras
+    return letras
+
+
+def _upsert(ws, encabezados, deseadas):
+    """Deja `ws` con `encabezados` y una fila por elemento de `deseadas` (key =
+    columna A). Devuelve {'agregadas', 'actualizadas', 'eliminadas', 'total'}."""
+    valores = ws.get_all_values()
+    if not valores or valores[0] != encabezados:
+        ws.update([encabezados], 'A1', value_input_option='RAW')
+        valores = valores or [encabezados]
+
+    por_id_db = {row[0]: row for row in deseadas}
+
+    # filas existentes: índice 1-based (row 1 = header) -> values
+    existentes = {}
+    for i, row in enumerate(valores[1:], start=2):
+        if _fila_vacia(row):
+            continue
+        existentes[str(row[0])] = (i, row)
+
+    # 1) actualizaciones: solo filas que difieren (posiciones actuales)
+    ultima = _letra_columna(len(encabezados))
+    actualizaciones = []
+    for key, (indice, row) in existentes.items():
+        deseada = por_id_db.get(key)
+        if deseada is None:
+            continue
+        normalizada = list(row) + [''] * (len(encabezados) - len(row))
+        if normalizada[:len(encabezados)] != deseada:
+            actualizaciones.append({'range': f'A{indice}:{ultima}{indice}',
+                                    'values': [deseada]})
+    if actualizaciones:
+        ws.batch_update(actualizaciones, value_input_option='RAW')
+
+    # 2) huérfanas (key en sheet, no en DB): tramos contiguos, ejecutados
+    # bottom-up para que borrar filas altas no desplace las bajas.
+    indices_huerfanas = sorted(
+        i for key, (i, _) in existentes.items() if key not in por_id_db
+    )
+    tramos = []
+    for i in indices_huerfanas:
+        if tramos and i == tramos[-1][-1] + 1:
+            tramos[-1].append(i)
+        else:
+            tramos.append([i])
+    eliminadas = 0
+    for tramo in reversed(tramos):
+        ws.delete_rows(tramo[0], tramo[-1])   # delete_rows(start, end) inclusivo
+        eliminadas += len(tramo)
+
+    # 3) nuevas: al final (el sheet puede reordenarse a mano; la DB manda el set)
+    nuevas = [row for key, row in por_id_db.items() if key not in existentes]
+    if nuevas:
+        ws.append_rows(nuevas, value_input_option='RAW')
+
+    return {
+        'agregadas': len(nuevas),
+        'actualizadas': len(actualizaciones),
+        'eliminadas': eliminadas,
+        'total': len(deseadas),
+    }
+
+
 def sincronizar(app_config=None):
-    """Upsert completo. Devuelve {'agregadas': n, 'actualizadas': n,
-    'eliminadas': n, 'total': n}. Lanza ErrorSincronizacion con mensaje en español."""
+    """Upsert completo de las dos pestañas. Devuelve los conteos de folios
+    {'agregadas', 'actualizadas', 'eliminadas', 'total'} más 'birmm' con los
+    mismos conteos de la pestaña BIRMM. Lanza ErrorSincronizacion con mensaje
+    en español."""
     if not _adquirir_lock():
         raise ErrorSincronizacion('Sincronización ya en curso.')
 
     try:
-        gc = get_client(app_config)
-        ws = _worksheet(gc)
-
-        valores = ws.get_all_values()
-        if not valores:
-            ws.update([ENCABEZADOS], 'A1', value_input_option='RAW')
-            valores = [ENCABEZADOS]
-        elif valores[0] != ENCABEZADOS:
-            ws.update([ENCABEZADOS], 'A1', value_input_option='RAW')
+        sh = _abrir_hoja(get_client(app_config), app_config)
+        _, _, nombre = _config(app_config)
 
         folios = _eager(Folio.query).order_by(Folio.folio, Folio.id).all()
-        deseadas = [fila_folio(f) for f in folios]
-        por_id_db = {row[0]: row for row in deseadas}
-
-        # filas existentes: índice 1-based (row 1 = header) -> values
-        existentes = {}
-        for i, row in enumerate(valores[1:], start=2):
-            if _fila_vacia(row):
-                continue
-            existentes[str(row[0])] = (i, row)
-
-        # 1) actualizaciones: solo filas que difieren (posiciones actuales)
-        actualizaciones = []
-        for key, (indice, row) in existentes.items():
-            deseada = por_id_db.get(key)
-            if deseada is None:
-                continue
-            normalizada = list(row) + [''] * (len(ENCABEZADOS) - len(row))
-            if normalizada[:len(ENCABEZADOS)] != deseada:
-                rango = f'A{indice}:M{indice}'
-                actualizaciones.append({'range': rango, 'values': [deseada]})
-        if actualizaciones:
-            ws.batch_update(actualizaciones, value_input_option='RAW')
-
-        # 2) huérfanas (key en sheet, no en DB): tramos contiguos, ejecutados
-        # bottom-up para que borrar filas altas no desplace las bajas.
-        indices_huerfanas = sorted(
-            i for key, (i, _) in existentes.items() if key not in por_id_db
-        )
-        tramos = []
-        for i in indices_huerfanas:
-            if tramos and i == tramos[-1][-1] + 1:
-                tramos[-1].append(i)
-            else:
-                tramos.append([i])
-        eliminadas = 0
-        for tramo in reversed(tramos):
-            ws.delete_rows(tramo[0], tramo[-1])   # delete_rows(start, end) inclusivo
-            eliminadas += len(tramo)
-
-        # 3) nuevas: al final (el sheet puede reordenarse a mano; la DB manda el set)
-        nuevas = [row for key, row in por_id_db.items() if key not in existentes]
-        if nuevas:
-            ws.append_rows(nuevas, value_input_option='RAW')
-
-        counts = {
-            'agregadas': len(nuevas),
-            'actualizadas': len(actualizaciones),
-            'eliminadas': eliminadas,
-            'total': len(deseadas),
-        }
+        counts = _upsert(_worksheet(sh, nombre, len(ENCABEZADOS)), ENCABEZADOS,
+                         [fila_folio(f) for f in folios])
+        counts['birmm'] = _upsert(
+            _worksheet(sh, HOJA_BIRMM, len(ENCABEZADOS_BIRMM)), ENCABEZADOS_BIRMM,
+            [fila_birmm(f) for f in _folios_birmm()])
         logger.info('Sync Google Sheets: %s', counts)
         return counts
     finally:

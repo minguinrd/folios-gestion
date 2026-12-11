@@ -79,6 +79,19 @@ def proximo_intento(cfg, ahora):
     return cfg.ultimo_intento_at + timedelta(minutes=retraso_minutos(cfg))
 
 
+def _resumen(c):
+    return (f"{c['agregadas']} agregadas, {c['actualizadas']} actualizadas, "
+            f"{c['eliminadas']} eliminadas (total {c['total']})")
+
+
+def resumen_sync(counts):
+    """Texto del resultado: folios y, si vino, la pestaña BIRMM."""
+    texto = _resumen(counts)
+    if counts.get('birmm'):
+        texto += f"; BIRMM: {_resumen(counts['birmm'])}"
+    return texto
+
+
 def registrar_intento(cfg, counts=None, error=None):
     """Estado compartido del sync: manual, worker y API dejan el resultado aquí.
 
@@ -87,10 +100,7 @@ def registrar_intento(cfg, counts=None, error=None):
     cfg.ultimo_intento_at = ahora
     if error is None:
         cfg.ultimo_sync_at = ahora
-        cfg.ultimo_resultado = (
-            f"{counts['agregadas']} agregadas, {counts['actualizadas']} actualizadas, "
-            f"{counts['eliminadas']} eliminadas (total {counts['total']})"
-        )
+        cfg.ultimo_resultado = resumen_sync(counts)[:255]
         cfg.ultimo_error = None
     else:
         cfg.ultimo_error = error[:2000]

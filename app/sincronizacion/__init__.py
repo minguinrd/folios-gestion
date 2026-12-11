@@ -6,7 +6,7 @@ from flask_login import login_required, current_user
 
 from app.decorators import permiso_requerido
 from app.extensions import csrf, db, limiter
-from app.models.sync_config import get_config, proximo_intento, registrar_intento
+from app.models.sync_config import get_config, proximo_intento, registrar_intento, resumen_sync
 from app.services.audit import log_audit
 from app.services.gsheets import ErrorSincronizacion, sincronizar
 from app.sincronizacion.forms import SyncConfigForm
@@ -99,12 +99,7 @@ def sincronizar_ahora():
     cfg = get_config()
     try:
         counts = _ejecutar_sync(cfg)
-        flash(
-            f"Sincronización completada: {counts['agregadas']} agregadas, "
-            f"{counts['actualizadas']} actualizadas, {counts['eliminadas']} eliminadas "
-            f"(total {counts['total']}).",
-            'success',
-        )
+        flash(f'Sincronización completada: {resumen_sync(counts)}.', 'success')
     except ErrorSincronizacion as exc:
         flash(str(exc), 'danger')
     return redirect(url_for('sincronizacion.index'))
