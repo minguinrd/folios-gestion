@@ -103,13 +103,16 @@ def test_folios_menu_validar_sweetalert_y_modal(pagina, base_url):
     pagina.click('.swal2-cancel')
     expect(pagina.locator('.swal2-popup')).to_be_hidden()
 
-    pagina.click('[data-editar-estado] >> nth=0')
-    expect(pagina.locator('#statusModal')).to_be_visible()
-    assert 'Folio:' in pagina.locator('#modal-info').inner_text()
-    pagina.check('#modal-digitado')
-    pagina.click('#btn-save-status')
-    expect(pagina.locator('#statusModal')).to_be_hidden()
-    pagina.wait_for_load_state('networkidle')
+    # Digitado/Nulo solo en folios devueltos.
+    pagina.goto(f'{base_url}/folios/?estado=disponible')
+    expect(pagina.locator('[data-marcar-folio]')).to_have_count(0)
+    pagina.goto(f'{base_url}/folios/?estado=devuelto')
+    boton = pagina.locator('[data-marcar-folio=digitado]').first
+    expect(boton).to_have_attribute('aria-pressed', 'false')
+    boton.click()
+    expect(pagina.locator('.swal2-popup')).to_contain_text('digitado')
+    pagina.click('.swal2-confirm')
+    expect(pagina.locator('[data-marcar-folio=digitado]').first).to_have_attribute('aria-pressed', 'true')
 
     pagina.goto(f'{base_url}/folios/?digitado=si')
     assert 'Mostrando 1–1 de 1' in pagina.content()

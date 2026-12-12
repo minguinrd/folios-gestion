@@ -57,3 +57,17 @@ def test_update_status_sin_permisos_devuelve_403(client, app, folio):
         json={'folio_ids': [folio.id], 'digitado': True, 'escaneado': False, 'nulo': False},
     )
     assert resp.status_code == 403
+
+
+def test_botones_digitado_y_nulo_solo_en_folios_devueltos(admin_client, app, tipo):
+    from app.extensions import db
+    from tests.conftest import make_folio
+    devuelto = make_folio(tipo, anio=2026, numero=5001)
+    devuelto.estado = 'devuelto'
+    make_folio(tipo, anio=2026, numero=5002)  # disponible
+    db.session.commit()
+    html = admin_client.get('/folios/?anioCert=2026').get_data(as_text=True)
+    assert html.count('data-marcar-folio="digitado"') == 1
+    assert html.count('data-marcar-folio="nulo"') == 1
+    assert f'data-id="{devuelto.id}"' in html
+    assert 'data-editar-estado' not in html and 'statusModal' not in html

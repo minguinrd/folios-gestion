@@ -171,9 +171,15 @@
                             <a href="{{ url_for('folios.details', id=f.id) }}" class="btn btn-sm btn-outline-primary" title="Ver detalles" aria-label="Ver detalles del folio {{ f.folio }}">
                                 <i class="fas fa-eye" aria-hidden="true"></i>
                             </a>
-                            <button type="button" class="btn btn-sm btn-outline-warning" title="Editar estado" aria-label="Editar estado del folio {{ f.folio }}" data-editar-estado data-id="{{ f.id }}" data-folio="{{ f.folio }}" data-digitado="{{ f.digitado|lower }}" data-nulo="{{ f.nulo|lower }}">
-                                <i class="fas fa-edit" aria-hidden="true"></i>
+                            {% if f.estado == 'devuelto' %}
+                            {# Botones que alternan la bandera; relleno = marcada #}
+                            <button type="button" class="btn btn-sm {{ 'btn-primary' if f.digitado else 'btn-outline-primary' }}" title="Digitado" aria-label="Digitado: folio {{ f.folio }}" aria-pressed="{{ f.digitado|lower }}" data-marcar-folio="digitado" data-id="{{ f.id }}" data-folio="{{ f.folio }}" data-digitado="{{ f.digitado|lower }}" data-nulo="{{ f.nulo|lower }}">
+                                <i class="fas fa-keyboard" aria-hidden="true"></i>
                             </button>
+                            <button type="button" class="btn btn-sm {{ 'btn-danger' if f.nulo else 'btn-outline-danger' }}" title="Nulo" aria-label="Nulo: folio {{ f.folio }}" aria-pressed="{{ f.nulo|lower }}" data-marcar-folio="nulo" data-id="{{ f.id }}" data-folio="{{ f.folio }}" data-digitado="{{ f.digitado|lower }}" data-nulo="{{ f.nulo|lower }}">
+                                <i class="fas fa-ban" aria-hidden="true"></i>
+                            </button>
+                            {% endif %}
                         </td>
                         {% endif %}
                     </tr>
@@ -193,108 +199,50 @@
 
 {{ render_pagination(pagination) }}
 
-<!-- Modal para editar estado -->
-<div class="modal fade" id="statusModal" tabindex="-1" aria-labelledby="statusModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title" id="statusModalLabel">
-                    <i class="fas fa-edit me-2"></i>Actualizar Estado
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </div>
-            <div class="modal-body">
-                <p class="text-muted mb-3" id="modal-info"></p>
-                <div class="form-check mb-3">
-                    <input class="form-check-input" type="checkbox" id="modal-digitado">
-                    <label class="form-check-label fw-semibold" for="modal-digitado">
-                        <i class="fas fa-keyboard me-1 text-primary"></i>Digitado
-                    </label>
-                </div>
-                <div class="form-check mb-3">
-                    <input class="form-check-input" type="checkbox" id="modal-nulo">
-                    <label class="form-check-label fw-semibold" for="modal-nulo">
-                        <i class="fas fa-ban me-1 text-danger"></i>Nulo
-                    </label>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-primary" id="btn-save-status">
-                    <i class="fas fa-save me-1"></i>Guardar
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
 {% endblock %}
 
 {% block extra_js %}
 <script nonce="{{ csp_nonce() }}">
-    let selectedFolios = [];
-
-    function openEditModal(id, folio, digitado, nulo) {
-        selectedFolios = [id];
-        document.getElementById('modal-info').textContent = `Folio: ${folio}`;
-        document.getElementById('modal-digitado').checked = digitado;
-        document.getElementById('modal-nulo').checked = nulo;
-        new bootstrap.Modal(document.getElementById('statusModal')).show();
-    }
-
-    // Listeners en vez de onclick= (la CSP bloquea los manejadores inline).
-    // Delegado: las filas se re-renderizan al paginar/filtrar.
+    // Digitado/Nulo (solo folios devueltos): cada botón alterna su bandera y
+    // reenvía la otra tal cual (update-status exige ambas). Delegado: CSP sin onclick=.
     document.addEventListener('click', function (e) {
-        const b = e.target.closest('[data-editar-estado]');
-        if (!b) return;
+        const b = e.target.closest('[data-marcar-folio]');
+        if (!b || b.disabled) return;
         const d = b.dataset;
-        openEditModal(Number(d.id), d.folio, d.digitado === 'true', d.nulo === 'true');
-    });
-    document.getElementById('btn-save-status')?.addEventListener('click', function () { saveStatus(); });
-
-    function saveStatus() {
-        const btn = document.getElementById('btn-save-status');
-        if (btn.disabled) return;  // anti doble clic: el primer POST sigue en vuelo
-        const htmlOriginal = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...';
-
-        const restaurar = () => {
-            btn.disabled = false;
-            btn.innerHTML = htmlOriginal;
-        };
-
-        const digitado = document.getElementById('modal-digitado').checked;
-        const nulo = document.getElementById('modal-nulo').checked;
-
-        fetch('{{ url_for("folios.update_status") }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                folio_ids: selectedFolios,
-                digitado: digitado,
-                nulo: nulo
+        const campo = d.marcarFolio;
+        const flags = {digitado: d.digitado === 'true', nulo: d.nulo === 'true'};
+        flags[campo] = !flags[campo];
+        Swal.fire({
+            icon: 'question',
+            title: (flags[campo] ? '¿Marcar' : '¿Desmarcar') + ' el folio ' + d.folio + ' como ' + campo + '?',
+            showCancelButton: true,
+            confirmButtonText: 'Confirmar',
+            cancelButtonText: 'Cancelar',
+            reverseButtons: true,
+            focusCancel: true,
+        }).then(function (r) {
+            if (!r.isConfirmed) return;
+            b.disabled = true;
+            fetch('{{ url_for("folios.update_status") }}', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(Object.assign({folio_ids: [Number(d.id)]}, flags)),
             })
-        })
-        .then(response => {
-            if (!response.ok) throw new Error('HTTP ' + response.status);
-            return response.json();
-        })
-        .then(data => {
-            if (data.success) {
-                AppToast.mostrar(data.message, 'success');
-                setTimeout(() => location.reload(), 1600);
-            } else {
-                AppToast.mostrar(data.message, 'danger');
-                restaurar();
-            }
-        })
-        .catch(() => {
-            AppToast.mostrar('Error de conexión.', 'danger');
-            restaurar();
+            .then(function (resp) {
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                return resp.json();
+            })
+            .then(function (data) {
+                AppToast.mostrar(data.message, data.success ? 'success' : 'danger');
+                if (data.success) setTimeout(function () { location.reload(); }, 800);
+                else b.disabled = false;
+            })
+            .catch(function () {
+                AppToast.mostrar('Error de conexión.', 'danger');
+                b.disabled = false;
+            });
         });
-    }
+    });
 
     document.getElementById('btn-validar-escaneados')?.addEventListener('click', () => {
         Swal.fire({
