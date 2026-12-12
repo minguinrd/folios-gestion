@@ -1,0 +1,23 @@
+{#- Tema elegido en /temas (app/services/temas.py): redefine las variables de
+    static/css/variables.css. Va después de main.css: a igual especificidad,
+    :root gana también sobre [data-bs-theme="dark"] (el menú conserva el color
+    del tema en oscuro). El tema por defecto no emite nada: es variables.css
+    tal cual. Valores del catálogo, nunca del usuario. -#}
+{%- set t = marca.tema -%}
+{%- if t.clave != 'institucional' %}
+<style>
+    :root {
+        --primary: {{ t.primary }};
+        --primary-dark: {{ t.primary_dark }};
+        --primary-active: {{ t.primary_active }};
+        --primary-rgb: {{ t.primary_rgb }};
+        --primary-dark-rgb: {{ t.primary_dark_rgb }};
+        --accent: {{ t.accent }};
+        --link-dark: {{ t.link_dark }};
+        --link-dark-rgb: {{ t.link_dark_rgb }};
+        --sidebar-bg: {{ t.sidebar_bg }};
+        --sidebar-text: {{ t.sidebar_text }};
+        --sidebar-text-dim: {{ t.sidebar_text_dim }};
+    }
+</style>
+{%- endif %}

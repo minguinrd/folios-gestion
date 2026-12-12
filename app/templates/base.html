@@ -10,7 +10,7 @@
     {% endif %}
     {# App instalable (PWA): manifest + metadatos de iOS, que no lee todo del manifest #}
     <link rel="manifest" href="{{ url_for('pwa.manifest') }}">
-    <meta name="theme-color" content="#1E40AF">
+    <meta name="theme-color" content="{{ marca.tema.primary }}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -32,6 +32,7 @@
     <link href="{{ url_for('static', filename='vendor/flatpickr/4.6.13/flatpickr.min.css') }}" rel="stylesheet" integrity="sha384-RkASv+6KfBMW9eknReJIJ6b3UnjKOKC5bOUaNgIY778NFbQ8MtWq9Lr/khUgqtTt">
     <link href="{{ url_for('static', filename='css/variables.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/main.css') }}" rel="stylesheet">
+    {% include 'components/tema_css.html' %}
     {% block extra_css %}{% endblock %}
 </head>
 <body>

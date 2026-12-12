@@ -31,6 +31,7 @@
         ('permisos', url_for('permisos.index'), 'fa-user-shield', 'Permisos', es_admin),
         ('certificados', url_for('certificados.index'), 'fa-certificate', 'Certificados', puede('certificados.gestionar')),
         ('marca', url_for('marca.index'), 'fa-palette', 'Marca', es_admin),
+        ('temas', url_for('temas.index'), 'fa-swatchbook', 'Temas', es_admin),
         ('backup', url_for('backup.index'), 'fa-archive', 'Copias', es_admin),
         ('sincronizacion', url_for('sincronizacion.index'), 'fa-cloud-arrow-up', 'Sincronización', puede('sincronizacion.usar')),
     ]),

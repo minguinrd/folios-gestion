@@ -16,7 +16,6 @@ from app.models.marca import marca_template_dict
 
 pwa_bp = Blueprint('pwa', __name__)
 
-COLOR_TEMA = '#1E40AF'  # --primary de static/css/variables.css
 COLOR_FONDO = '#ffffff'
 MAX_NOMBRE_CORTO = 12  # lo que cabe bajo un ícono en Android/iOS sin cortarse
 
@@ -44,7 +43,7 @@ def manifest():
         'scope': '/',
         'display': 'standalone',
         'orientation': 'any',
-        'theme_color': COLOR_TEMA,
+        'theme_color': marca['tema']['primary'],
         'background_color': COLOR_FONDO,
         'icons': [
             {'src': url_for('static', filename='pwa/icon-192.png'),

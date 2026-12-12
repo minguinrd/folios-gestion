@@ -3,6 +3,10 @@
     --primary: #1E40AF;
     --primary-dark: #17358A;
     --primary-rgb: 30, 64, 175;
+    --primary-active: #162F73;
+    --primary-dark-rgb: 23, 53, 138;
+    --link-dark: #93C5FD;       /* enlaces en tema oscuro */
+    --link-dark-rgb: 147, 197, 253;
     --secondary: #198754;
     --accent: #F59E0B;          /* CTA / anillo de foco */
     --danger: #dc3545;
@@ -35,40 +39,63 @@
     --font-code: 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
 
     /* Bootstrap 5.3 (mismo specificity que :root de BS → gana el último) */
-    --bs-primary: #1E40AF;
-    --bs-primary-rgb: 30, 64, 175;
+    --bs-primary: var(--primary);
+    --bs-primary-rgb: var(--primary-rgb);
     --bs-body-bg: #F8FAFC;
     --bs-body-color: #0F172A;
     --bs-body-font-family: 'Fira Sans', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    --bs-link-color: #1E40AF;
-    --bs-link-hover-color: #17358A;
+    --bs-link-color: var(--primary);
+    --bs-link-hover-color: var(--primary-dark);
+    --bs-link-color-rgb: var(--primary-rgb);       /* BS 5.3 pinta <a> con el -rgb */
+    --bs-link-hover-color-rgb: var(--primary-dark-rgb);
     --bs-border-color: #E2E8F0;
     --bs-emphasis-color: #0F172A;
     --bs-secondary-color: #475569;
 }
 
 /* Utilidades y componentes de BS con color hard-coded → re-mapear a la paleta */
-.text-primary { color: #1E40AF !important; }
-.bg-primary { background-color: #1E40AF !important; }
-.border-primary { border-color: #1E40AF !important; }
+.text-primary { color: var(--primary) !important; }
+.bg-primary { background-color: var(--primary) !important; }
+.border-primary { border-color: var(--primary) !important; }
 
 .btn-primary {
-    --bs-btn-bg: #1E40AF;
-    --bs-btn-border-color: #1E40AF;
-    --bs-btn-hover-bg: #17358A;
-    --bs-btn-hover-border-color: #17358A;
-    --bs-btn-active-bg: #162F73;
-    --bs-btn-active-border-color: #162F73;
-    --bs-btn-disabled-bg: #1E40AF;
-    --bs-btn-disabled-border-color: #1E40AF;
-    --bs-btn-focus-shadow-rgb: 30, 64, 175;
+    --bs-btn-bg: var(--primary);
+    --bs-btn-border-color: var(--primary);
+    --bs-btn-hover-bg: var(--primary-dark);
+    --bs-btn-hover-border-color: var(--primary-dark);
+    --bs-btn-active-bg: var(--primary-active);
+    --bs-btn-active-border-color: var(--primary-active);
+    --bs-btn-disabled-bg: var(--primary);
+    --bs-btn-disabled-border-color: var(--primary);
+    --bs-btn-focus-shadow-rgb: var(--primary-rgb);
+}
+
+/* Componentes que Bootstrap pinta con #0d6efd fijo: se llevan a la paleta
+   (temas de /temas incluidos). */
+.form-check-input:checked {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+.pagination {
+    --bs-pagination-active-bg: var(--primary);
+    --bs-pagination-active-border-color: var(--primary);
+}
+
+.progress,
+.progress-stacked {
+    --bs-progress-bar-bg: var(--primary);
+}
+
+.dropdown-menu {
+    --bs-dropdown-link-active-bg: var(--primary);
 }
 
 .form-control:focus,
 .form-select:focus,
 .form-check-input:focus {
-    border-color: #1E40AF;
-    box-shadow: 0 0 0 0.25rem rgba(30, 64, 175, 0.25);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 0.25rem rgba(var(--primary-rgb), 0.25);
 }
 
 /* ---------- Tema oscuro (toggle del navbar, data-bs-theme="dark") ----------
@@ -94,8 +121,10 @@
     --bs-emphasis-color: #F1F5F9;
     --bs-secondary-color: #94A3B8;
     --bs-border-color: #1E293B;
-    --bs-link-color: #93C5FD;
+    --bs-link-color: var(--link-dark);
     --bs-link-hover-color: #BFDBFE;
+    --bs-link-color-rgb: var(--link-dark-rgb);
+    --bs-link-hover-color-rgb: 191, 219, 254;
 
     --toast-bg: #16223A;
     --toast-border: #1E293B;

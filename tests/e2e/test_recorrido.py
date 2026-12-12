@@ -221,6 +221,24 @@ def test_marca_institucion_en_barra_superior(pagina, base_url):
     expect(pagina.locator('nav.navbar')).to_contain_text('Hospital Regional de Prueba')
 
 
+def test_temas_aplica_paleta_global(pagina, base_url):
+    pagina.goto(f'{base_url}/temas/')
+    pagina.click('label[for] >> text=Verde salud')
+    pagina.click('button:has-text("Aplicar tema")')
+    expect(pagina.locator('.alert-success, .app-toast')).to_contain_text('Verde salud')
+    fondo = "getComputedStyle(document.getElementById('sidebar-wrapper')).backgroundColor"
+    assert pagina.evaluate(fondo) == 'rgb(2, 44, 34)'  # #022C22
+    # Lo que Bootstrap pinta con #0d6efd fijo también sigue la paleta (#047857)
+    assert pagina.evaluate("getComputedStyle(document.querySelector('.breadcrumb a')).color") == 'rgb(4, 120, 87)'
+    assert pagina.evaluate("getComputedStyle(document.querySelector('.form-check-input:checked')).backgroundColor") == 'rgb(4, 120, 87)'
+    pagina.screenshot(path='.pytest_cache/e2e/temas_verde_salud.png', full_page=True)
+
+    pagina.click('label[for] >> text=Azul institucional')  # deja el tema por defecto
+    pagina.click('button:has-text("Aplicar tema")')
+    expect(pagina.locator('.alert-success, .app-toast')).to_contain_text('Azul institucional')
+    assert pagina.evaluate(fondo) == 'rgb(30, 41, 59)'  # #1E293B
+
+
 def test_tema_oscuro_y_pagina_de_error(pagina, base_url, vigia):
     pagina.goto(f'{base_url}/dashboard/')
     pagina.click('#theme-toggle')

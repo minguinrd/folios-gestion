@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}Temas{% endblock %}
+{% from 'components/migas.html' import migas %}
+{% block migas %}{{ migas([('Temas', none)]) }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0">
+        <i class="fas fa-swatchbook me-2 text-primary"></i>Temas
+    </h4>
+</div>
+
+<p class="text-muted">
+    Paleta de colores de toda la aplicación: botones, enlaces, menú lateral y acentos.
+    Se aplica a todos los usuarios; el modo claro/oscuro sigue siendo personal.
+</p>
+
+<form method="POST" data-loading>
+    {{ form.hidden_tag() }}
+    <fieldset>
+        <legend class="visually-hidden">{{ form.tema.label.text }}</legend>
+        {% for error in form.tema.errors %}
+            <div class="text-danger small mb-2" role="alert">{{ error }}</div>
+        {% endfor %}
+        <div class="row g-3">
+            {% for opcion in form.tema %}
+            {% set t = temas[opcion.data] %}
+            <div class="col-sm-6 col-xl-4">
+                <label class="card border shadow-sm h-100 tema-card" for="{{ opcion.id }}">
+                    <div class="d-flex" style="height: 72px;" aria-hidden="true">
+                        <div class="d-flex flex-column justify-content-center gap-1 px-2"
+                             style="width: 34%; background-color: {{ t.sidebar_bg }};">
+                            <span class="d-block rounded" style="height: 6px; background-color: {{ t.sidebar_text }};"></span>
+                            <span class="d-block rounded" style="height: 6px; width: 70%; background-color: {{ t.sidebar_text_dim }};"></span>
+                            <span class="d-block rounded" style="height: 6px; background-color: {{ t.primary }};"></span>
+                        </div>
+                        <div class="flex-grow-1 d-flex align-items-center justify-content-center gap-2 bg-body-tertiary">
+                            <span class="badge" style="background-color: {{ t.primary }};">Botón</span>
+                            <span class="rounded-circle d-inline-block" style="width: 14px; height: 14px; background-color: {{ t.accent }};"></span>
+                        </div>
+                    </div>
+                    <div class="card-body d-flex gap-2 align-items-start">
+                        {{ opcion(class="form-check-input mt-1 flex-shrink-0") }}
+                        <div>
+                            <div class="fw-semibold">{{ t.nombre }}</div>
+                            <div class="small text-muted">{{ t.descripcion }}</div>
+                        </div>
+                    </div>
+                </label>
+            </div>
+            {% endfor %}
+        </div>
+    </fieldset>
+
+    <hr>
+
+    <div class="d-flex justify-content-end">
+        <button type="submit" class="btn btn-primary">
+            <i class="fas fa-check me-1"></i>Aplicar tema
+        </button>
+    </div>
+</form>
+{% endblock %}
