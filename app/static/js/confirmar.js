@@ -15,19 +15,12 @@ document.addEventListener('submit', function (evento) {
     // SweetAlert2 vino por CDN: si no cargó, no bloquear el envío — el form
     // se envía nativamente sin diálogo (mejor que dejar el botón muerto).
     if (typeof Swal === 'undefined') return;
-    // data-confirm-lista="<id de un select múltiple>": el diálogo lista las
-    // opciones elegidas. Sin selección no se pregunta (el servidor avisa).
+    // Resumen de folios afectados (ver armarResumen). Sin folios válidos no
+    // se pregunta: el form se envía y el servidor muestra su error.
     let contenido;
-    const idLista = form.getAttribute('data-confirm-lista');
-    if (idLista) {
-        const lista = document.getElementById(idLista);
-        const elegidas = lista ? Array.from(lista.selectedOptions) : [];
-        if (!elegidas.length) return;
-        // data-confirm-centro="<id del select de centro>": se nombra arriba.
-        const centro = document.getElementById(form.getAttribute('data-confirm-centro'));
-        const nombreCentro = centro && centro.value
-            ? centro.selectedOptions[0].textContent.trim() : '';
-        contenido = armarLista(elegidas, form.getAttribute('data-text'), nombreCentro);
+    if (form.hasAttribute('data-confirm-lista') || form.hasAttribute('data-confirm-rango')) {
+        contenido = armarResumen(form);
+        if (!contenido) return;
     }
     evento.preventDefault();
     const icono = form.getAttribute('data-icon') || 'warning';
@@ -84,43 +77,74 @@ document.addEventListener('submit', function (evento) {
     });
 });
 
-// Cuerpo del diálogo con las opciones elegidas, ordenadas por número de
-// folio. Solo textContent: los textos traen nombres de la DB.
-function armarLista(opciones, texto, centro) {
+// Cuerpo del diálogo con los folios afectados. Solo textContent: los textos
+// traen nombres de la DB.
+//   data-confirm-campos="id,id"  → «Etiqueta: valor» de cada campo (select:
+//                                   texto de la opción; vacíos se omiten)
+//   data-confirm-lista="id"      → lista las opciones elegidas de un select
+//                                   múltiple, ordenadas por número de folio
+//   data-confirm-rango="ini,fin" → «N folios afectados: del X al Y»
+// Devuelve null si no hay folios válidos.
+function armarResumen(form) {
     const numero = function (o) {
         const m = o.textContent.match(/(\d+)/);
         return m ? Number(m[1]) : 0;
     };
-    const cuerpo = document.createElement('div');
-    if (texto) {
+    const parrafo = function (clase, texto) {
         const p = document.createElement('p');
+        p.className = clase;
         p.textContent = texto;
-        cuerpo.appendChild(p);
-    }
-    if (centro) {
-        const p = document.createElement('p');
-        p.className = 'mb-2';
-        const etiqueta = document.createElement('span');
-        etiqueta.className = 'text-muted';
-        etiqueta.textContent = 'Centro de Salud: ';
-        const nombre = document.createElement('strong');
-        nombre.textContent = centro;
-        p.append(etiqueta, nombre);
-        cuerpo.appendChild(p);
-    }
-    const cabecera = document.createElement('p');
-    cabecera.className = 'fw-semibold mb-1';
-    cabecera.textContent = opciones.length === 1
-        ? '1 folio afectado:' : opciones.length + ' folios afectados:';
-    const ul = document.createElement('ul');
-    ul.className = 'list-unstyled text-start small border rounded p-2 mb-0 overflow-auto';
-    ul.style.maxHeight = '40vh';
-    opciones.slice().sort(function (a, b) { return numero(a) - numero(b); })
-        .forEach(function (o) {
-            const li = document.createElement('li');
-            li.textContent = o.textContent;
-            ul.appendChild(li);
+        return p;
+    };
+    const cuerpo = document.createElement('div');
+    const texto = form.getAttribute('data-text');
+    if (texto) cuerpo.appendChild(parrafo('', texto));
+
+    (form.getAttribute('data-confirm-campos') || '').split(',').filter(Boolean)
+        .forEach(function (id) {
+            const campo = document.getElementById(id.trim());
+            if (!campo || !campo.value) return;
+            const valor = campo.tagName === 'SELECT'
+                ? campo.selectedOptions[0].textContent : campo.value;
+            const etiqueta = form.querySelector('label[for="' + campo.id + '"]');
+            const p = parrafo('mb-1', '');
+            const nombre = document.createElement('span');
+            nombre.className = 'text-muted';
+            nombre.textContent = (etiqueta ? etiqueta.textContent.trim() : campo.id) + ': ';
+            const dato = document.createElement('strong');
+            dato.textContent = valor.trim();
+            p.append(nombre, dato);
+            cuerpo.appendChild(p);
         });
-    cuerpo.append(cabecera, ul);
+
+    const idLista = form.getAttribute('data-confirm-lista');
+    if (idLista) {
+        const lista = document.getElementById(idLista);
+        const opciones = lista ? Array.from(lista.selectedOptions) : [];
+        if (!opciones.length) return null;
+        cuerpo.appendChild(parrafo('fw-semibold mb-1 mt-2', opciones.length === 1
+            ? '1 folio afectado:' : opciones.length + ' folios afectados:'));
+        const ul = document.createElement('ul');
+        ul.className = 'list-unstyled text-start small border rounded p-2 mb-0 overflow-auto';
+        ul.style.maxHeight = '40vh';
+        opciones.slice().sort(function (a, b) { return numero(a) - numero(b); })
+            .forEach(function (o) {
+                const li = document.createElement('li');
+                li.textContent = o.textContent;
+                ul.appendChild(li);
+            });
+        cuerpo.appendChild(ul);
+    }
+
+    const rango = form.getAttribute('data-confirm-rango');
+    if (rango) {
+        const ids = rango.split(',');
+        const desde = parseInt((document.getElementById(ids[0].trim()) || {}).value, 10);
+        const hasta = parseInt((document.getElementById((ids[1] || '').trim()) || {}).value, 10);
+        if (!(desde >= 1 && hasta >= desde)) return null;
+        const total = hasta - desde + 1;
+        cuerpo.appendChild(parrafo('fw-semibold mb-0 mt-2', (total === 1
+            ? '1 folio afectado' : total + ' folios afectados') + ': del ' + desde + ' al ' + hasta));
+    }
     return cuerpo;
 }

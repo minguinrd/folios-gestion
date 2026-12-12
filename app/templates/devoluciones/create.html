@@ -19,13 +19,13 @@
         <div class="card border-0 shadow-sm">
             <div class="card-body p-4">
                 <form method="POST" data-loading
-                      data-confirm data-confirm-lista="folio-select" data-confirm-centro="centro-select" data-icon="question"
+                      data-confirm data-confirm-lista="folio-select" data-confirm-campos="centro-select" data-icon="question"
                       data-title="¿Registrar la devolución?">
                     {{ form.hidden_tag() }}
 
                     <div class="row g-3">
                         <div class="col-md-6">
-                            {{ form.centroId.label(class="form-label fw-semibold") }}
+                            {{ form.centroId.label(class="form-label fw-semibold", for="centro-select") }}
                             {{ form.centroId(class="form-select", id="centro-select") }}
                             {% for error in form.centroId.errors %}
                                 <div class="text-danger small mt-1" role="alert">{{ error }}</div>

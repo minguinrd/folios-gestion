@@ -198,6 +198,21 @@ def test_devolucion_seleccion_sobre_pendientes(pagina, base_url):
     assert pagina.locator('input[type=submit][value^="Registrar"]').is_enabled()
 
 
+def test_recepcion_confirma_rango(pagina, base_url):
+    pagina.goto(f'{base_url}/recepcion/create')
+    pagina.fill('#anioCert', '2026')
+    pagina.select_option('#tipoCert', label='Defunciones')
+    pagina.fill('#folioInicial', '9001')
+    pagina.fill('#folioFinal', '9050')
+    pagina.click('input[type=submit][value^="Registrar"]')
+    dialogo = pagina.locator('.swal2-popup')
+    expect(dialogo).to_contain_text('Tipo de Certificado: Defunciones')
+    expect(dialogo).to_contain_text('Año del Certificado: 2026')
+    expect(dialogo).to_contain_text('50 folios afectados: del 9001 al 9050')
+    pagina.click('.swal2-cancel')
+    assert '/recepcion/create' in pagina.url
+
+
 def test_marca_institucion_en_barra_superior(pagina, base_url):
     pagina.goto(f'{base_url}/marca/')
     pagina.fill('#institucion', 'Hospital Regional de Prueba')

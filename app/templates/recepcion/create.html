@@ -18,7 +18,10 @@
     <div class="col-lg-8">
         <div class="card border-0 shadow-sm">
             <div class="card-body p-4">
-                <form method="POST" data-loading>
+                <form method="POST" data-loading
+                      data-confirm data-icon="question" data-title="¿Registrar la recepción?"
+                      data-confirm-campos="fecha,anioCert,tipoCert"
+                      data-confirm-rango="folioInicial,folioFinal">
                     {{ form.hidden_tag() }}
 
                     <div class="row g-3">
