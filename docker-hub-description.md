@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.19.0
+    image: m809/folios-gestion:1.20.0
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,19 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.19.0); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.20.0); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.20.0 (sin migración): el módulo **Folios** pasa a llamarse
+**Estados** (ruta y permisos iguales) y suma el filtro por **centro de salud**
+(también en sus exports Excel/PDF). «Editar estado» ya no ofrece **Escaneado**:
+solo lo marcan la subida de escaneos y «Validar Escaneados». La selección de
+folios en Nueva entrega y Nueva devolución es una **lista con casillas**.
 
 Novedades de 1.19.0 (**con migración 0016**, automática al arrancar; haga un
 dump SQL antes): nuevo módulo **Temas** (admin): 16 paletas de colores para toda
@@ -271,7 +277,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.19.0` — versión fija, recomendada en
+- `m809/folios-gestion:1.20.0` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 

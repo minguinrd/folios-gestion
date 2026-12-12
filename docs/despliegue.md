@@ -339,6 +339,12 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.19.0 a 1.20.0:** sin migración (`pull` + `up -d`). El módulo Folios se
+llama ahora **Estados** (ruta `/folios` y permisos `folios.*` iguales) y filtra por
+centro de salud; «Editar estado» ya no cambia Escaneado (solo la subida de
+escaneos y «Validar Escaneados»); Nueva entrega/devolución eligen folios con
+casillas.
+
 **De 1.18.1 a 1.19.0:** **con migración** `0016_marca_tema` (se aplica sola al
 arrancar; dump SQL antes, §7). Agrega la columna `marca_config.tema` (NULL = tema por
 defecto: la app se ve igual hasta que un admin elija otro en **Temas**). **Antes de
