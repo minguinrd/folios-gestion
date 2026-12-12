@@ -56,6 +56,9 @@ class MarcaConfig(db.Model):
     favicon_mime = db.Column(db.String(50))
     # Clave de app/services/temas.py; NULL o desconocida = tema por defecto.
     tema = db.Column(db.String(30))
+    # Claves de FUENTES / TAMANOS (app/services/temas.py); NULL = por defecto.
+    fuente = db.Column(db.String(30))
+    tamano_fuente = db.Column(db.String(10))
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
     def __repr__(self):
@@ -82,7 +85,7 @@ def marca_template_dict():
     """
     from flask import g, has_request_context, url_for
 
-    from app.services.temas import tema
+    from app.services.temas import fuente, tamano, tema
 
     en_request = has_request_context()
     if en_request:
@@ -103,6 +106,8 @@ def marca_template_dict():
         'logo_url': None,
         'favicon_url': None,
         'tema': tema(None),
+        'fuente': fuente(None),
+        'tamano': tamano(None),
     }
     try:
         cfg = get_marca()
@@ -119,6 +124,8 @@ def marca_template_dict():
             'logo_url': None,
             'favicon_url': None,
             'tema': tema(cfg.tema),
+            'fuente': fuente(cfg.fuente),
+            'tamano': tamano(cfg.tamano_fuente),
         }
         if en_request:
             if data['tiene_logo']:

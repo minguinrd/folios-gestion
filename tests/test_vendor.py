@@ -36,8 +36,11 @@ def test_vendor_existe_y_coincide_con_su_integrity():
 def test_fuentes_locales_referenciadas_existen():
     css = (RAIZ / 'static/vendor/fira/css/fonts.css').read_text(encoding='utf-8')
     fa = (RAIZ / 'static/vendor/fontawesome/6.5.1/css/all.min.css').read_text(encoding='utf-8')
+    otras = [(c.parent, c.read_text(encoding='utf-8'))
+             for c in (RAIZ / 'static/vendor/fuentes').glob('*/css/fonts.css')]
+    assert len(otras) >= 5
     for base, texto in ((RAIZ / 'static/vendor/fira/css', css),
-                        (RAIZ / 'static/vendor/fontawesome/6.5.1/css', fa)):
+                        (RAIZ / 'static/vendor/fontawesome/6.5.1/css', fa), *otras):
         urls = set(re.findall(r'url\((\.\./[^)]+)\)', texto))
         assert urls
         for u in urls:

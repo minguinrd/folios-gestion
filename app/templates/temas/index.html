@@ -4,6 +4,13 @@
 {% from 'components/migas.html' import migas %}
 {% block migas %}{{ migas([('Temas', none)]) }}{% endblock %}
 
+{% block extra_css %}
+{# Solo aquí se cargan todas: cada tarjeta se muestra en su propia fuente. #}
+{% for f in fuentes.values() if f.css %}
+<link href="{{ url_for('static', filename=f.css) }}" rel="stylesheet">
+{% endfor %}
+{% endblock %}
+
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-bold mb-0">
@@ -11,12 +18,27 @@
     </h4>
 </div>
 
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item">
+        <a class="nav-link{% if pestana == 'colores' %} active{% endif %}" role="tab" id="tablink-colores" data-bs-toggle="tab" href="#tab-colores" aria-controls="tab-colores" aria-selected="{{ 'true' if pestana == 'colores' else 'false' }}">
+            <i class="fas fa-palette me-1 text-primary"></i>Colores
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link{% if pestana == 'fuentes' %} active{% endif %}" role="tab" id="tablink-fuentes" data-bs-toggle="tab" href="#tab-fuentes" aria-controls="tab-fuentes" aria-selected="{{ 'true' if pestana == 'fuentes' else 'false' }}">
+            <i class="fas fa-font me-1 text-primary"></i>Fuentes
+        </a>
+    </li>
+</ul>
+
+<div class="tab-content">
+<div class="tab-pane fade{% if pestana == 'colores' %} show active{% endif %}" id="tab-colores" role="tabpanel" aria-labelledby="tablink-colores">
 <p class="text-muted">
     Paleta de colores de toda la aplicación: botones, enlaces, menú lateral y acentos.
     Se aplica a todos los usuarios; el modo claro/oscuro sigue siendo personal.
 </p>
 
-<form method="POST" data-loading>
+<form method="POST" action="{{ url_for('temas.index') }}" data-loading>
     {{ form.hidden_tag() }}
     <fieldset>
         <legend class="visually-hidden">{{ form.tema.label.text }}</legend>
@@ -61,4 +83,73 @@
         </button>
     </div>
 </form>
+</div>
+
+<div class="tab-pane fade{% if pestana == 'fuentes' %} show active{% endif %}" id="tab-fuentes" role="tabpanel" aria-labelledby="tablink-fuentes">
+<p class="text-muted">
+    Fuente y tamaño del texto de toda la aplicación. Se aplica a todos los usuarios.
+</p>
+
+<form method="POST" action="{{ url_for('temas.fuentes') }}" data-loading>
+    {{ form_fuente.hidden_tag() }}
+    <fieldset class="mb-4">
+        <legend class="h6 fw-semibold">{{ form_fuente.fuente.label.text }}</legend>
+        {% for error in form_fuente.fuente.errors %}
+            <div class="text-danger small mb-2" role="alert">{{ error }}</div>
+        {% endfor %}
+        <div class="row g-3">
+            {% for opcion in form_fuente.fuente %}
+            {% set f = fuentes[opcion.data] %}
+            <div class="col-sm-6 col-xl-4">
+                <label class="card border shadow-sm h-100 tema-card" for="{{ opcion.id }}">
+                    <div class="px-3 py-3 bg-body-tertiary border-bottom" style="font-family: {{ f.familia }};" aria-hidden="true">
+                        <div class="fs-5 fw-semibold">Folio 0012345</div>
+                        <div class="small">Entregado a Hospital Central · 12/12/2026</div>
+                    </div>
+                    <div class="card-body d-flex gap-2 align-items-start">
+                        {{ opcion(class="form-check-input mt-1 flex-shrink-0") }}
+                        <div>
+                            <div class="fw-semibold">{{ f.nombre }}</div>
+                            <div class="small text-muted">{{ f.descripcion }}</div>
+                        </div>
+                    </div>
+                </label>
+            </div>
+            {% endfor %}
+        </div>
+    </fieldset>
+
+    <fieldset>
+        <legend class="h6 fw-semibold">{{ form_fuente.tamano.label.text }}</legend>
+        {% for error in form_fuente.tamano.errors %}
+            <div class="text-danger small mb-2" role="alert">{{ error }}</div>
+        {% endfor %}
+        <div class="row g-3">
+            {% for opcion in form_fuente.tamano %}
+            {% set t = tamanos[opcion.data] %}
+            <div class="col-sm-4">
+                <label class="card border shadow-sm h-100 tema-card" for="{{ opcion.id }}">
+                    <div class="card-body d-flex gap-2 align-items-start">
+                        {{ opcion(class="form-check-input mt-1 flex-shrink-0") }}
+                        <div>
+                            <div class="fw-semibold" style="font-size: {{ t.px }}px;">{{ t.nombre }} · Aa</div>
+                            <div class="small text-muted">{{ t.px }} px. {{ t.descripcion }}</div>
+                        </div>
+                    </div>
+                </label>
+            </div>
+            {% endfor %}
+        </div>
+    </fieldset>
+
+    <hr>
+
+    <div class="d-flex justify-content-end">
+        <button type="submit" class="btn btn-primary">
+            <i class="fas fa-check me-1"></i>Aplicar fuente
+        </button>
+    </div>
+</form>
+</div>
+</div>
 {% endblock %}

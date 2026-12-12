@@ -6,7 +6,7 @@ import pytest
 
 from app.models.audit_log import AuditLog
 from app.models.marca import get_marca
-from app.services.temas import TEMA_DEFECTO, TEMAS, tema
+from app.services.temas import FUENTES, TAMANOS, TEMA_DEFECTO, TEMAS, fuente, tamano, tema
 
 FONDO_CLARO = '#F8FAFC'  # --bs-body-bg
 TEXTO_OSCURO = '#E2E8F0'  # --bs-body-color en oscuro
@@ -64,7 +64,9 @@ def test_admin_ve_todos_los_temas_con_el_actual_marcado(admin_client):
     for t in TEMAS.values():
         assert t['nombre'] in html
     marcados = re.findall(r'<input[^>]*\bchecked\b[^>]*>', html)
-    assert len(marcados) == 1 and f'value="{TEMA_DEFECTO}"' in marcados[0]
+    # Uno por grupo: tema, fuente y tamaño.
+    assert len(marcados) == 3
+    assert f'value="{TEMA_DEFECTO}"' in marcados[0]
 
 
 def test_tema_por_defecto_no_inyecta_estilos(admin_client):
@@ -95,3 +97,67 @@ def test_tema_fuera_de_catalogo_se_rechaza(admin_client):
     assert resp.status_code == 200
     assert get_marca().tema is None
     assert AuditLog.query.filter_by(tabla='marca_config').count() == 0
+
+
+# ------------------------------------------------------------------ Fuentes
+
+def test_catalogo_de_fuentes_con_archivos_locales():
+    from pathlib import Path
+    static = Path(__file__).resolve().parent.parent / 'app' / 'static'
+    for f in FUENTES.values():
+        if f['css']:
+            css = static / f['css']
+            assert css.is_file(), f['css']
+            assert f"font-family: '{f['nombre']}'" in css.read_text(encoding='utf-8')
+    assert fuente(None)['clave'] == 'fira' and fuente('no-existe')['clave'] == 'fira'
+    assert tamano(None)['escala'] == '100%' and TAMANOS['grande']['escala'] == '112.5%'
+
+
+def test_pestana_fuentes_lista_todo_y_se_abre_por_url(admin_client):
+    html = admin_client.get('/temas/').get_data(as_text=True)
+    assert 'id="tab-fuentes"' in html and 'tab-pane fade show active" id="tab-colores"' in html
+    for f in FUENTES.values():
+        assert f['nombre'] in html
+        if f['css']:
+            assert f['css'] in html            # la vista previa carga cada fuente
+    html = admin_client.get('/temas/?pestana=fuentes').get_data(as_text=True)
+    assert 'tab-pane fade show active" id="tab-fuentes"' in html
+
+
+def test_por_defecto_no_inyecta_fuente_ni_tamano(admin_client):
+    html = admin_client.get('/dashboard/').get_data(as_text=True)
+    assert '--font-sans:' not in html and 'html { font-size' not in html
+    assert 'vendor/fuentes/' not in html
+
+
+def test_aplicar_fuente_y_tamano_cambia_toda_la_app_y_audita(admin_client):
+    resp = admin_client.post('/temas/fuentes', data={'fuentes-fuente': 'inter',
+                                                     'fuentes-tamano': 'grande'})
+    assert resp.status_code == 302 and 'pestana=fuentes' in resp.headers['Location']
+    cfg = get_marca()
+    assert (cfg.fuente, cfg.tamano_fuente) == ('inter', 'grande')
+
+    html = admin_client.get('/dashboard/').get_data(as_text=True)
+    assert f"--font-sans: {FUENTES['inter']['familia']};" in html
+    assert 'html { font-size: 112.5%; }' in html
+    assert 'vendor/fuentes/inter/css/fonts.css' in html
+    assert 'vendor/fuentes/roboto/' not in html       # solo la elegida fuera de /temas
+
+    log = AuditLog.query.filter_by(tabla='marca_config').one()
+    assert log.datos_anteriores == {'fuente': 'fira', 'tamano_fuente': 'normal'}
+    assert log.datos_nuevos == {'fuente': 'inter', 'tamano_fuente': 'grande'}
+
+
+def test_fuente_fuera_de_catalogo_se_rechaza(admin_client):
+    resp = admin_client.post('/temas/fuentes', data={'fuentes-fuente': "x;}body{display:none",
+                                                     'fuentes-tamano': 'normal'})
+    assert resp.status_code == 200
+    assert 'tab-pane fade show active" id="tab-fuentes"' in resp.get_data(as_text=True)
+    assert get_marca().fuente is None
+
+
+def test_operador_no_cambia_la_fuente(auth_client):
+    resp = auth_client.post('/temas/fuentes', data={'fuentes-fuente': 'inter',
+                                                    'fuentes-tamano': 'grande'})
+    assert resp.status_code == 302
+    assert get_marca().fuente is None

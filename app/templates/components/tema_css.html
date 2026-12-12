@@ -28,3 +28,21 @@
     }
 </style>
 {%- endif %}
+{#- Fuente y tamaño del texto (pestaña Fuentes de /temas): el tamaño escala el
+    rem de toda la app; los valores por defecto no emiten nada. -#}
+{%- set f = marca.fuente -%}
+{%- set tam = marca.tamano -%}
+{%- if f.clave != 'fira' or tam.clave != 'normal' %}
+<style>
+    {%- if f.clave != 'fira' %}
+    :root {
+        {#- |safe: valor del catálogo (lleva comillas, que el autoescape rompería en <style>) #}
+        --font-sans: {{ f.familia|safe }};
+        --bs-body-font-family: {{ f.familia|safe }};
+    }
+    {%- endif %}
+    {%- if tam.clave != 'normal' %}
+    html { font-size: {{ tam.escala }}; }
+    {%- endif %}
+</style>
+{%- endif %}

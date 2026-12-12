@@ -1,4 +1,4 @@
-"""Catálogo de temas (paletas) de la app. Única fuente: módulo /temas, base.html y PWA.
+"""Catálogo de temas (paletas) y fuentes de la app. Única fuente: módulo /temas, base.html y PWA.
 
 Cada tema redefine las variables CSS de static/css/variables.css. El modo
 oscuro no usa un gris fijo: sus fondos se derivan del tema (`_oscuros`), así
@@ -105,3 +105,53 @@ TEMAS = {clave: _armar(clave, valores) for clave, valores in _CATALOGO.items()}
 def tema(clave):
     """Tema de `clave`; una clave desconocida o vacía cae al tema por defecto."""
     return TEMAS.get(clave or '', TEMAS[TEMA_DEFECTO])
+
+
+# ---------------------------------------------------------------- Fuentes
+# Familias servidas desde static/vendor (sin CDN; ver vendor/README.md). Fira
+# Sans ya la carga base.html siempre (también trae Fira Code), por eso no
+# tiene css propio.
+
+FUENTE_DEFECTO = 'fira'
+
+# clave: (nombre, descripción, css en static/ o None)
+_FUENTES = {
+    'fira': ('Fira Sans', 'La fuente original: humanista y clara.', None),
+    'inter': ('Inter', 'Diseñada para pantallas; muy legible en tablas y números.',
+              'vendor/fuentes/inter/css/fonts.css'),
+    'roboto': ('Roboto', 'La fuente de Android: neutra y compacta.',
+               'vendor/fuentes/roboto/css/fonts.css'),
+    'open_sans': ('Open Sans', 'Amplia y amigable, común en sitios institucionales.',
+                  'vendor/fuentes/open_sans/css/fonts.css'),
+    'source_sans_3': ('Source Sans 3', 'Sobria y cómoda para textos largos.',
+                      'vendor/fuentes/source_sans_3/css/fonts.css'),
+    'nunito_sans': ('Nunito Sans', 'Redondeada y moderna.',
+                    'vendor/fuentes/nunito_sans/css/fonts.css'),
+}
+
+FUENTES = {clave: {'clave': clave, 'nombre': n, 'descripcion': d, 'css': css,
+                   'familia': f"'{n}', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif"}
+           for clave, (n, d, css) in _FUENTES.items()}
+
+TAMANO_DEFECTO = 'normal'
+
+# clave: (nombre, descripción, px del texto base). Escala el `rem` de toda la app.
+_TAMANOS = {
+    'pequeno': ('Pequeño', 'Más datos en pantalla.', 15),
+    'normal': ('Normal', 'El tamaño original.', 16),
+    'grande': ('Grande', 'Más fácil de leer.', 18),
+}
+
+TAMANOS = {clave: {'clave': clave, 'nombre': n, 'descripcion': d, 'px': px,
+                   'escala': f'{px / 16 * 100:g}%'}
+           for clave, (n, d, px) in _TAMANOS.items()}
+
+
+def fuente(clave):
+    """Fuente de `clave`; desconocida o vacía = la fuente por defecto."""
+    return FUENTES.get(clave or '', FUENTES[FUENTE_DEFECTO])
+
+
+def tamano(clave):
+    """Tamaño de texto de `clave`; desconocido o vacío = normal."""
+    return TAMANOS.get(clave or '', TAMANOS[TAMANO_DEFECTO])

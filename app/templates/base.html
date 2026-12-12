@@ -25,6 +25,7 @@
     </script>
     {# Librerías y fuentes servidas desde la app (static/vendor/README.md): sin dependencia de CDN #}
     <link href="{{ url_for('static', filename='vendor/fira/css/fonts.css') }}" rel="stylesheet">
+    {% if marca.fuente.css %}<link href="{{ url_for('static', filename=marca.fuente.css) }}" rel="stylesheet">{% endif %}
     <link href="{{ url_for('static', filename='vendor/bootstrap/5.3.3/bootstrap.min.css') }}" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH">
     <link href="{{ url_for('static', filename='vendor/fontawesome/6.5.1/css/all.min.css') }}" rel="stylesheet" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g">
     {# DataTables: solo páginas con tablas .data-table / dtConfig (ver components/datatables_*.html) #}

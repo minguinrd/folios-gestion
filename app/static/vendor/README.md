@@ -18,6 +18,7 @@ y borre la vieja.
 | DataTables (+ integración Bootstrap 5) | 1.13.7 | cdn.datatables.net/1.13.7 | MIT |
 | Chart.js | 4.4.1 | cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js | MIT |
 | Fira Sans / Fira Code (latin, latin-ext) | Google Fonts | fonts.googleapis.com | SIL OFL 1.1 |
+| Inter, Roboto, Open Sans, Source Sans 3, Nunito Sans (`fuentes/<clave>/`, latin y latin-ext, pesos 400–700; variables: 2 archivos c/u) — elegibles en /temas → Fuentes | Google Fonts | fonts.googleapis.com/css2 (el encabezado de cada `fonts.css` trae la URL exacta) | SIL OFL 1.1 |
 
 **SweetAlert2 se fija en 11.26.25.** La plantilla pedía `sweetalert2@11`
 (versión flotante) con un hash de integridad fijo: cuando el CDN pasó a servir
