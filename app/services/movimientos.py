@@ -111,7 +111,8 @@ def folios_disponibles(q, tipo_id=None, limit=100, anio=None):
     folios = query.options(selectinload(Folio.tipo_cert)) \
         .order_by(Folio.folio, Folio.id).limit(limit).all()
     lista = [{'id': f.id, 'texto': f'Folio {f.folio} - {f.tipo_cert.name}',
-             'folio': f.folio, 'anio': f.anioCert, 'tipo': f.tipoCert_id} for f in folios]
+             'folio': f.folio, 'anio': f.anioCert, 'tipo': f.tipoCert_id,
+             'tipo_nombre': f.tipo_cert.name} for f in folios]
     return lista, total
 
 
@@ -126,7 +127,8 @@ def folios_entregados_a(centro_id, tipo_id=None):
     folios = query.options(selectinload(Folio.tipo_cert)) \
         .order_by(Folio.folio, Folio.id).all()
     return [{'id': f.id, 'texto': f'Folio {f.folio} - {f.tipo_cert.name}',
-             'folio': f.folio, 'anio': f.anioCert, 'tipo': f.tipoCert_id} for f in folios]
+             'folio': f.folio, 'anio': f.anioCert, 'tipo': f.tipoCert_id,
+             'tipo_nombre': f.tipo_cert.name} for f in folios]
 
 
 def resolver_folios_para_importar(filas, *, estado, excluir_nulos=False):

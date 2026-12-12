@@ -194,6 +194,12 @@ def test_devolucion_seleccion_sobre_pendientes(pagina, base_url):
     fila = pagina.locator('#factura-items tbody[data-fila]').nth(0)
     expect(fila.locator('[data-campo=tipo]')).to_be_disabled()  # primero el centro
     pagina.select_option('#centro-select', label='Hospital Central')
+    # Pendientes del centro agrupados en rangos consecutivos (1100–1109: la entrega anterior).
+    filas_pend = pagina.locator('#pendientes-centro tbody tr')
+    expect(filas_pend).to_have_count(2)
+    expect(filas_pend.nth(0)).to_have_text(re.compile(r'Defunciones\s*2026\s*1018\s*1029\s*12'))
+    expect(filas_pend.nth(1)).to_have_text(re.compile(r'Defunciones\s*2026\s*1100\s*1109\s*10'))
+    expect(pagina.locator('#pendientes-centro tfoot')).to_contain_text('22')
     fila.locator('[data-campo=tipo]').select_option(label='Defunciones')
     fila.locator('[data-campo=desde]').fill('1018')
     fila.locator('[data-campo=hasta]').fill('1022')
@@ -207,6 +213,7 @@ def test_devolucion_seleccion_sobre_pendientes(pagina, base_url):
 
     # Otro centro: los mismos renglones se revalidan contra sus pendientes.
     pagina.select_option('#centro-select', label='CPN Norte')
+    expect(pagina.locator('#pendientes-centro')).to_contain_text('no tiene folios pendientes')
     expect(fila.locator('[data-campo=mensaje]')).to_contain_text('Ninguno pendiente')
     expect(pagina.locator('[data-factura-registrar]')).to_be_disabled()
 

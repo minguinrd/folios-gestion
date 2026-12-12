@@ -38,6 +38,18 @@
                         <div class="text-danger small mt-1" role="alert">{{ error }}</div>
                     {% endfor %}
                 </div>
+                {# Ayuda: lo que el centro tiene pendiente, en rangos consecutivos #}
+                <div class="col-12" id="pendientes-centro" hidden aria-live="polite">
+                    <div class="border rounded p-2 bg-body-tertiary small">
+                        <div class="fw-semibold mb-1"><i class="fas fa-clock me-1 text-warning" aria-hidden="true"></i>Pendientes de devolución en este centro</div>
+                        <p class="text-muted mb-0" data-pendientes-estado></p>
+                        <table class="table table-sm mb-0" hidden>
+                            <thead><tr><th scope="col">Tipo</th><th scope="col">Año</th><th scope="col">Desde</th><th scope="col">Hasta</th><th scope="col" class="text-end">Cantidad</th></tr></thead>
+                            <tbody></tbody>
+                            <tfoot><tr><td colspan="4" class="text-end fw-semibold">Total</td><td class="text-end fw-bold" data-pendientes-total></td></tr></tfoot>
+                        </table>
+                    </div>
+                </div>
                 <div class="col-12">
                     <div class="form-check">
                         {{ form.en_blanco(class="form-check-input", id="en-blanco") }}
@@ -114,12 +126,74 @@
             },
         });
 
+        // Tabla de ayuda: pendientes del centro agrupados por tipo y año en
+        // rangos de números consecutivos. Solo textContent (nombres de la DB).
+        const panelPend = document.getElementById('pendientes-centro');
+        const estadoPend = panelPend.querySelector('[data-pendientes-estado]');
+        const tablaPend = panelPend.querySelector('table');
+        let seqPend = 0;
+
+        function rangosDe(items) {
+            const ordenados = items.slice().sort(function (a, b) {
+                return a.tipo_nombre.localeCompare(b.tipo_nombre) || a.anio - b.anio || a.folio - b.folio;
+            });
+            const rangos = [];
+            ordenados.forEach(function (i) {
+                const r = rangos[rangos.length - 1];
+                if (r && r.tipo === i.tipo && r.anio === i.anio && i.folio === r.hasta + 1) {
+                    r.hasta = i.folio; r.cantidad++;
+                } else {
+                    rangos.push({tipo: i.tipo, nombre: i.tipo_nombre, anio: i.anio, desde: i.folio, hasta: i.folio, cantidad: 1});
+                }
+            });
+            return rangos;
+        }
+
+        async function pintarPendientes() {
+            const t = ++seqPend;
+            panelPend.hidden = !centroSelect.value;
+            if (!centroSelect.value) return;
+            tablaPend.hidden = true;
+            estadoPend.textContent = 'Cargando…';
+            let items;
+            try {
+                const r = await fetch(URL_BASE + encodeURIComponent(centroSelect.value));
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                items = await r.json();
+            } catch (e) {
+                if (t !== seqPend) return;
+                estadoPend.textContent = 'No se pudieron cargar los pendientes del centro.';
+                return;
+            }
+            if (t !== seqPend) return;  // llegó tarde: el usuario ya cambió de centro
+            if (!items.length) {
+                estadoPend.textContent = 'Este centro no tiene folios pendientes de devolución.';
+                return;
+            }
+            const cuerpo = tablaPend.querySelector('tbody');
+            cuerpo.replaceChildren();
+            rangosDe(items).forEach(function (r) {
+                const tr = document.createElement('tr');
+                [r.nombre, r.anio, r.desde, r.hasta, r.cantidad].forEach(function (v, k) {
+                    const td = document.createElement('td');
+                    td.textContent = v;
+                    if (k === 4) td.className = 'text-end';
+                    tr.appendChild(td);
+                });
+                cuerpo.appendChild(tr);
+            });
+            tablaPend.querySelector('[data-pendientes-total]').textContent = items.length;
+            estadoPend.textContent = '';
+            tablaPend.hidden = false;
+        }
+
         // Sin centro no hay contra qué validar; al cambiarlo, todos los renglones
         // se revalidan contra los pendientes del nuevo centro.
         function aplicarCentro() {
             const hay = Boolean(centroSelect.value);
             sinCentro.hidden = hay;
             tabla.habilitar(hay);
+            pintarPendientes();
         }
         centroSelect.addEventListener('change', aplicarCentro);
         aplicarCentro();

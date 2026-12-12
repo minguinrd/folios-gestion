@@ -86,4 +86,5 @@ def test_api_pendientes_del_centro_trae_numero_anio_y_tipo(auth_client, tipo, ce
                                 centroId=centro.id, userId=operador.id))
     db.session.commit()
     items = auth_client.get(f'/devoluciones/api/folios/{centro.id}?tipo={tipo.id}').get_json()
-    assert [(i['folio'], i['anio'], i['tipo']) for i in items] == [(2002, 2026, tipo.id)]
+    assert [(i['folio'], i['anio'], i['tipo'], i['tipo_nombre']) for i in items] == [
+        (2002, 2026, tipo.id, tipo.name)]
