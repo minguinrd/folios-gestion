@@ -322,7 +322,10 @@
 
                 const oscuro = document.documentElement.getAttribute('data-bs-theme') === 'dark';
                 Chart.defaults.color = oscuro ? '#94A3B8' : '#475569';
-                Chart.defaults.borderColor = oscuro ? '#1E293B' : '#E2E8F0';
+                // Rejilla con el borde del tema (oscuro teñido por /temas)
+                Chart.defaults.borderColor = oscuro
+                    ? getComputedStyle(document.documentElement).getPropertyValue('--dark-border').trim()
+                    : '#E2E8F0';
 
                 const porAnio = data.agrupacion === 'anio';
                 const canvas = document.getElementById('tendenciaChart');

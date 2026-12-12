@@ -233,6 +233,13 @@ def test_temas_aplica_paleta_global(pagina, base_url):
     assert pagina.evaluate("getComputedStyle(document.querySelector('.form-check-input:checked')).backgroundColor") == 'rgb(4, 120, 87)'
     pagina.screenshot(path='.pytest_cache/e2e/temas_verde_salud.png', full_page=True)
 
+    # Modo oscuro teñido del tema (temas._oscuros), no el pizarra fijo
+    pagina.click('#theme-toggle')
+    cuerpo = "getComputedStyle(document.body).backgroundColor"
+    assert pagina.evaluate(cuerpo) == 'rgb(10, 24, 23)'  # dark_bg #0A1817
+    assert pagina.evaluate(fondo) == 'rgb(3, 27, 22)'  # dark_sidebar #031B16
+    pagina.click('#theme-toggle')
+
     pagina.click('label[for] >> text=Azul institucional')  # deja el tema por defecto
     pagina.click('button:has-text("Aplicar tema")')
     expect(pagina.locator('.alert-success, .app-toast')).to_contain_text('Azul institucional')

@@ -1,9 +1,9 @@
 """Catálogo de temas (paletas) de la app. Única fuente: módulo /temas, base.html y PWA.
 
-Cada tema redefine las variables CSS de static/css/variables.css. Contrastes
-mínimos (tests/test_temas.py): blanco sobre `primary` ≥ 4.5:1 (botones),
-textos del menú sobre `sidebar_bg` ≥ 4.5:1 y `link_dark` sobre el fondo
-oscuro ≥ 4.5:1.
+Cada tema redefine las variables CSS de static/css/variables.css. El modo
+oscuro no usa un gris fijo: sus fondos se derivan del tema (`_oscuros`), así
+un tema verde es verde también en oscuro. Contrastes mínimos verificados en
+tests/test_temas.py (AA, 4.5:1) en claro y en oscuro.
 """
 
 TEMA_DEFECTO = 'institucional'
@@ -52,11 +52,35 @@ def _rgb(hex_color):
     return ', '.join(str(int(h[i:i + 2], 16)) for i in (0, 2, 4))
 
 
-TEMAS = {
-    clave: {'clave': clave, **dict(zip(_CAMPOS, valores)), 'primary_rgb': _rgb(valores[2]),
-            'primary_dark_rgb': _rgb(valores[3]), 'link_dark_rgb': _rgb(valores[9])}
-    for clave, valores in _CATALOGO.items()
-}
+def _mezcla(color, base, proporcion):
+    """`proporcion` de `color` sobre `base` (0 = base, 1 = color), en hex."""
+    a = [int(color.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)]
+    b = [int(base.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)]
+    return '#' + ''.join(f'{round(y + (x - y) * proporcion):02X}' for x, y in zip(a, b))
+
+
+def _oscuros(primary, sidebar_bg):
+    """Superficies del modo oscuro teñidas con el tema (casi negro + un toque de color).
+
+    Fondo < superficie (cards, tablas, diálogos) < borde, como el oscuro
+    original (#0F172A / #16223A / #1E293B); el menú es su propio color oscurecido.
+    """
+    return {
+        'dark_bg': _mezcla(primary, '#0B0D10', 0.10),
+        'dark_surface': _mezcla(primary, '#13161B', 0.16),
+        'dark_border': _mezcla(primary, '#1E2229', 0.24),
+        'dark_sidebar': _mezcla(sidebar_bg, '#050608', 0.55),
+    }
+
+
+def _armar(clave, valores):
+    t = {'clave': clave, **dict(zip(_CAMPOS, valores))}
+    t.update(primary_rgb=_rgb(t['primary']), primary_dark_rgb=_rgb(t['primary_dark']),
+             link_dark_rgb=_rgb(t['link_dark']), **_oscuros(t['primary'], t['sidebar_bg']))
+    return t
+
+
+TEMAS = {clave: _armar(clave, valores) for clave, valores in _CATALOGO.items()}
 
 
 def tema(clave):

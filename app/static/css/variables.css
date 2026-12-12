@@ -7,6 +7,12 @@
     --primary-dark-rgb: 23, 53, 138;
     --link-dark: #93C5FD;       /* enlaces en tema oscuro */
     --link-dark-rgb: 147, 197, 253;
+    /* Superficies del tema oscuro: /temas las tiñe con el color del tema
+       (app/services/temas.py::_oscuros); estos son los del tema por defecto. */
+    --dark-bg: #0F172A;
+    --dark-surface: #16223A;
+    --dark-border: #1E293B;
+    --dark-sidebar: #0B1220;
     --secondary: #198754;
     --accent: #F59E0B;          /* CTA / anillo de foco */
     --danger: #dc3545;
@@ -91,6 +97,20 @@
     --bs-dropdown-link-active-bg: var(--primary);
 }
 
+.btn-outline-primary {
+    --bs-btn-color: var(--primary);
+    --bs-btn-border-color: var(--primary);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--primary);
+    --bs-btn-hover-border-color: var(--primary);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--primary-active);
+    --bs-btn-active-border-color: var(--primary-active);
+    --bs-btn-disabled-color: var(--primary);
+    --bs-btn-disabled-border-color: var(--primary);
+    --bs-btn-focus-shadow-rgb: var(--primary-rgb);
+}
+
 .form-control:focus,
 .form-select:focus,
 .form-check-input:focus {
@@ -102,9 +122,9 @@
    BS deriva .card/.form-control de --bs-body-bg: basta con redefinir tokens;
    lo hardcodeado (.table-light, .bg-white, .text-muted) se remapea aparte. */
 [data-bs-theme="dark"] {
-    --bg: #0F172A;
+    --bg: var(--dark-bg);
     --text: #E2E8F0;
-    --sidebar-bg: #0B1220;
+    --sidebar-bg: var(--dark-sidebar);
     --sidebar-text: #E2E8F0;
     --sidebar-text-dim: #94A3B8;
 
@@ -116,18 +136,22 @@
     --scrollbar-thumb: #475569;        /* slate-600 */
     --scrollbar-thumb-hover: #94A3B8;  /* slate-400 */
 
-    --bs-body-bg: #0F172A;
+    --bs-body-bg: var(--dark-bg);
     --bs-body-color: #E2E8F0;
     --bs-emphasis-color: #F1F5F9;
     --bs-secondary-color: #94A3B8;
-    --bs-border-color: #1E293B;
+    --bs-border-color: var(--dark-border);
+    /* Paneles bg-body-tertiary / inputs deshabilitados: BS usa grises neutros
+       (#2b3035) que desentonan con cualquier tema. */
+    --bs-tertiary-bg: var(--dark-surface);
+    --bs-secondary-bg: var(--dark-border);
     --bs-link-color: var(--link-dark);
     --bs-link-hover-color: #BFDBFE;
     --bs-link-color-rgb: var(--link-dark-rgb);
     --bs-link-hover-color-rgb: 191, 219, 254;
 
-    --toast-bg: #16223A;
-    --toast-border: #1E293B;
+    --toast-bg: var(--dark-surface);
+    --toast-border: var(--dark-border);
     --toast-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.5);
 }
 
@@ -136,18 +160,39 @@
 }
 
 [data-bs-theme="dark"] .bg-white {
-    background-color: #16223A !important;
+    background-color: var(--dark-surface) !important;
+}
+
+/* primary sobre fondo oscuro no llega a 4.5:1: íconos/textos y botones
+   delineados usan el tono claro del tema (link-dark). */
+[data-bs-theme="dark"] .text-primary:not(.bg-light):not(.bg-white) {
+    color: var(--link-dark) !important;
+}
+
+/* BS 5.3 pinta .bg-body-* con el -rgb (gris neutro #2b3035), no con
+   --bs-tertiary-bg: sin esto el panel desentona con el tema. */
+[data-bs-theme="dark"] .bg-body-tertiary {
+    background-color: var(--dark-surface) !important;
+}
+
+[data-bs-theme="dark"] .bg-body-secondary {
+    background-color: var(--dark-border) !important;
+}
+
+[data-bs-theme="dark"] .btn-outline-primary {
+    --bs-btn-color: var(--link-dark);
+    --bs-btn-border-color: var(--link-dark);
 }
 
 [data-bs-theme="dark"] .table-light {
     --bs-table-color: #E2E8F0;
-    --bs-table-bg: #16223A;
-    --bs-table-border-color: #1E293B;
-    --bs-table-striped-bg: #16223A;
+    --bs-table-bg: var(--dark-surface);
+    --bs-table-border-color: var(--dark-border);
+    --bs-table-striped-bg: var(--dark-surface);
     --bs-table-striped-color: #E2E8F0;
-    --bs-table-active-bg: #1E293B;
+    --bs-table-active-bg: var(--dark-border);
     --bs-table-active-color: #E2E8F0;
-    --bs-table-hover-bg: #1E293B;
+    --bs-table-hover-bg: var(--dark-border);
     --bs-table-hover-color: #E2E8F0;
 }
 

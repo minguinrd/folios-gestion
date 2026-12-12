@@ -619,9 +619,9 @@ body {
     color: var(--text) !important;
 }
 
-/* Tema oscuro: surface y texto como el resto de la app (#16223A / slate-200) */
+/* Tema oscuro: surface y texto como el resto de la app (--dark-surface / slate-200) */
 [data-bs-theme="dark"] .swal2-popup {
-    background-color: #16223A;
+    background-color: var(--dark-surface);
 }
 
 [data-bs-theme="dark"] .swal2-title,
@@ -630,7 +630,7 @@ body {
 }
 
 [data-bs-theme="dark"] .swal2-cancel {
-    border-color: #1E293B !important;
+    border-color: var(--dark-border) !important;
 }
 
 /* ---------- Responsive ---------- */
