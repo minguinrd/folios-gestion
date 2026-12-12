@@ -519,3 +519,62 @@ document.addEventListener('click', function (e) {
     const details = boton.closest('details');
     if (details) details.removeAttribute('open');
 });
+
+// ---------- select múltiple → listbox de Bootstrap con checkboxes ----------
+// Ctrl/Cmd + clic en un <select multiple> es poco descubrible y una selección
+// se pierde con un clic sin Ctrl. El <select> queda oculto como fuente de verdad
+// (viaja en el POST y lo siguen leyendo seleccion_rango.js, confirmar.js y los
+// contadores de cada página); la lista visible es un espejo sincronizado.
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('select[multiple]').forEach(function (select) {
+        const lista = document.createElement('div');
+        lista.className = 'list-group listbox-checks';
+        lista.setAttribute('role', 'group');
+        const etiqueta = select.id && document.querySelector('label[for="' + select.id + '"]');
+        if (etiqueta) {
+            etiqueta.id = etiqueta.id || select.id + '-label';
+            etiqueta.htmlFor = select.id + '-lista';
+            lista.setAttribute('aria-labelledby', etiqueta.id);
+        }
+        lista.id = select.id + '-lista';
+        select.classList.add('d-none');
+        select.after(lista);
+
+        // Solo textContent: los textos de las opciones vienen de la DB.
+        function construir() {
+            const filas = Array.from(select.options).map(function (o) {
+                const fila = document.createElement('label');
+                fila.className = 'list-group-item list-group-item-action d-flex gap-2 align-items-center py-1';
+                if (o.disabled) {
+                    fila.classList.add('disabled', 'text-muted', 'fst-italic');
+                    fila.textContent = o.textContent;
+                    return fila;
+                }
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.className = 'form-check-input m-0 flex-shrink-0';
+                check.checked = o.selected;
+                check.addEventListener('change', function () {
+                    o.selected = check.checked;
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                fila.append(check, document.createTextNode(o.textContent));
+                fila._opcion = o;
+                return fila;
+            });
+            lista.replaceChildren.apply(lista, filas);
+            lista.classList.toggle('d-none', !filas.length);
+        }
+
+        function sincronizar() {
+            lista.querySelectorAll('label').forEach(function (fila) {
+                if (fila._opcion) fila.firstChild.checked = fila._opcion.selected;
+            });
+        }
+
+        construir();
+        // Las páginas recargan las opciones por fetch: un solo lote de mutaciones.
+        new MutationObserver(construir).observe(select, { childList: true });
+        select.addEventListener('change', sincronizar);
+    });
+});

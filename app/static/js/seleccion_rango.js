@@ -1,6 +1,6 @@
 // Selección de folios por rango para crear entrega/devolución.
 //
-// Marcar un rango de 200 folios con Ctrl+clic en una lista de miles es lento
+// Marcar un rango de 200 folios uno por uno en una lista de miles es lento
 // y propenso a errores: "Desde / Hasta" selecciona de una vez todos los folios
 // cargados en #folio-select cuyo número cae en el rango. Las opciones tienen
 // el texto "Folio <número> - <tipo>" (app/services/movimientos.py).

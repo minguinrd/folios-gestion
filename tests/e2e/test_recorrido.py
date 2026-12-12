@@ -187,8 +187,9 @@ def test_devolucion_seleccion_sobre_pendientes(pagina, base_url):
     pagina.select_option('#tipo-select', label='Defunciones')
     pagina.wait_for_function("document.querySelectorAll('#folio-select option').length > 0")
     expect(pagina.locator('#rango-controles')).to_have_count(0)  # sin selección por rango
-    valores = pagina.eval_on_selector_all('#folio-select option', 'os => os.slice(0, 5).map(o => o.value)')
-    pagina.select_option('#folio-select', valores)
+    casillas = pagina.locator('#folio-select-lista input[type=checkbox]')
+    for i in range(5):
+        casillas.nth(i).check()
     expect(pagina.locator('#selected-count')).to_have_text('5 seleccionados')
     pagina.click('input[type=submit][value^="Registrar"]')
     expect(pagina.locator('.swal2-popup')).to_contain_text('Centro de Salud: Hospital Central')

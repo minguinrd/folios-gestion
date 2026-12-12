@@ -735,3 +735,12 @@ body {
     border-color: var(--primary) !important;
     box-shadow: 0 0 0 2px var(--primary) !important;
 }
+
+/* Listbox con checkboxes que reemplaza a los <select multiple> (main.js) */
+.listbox-checks {
+    max-height: 16rem;
+    overflow-y: auto;
+}
+.listbox-checks .list-group-item {
+    cursor: pointer;
+}
