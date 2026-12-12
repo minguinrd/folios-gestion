@@ -27,6 +27,9 @@ def test_update_status_tipos_invalidos_devuelve_400(auth_client, app, folio):
 
 
 def test_update_status_valido_actualiza_y_responde_200(auth_client, app, folio):
+    folio.escaneado = True  # escaneado no se edita a mano: el cuerpo lo ignora
+    from app.extensions import db as _db
+    _db.session.commit()
     resp = auth_client.post(
         '/folios/update-status',
         json={'folio_ids': [folio.id], 'digitado': True, 'escaneado': False, 'nulo': False},
@@ -39,7 +42,7 @@ def test_update_status_valido_actualiza_y_responde_200(auth_client, app, folio):
     from app.models.folio import Folio
     updated = db.session.get(Folio, folio.id)
     assert updated.digitado is True
-    assert updated.escaneado is False
+    assert updated.escaneado is True
     assert updated.nulo is False
 
 

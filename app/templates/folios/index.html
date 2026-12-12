@@ -83,6 +83,15 @@
                     {% endfor %}
                 </select>
             </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="centroId">Centro de Salud</label>
+                <select id="centroId" name="centroId" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for c in centros %}
+                        <option value="{{ c.id }}" {% if current_centro == c.id %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
             <div class="col-md-2">
                 <label class="form-label small fw-semibold" for="estado">Estado</label>
                 <select id="estado" name="estado" class="form-select form-select-sm">
@@ -162,7 +171,7 @@
                             <a href="{{ url_for('folios.details', id=f.id) }}" class="btn btn-sm btn-outline-primary" title="Ver detalles" aria-label="Ver detalles del folio {{ f.folio }}">
                                 <i class="fas fa-eye" aria-hidden="true"></i>
                             </a>
-                            <button type="button" class="btn btn-sm btn-outline-warning" title="Editar estado" aria-label="Editar estado del folio {{ f.folio }}" data-editar-estado data-id="{{ f.id }}" data-folio="{{ f.folio }}" data-digitado="{{ f.digitado|lower }}" data-escaneado="{{ f.escaneado|lower }}" data-nulo="{{ f.nulo|lower }}">
+                            <button type="button" class="btn btn-sm btn-outline-warning" title="Editar estado" aria-label="Editar estado del folio {{ f.folio }}" data-editar-estado data-id="{{ f.id }}" data-folio="{{ f.folio }}" data-digitado="{{ f.digitado|lower }}" data-nulo="{{ f.nulo|lower }}">
                                 <i class="fas fa-edit" aria-hidden="true"></i>
                             </button>
                         </td>
@@ -203,12 +212,6 @@
                     </label>
                 </div>
                 <div class="form-check mb-3">
-                    <input class="form-check-input" type="checkbox" id="modal-escaneado">
-                    <label class="form-check-label fw-semibold" for="modal-escaneado">
-                        <i class="fas fa-camera me-1 text-info"></i>Escaneado
-                    </label>
-                </div>
-                <div class="form-check mb-3">
                     <input class="form-check-input" type="checkbox" id="modal-nulo">
                     <label class="form-check-label fw-semibold" for="modal-nulo">
                         <i class="fas fa-ban me-1 text-danger"></i>Nulo
@@ -230,11 +233,10 @@
 <script nonce="{{ csp_nonce() }}">
     let selectedFolios = [];
 
-    function openEditModal(id, folio, digitado, escaneado, nulo) {
+    function openEditModal(id, folio, digitado, nulo) {
         selectedFolios = [id];
         document.getElementById('modal-info').textContent = `Folio: ${folio}`;
         document.getElementById('modal-digitado').checked = digitado;
-        document.getElementById('modal-escaneado').checked = escaneado;
         document.getElementById('modal-nulo').checked = nulo;
         new bootstrap.Modal(document.getElementById('statusModal')).show();
     }
@@ -245,7 +247,7 @@
         const b = e.target.closest('[data-editar-estado]');
         if (!b) return;
         const d = b.dataset;
-        openEditModal(Number(d.id), d.folio, d.digitado === 'true', d.escaneado === 'true', d.nulo === 'true');
+        openEditModal(Number(d.id), d.folio, d.digitado === 'true', d.nulo === 'true');
     });
     document.getElementById('btn-save-status')?.addEventListener('click', function () { saveStatus(); });
 
@@ -262,7 +264,6 @@
         };
 
         const digitado = document.getElementById('modal-digitado').checked;
-        const escaneado = document.getElementById('modal-escaneado').checked;
         const nulo = document.getElementById('modal-nulo').checked;
 
         fetch('{{ url_for("folios.update_status") }}', {
@@ -273,7 +274,6 @@
             body: JSON.stringify({
                 folio_ids: selectedFolios,
                 digitado: digitado,
-                escaneado: escaneado,
                 nulo: nulo
             })
         })

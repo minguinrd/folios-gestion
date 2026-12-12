@@ -9,6 +9,7 @@ from app.decorators import permiso_requerido
 from app.extensions import db
 from app.folios.forms import ComentarioFolioForm, ImportarFolioForm, TransferirFolioForm
 from app.models.centro import Centro
+from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.folio_comentario import FolioComentario
 from app.models.tipo_certificado import TipoCertificado
@@ -36,10 +37,11 @@ def _valor_si_no(valor):
 
 
 def _filtrar_folios(query):
-    """Aplica los filtros del listado (?anioCert, tipoCert, estado, digitado,
-    escaneado, busqueda) y los devuelve; el listado y sus exports comparten
+    """Aplica los filtros del listado (?anioCert, tipoCert, centroId, estado,
+    digitado, escaneado, busqueda) y los devuelve; el listado y sus exports comparten
     esta función para que un export traiga exactamente lo que se ve."""
     tipo = request.args.get('tipoCert', type=int)
+    centro = request.args.get('centroId', type=int)
     estado = request.args.get('estado')
     busqueda = request.args.get('busqueda', '').strip()[:50]
     # Sin año explícito rige el año en curso, salvo al buscar por número.
@@ -53,6 +55,9 @@ def _filtrar_folios(query):
         query = query.filter_by(anioCert=anio)
     if tipo:
         query = query.filter_by(tipoCert_id=tipo)
+    if centro:
+        # Folios entregados a ese centro (misma regla que Reportes).
+        query = query.join(EntregaFolio, Folio.entrega).filter(EntregaFolio.centroId == centro)
     if estado:
         if estado == 'nulo':
             query = query.filter_by(nulo=True)
@@ -66,7 +71,7 @@ def _filtrar_folios(query):
     if busqueda:
         # Folio.folio es Integer: LIKE directo deprecado (SADeprecationWarning)
         query = query.filter(cast(Folio.folio, String).like(f'%{busqueda}%'))
-    return query, dict(anio=anio, tipo=tipo, estado=estado, busqueda=busqueda,
+    return query, dict(anio=anio, tipo=tipo, centro=centro, estado=estado, busqueda=busqueda,
                        digitado=digitado, escaneado=escaneado)
 
 
@@ -94,8 +99,8 @@ def index():
     query = Folio.query.options(selectinload(Folio.tipo_cert))
 
     query, filtros = _filtrar_folios(query)
-    anio, tipo, estado, busqueda, digitado, escaneado = (
-        filtros[k] for k in ('anio', 'tipo', 'estado', 'busqueda', 'digitado', 'escaneado'))
+    anio, tipo, centro, estado, busqueda, digitado, escaneado = (
+        filtros[k] for k in ('anio', 'tipo', 'centro', 'estado', 'busqueda', 'digitado', 'escaneado'))
 
     page = request.args.get('page', 1, type=int)
     per_page = min(max(request.args.get('per_page', 25, type=int), 1), 200)
@@ -109,9 +114,11 @@ def index():
         pagination=pagination,
         folios=pagination.items,
         tipos=tipos,
+        centros=Centro.query.filter_by(activo=True).order_by(Centro.name).all(),
         anios=anios_con_folios(),
         current_anio=anio,
         current_tipo=tipo,
+        current_centro=centro,
         current_estado=estado,
         current_digitado=digitado,
         current_escaneado=escaneado,
@@ -288,22 +295,23 @@ def update_status():
     if len(folio_ids) > 1000:
         return jsonify({'success': False, 'message': 'Máximo 1000 folios por operación.'}), 400
 
+    # 'escaneado' no se edita a mano: lo marcan la subida de escaneos y
+    # «Validar Escaneados» contra la carpeta (si llega en el cuerpo, se ignora).
     flags = {}
-    for key in ('digitado', 'escaneado', 'nulo'):
+    for key in ('digitado', 'nulo'):
         value = data.get(key)
         if not isinstance(value, bool):
             return jsonify({'success': False, 'message': f"Falta o es inválido el campo '{key}'."}), 400
         flags[key] = value
-    digitado, escaneado, nulo = flags['digitado'], flags['escaneado'], flags['nulo']
+    digitado, nulo = flags['digitado'], flags['nulo']
 
     folios = Folio.query.filter(Folio.id.in_(folio_ids)).all()
     updated = 0
     for folio in folios:
-        old = {'digitado': folio.digitado, 'escaneado': folio.escaneado, 'nulo': folio.nulo}
+        old = {'digitado': folio.digitado, 'nulo': folio.nulo}
         folio.digitado = digitado
-        folio.escaneado = escaneado
         folio.nulo = nulo
-        log_audit(current_user.id, 'UPDATE', 'folios', folio.id, old, {'digitado': digitado, 'escaneado': escaneado, 'nulo': nulo})
+        log_audit(current_user.id, 'UPDATE', 'folios', folio.id, old, {'digitado': digitado, 'nulo': nulo})
         updated += 1
 
     db.session.commit()

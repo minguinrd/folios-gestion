@@ -54,3 +54,18 @@ def test_pdf_genera_documento(auth_client, tipo):
     resp = auth_client.get('/folios/export/pdf?digitado=si')
     assert resp.status_code == 200
     assert resp.data.startswith(b'%PDF')
+
+
+def test_filtro_por_centro_de_salud(auth_client, tipo, folio_entregado, centro):
+    make_folio(tipo, numero=2000)  # disponible: no entregado a ningún centro
+    from app.extensions import db
+    db.session.commit()
+    todos = _folios_excel(auth_client.get('/folios/export/excel?anioCert='))
+    assert todos == {1000, 2000}
+    url = f'/folios/export/excel?anioCert=&centroId={centro.id}'
+    assert _folios_excel(auth_client.get(url)) == {1000}
+
+    html = auth_client.get(f'/folios/?anioCert=&centroId={centro.id}').get_data(as_text=True)
+    assert f'<option value="{centro.id}" selected>Centro de Prueba</option>' in html
+    assert '>2000<' not in html
+    assert '>2000<' in auth_client.get('/folios/?anioCert=').get_data(as_text=True)
