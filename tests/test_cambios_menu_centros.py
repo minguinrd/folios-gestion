@@ -37,12 +37,12 @@ def _menu_operacion(html):
 
 def test_orden_del_menu_operador(auth_client):
     html = auth_client.get('/dashboard/').get_data(as_text=True)
-    assert _menu_operacion(html) == ['Dashboard', 'Devoluciones', 'Entregas', 'Folios', 'Reportes']
+    assert _menu_operacion(html) == ['Dashboard', 'Devoluciones', 'Entregas', 'Estados', 'Reportes']
 
 
 def test_admin_conserva_orden_de_flujo(admin_client):
     menu = _menu_operacion(admin_client.get('/dashboard/').get_data(as_text=True))
-    assert menu[:3] == ['Dashboard', 'Recepción', 'Folios'] and 'Centros' in menu
+    assert menu[:3] == ['Dashboard', 'Recepción', 'Estados'] and 'Centros' in menu
 
 
 def test_folios_disponibles_filtra_por_anio(auth_client, app, tipo):

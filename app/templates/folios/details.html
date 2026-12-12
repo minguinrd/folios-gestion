@@ -7,7 +7,7 @@
 
 {% block title %}Detalle Folio #{{ folio.folio }}{% endblock %}
 {% from 'components/migas.html' import migas %}
-{% block migas %}{{ migas([('Folios', url_for('folios.index')), ('Folio ' ~ folio.folio, none)]) }}{% endblock %}
+{% block migas %}{{ migas([('Estados', url_for('folios.index')), ('Folio ' ~ folio.folio, none)]) }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">

@@ -12,7 +12,7 @@ from tests.conftest import make_folio, make_user
 def test_folios_titulo_es_el_modulo_no_la_marca(auth_client):
     html = auth_client.get('/folios/').get_data(as_text=True)
     h4 = re.search(r'<h4[^>]*>(.*?)</h4>', html, re.S).group(1)
-    assert 'Folios' in h4
+    assert 'Estados' in h4
     assert 'Gestión de Folios' not in h4, 'el encabezado mostraba el nombre de la app'
 
 
