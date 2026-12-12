@@ -237,13 +237,13 @@
     // registra solo los válidos y lo dice («48 de 50 disponibles; no: 1031, 1040»).
     //   cargar(tipo, anio) → Promise<[{id, folio, texto}]> (la página cachea)
     //   adjetivo: 'disponibles' | 'pendientes'
-    // Devuelve {validar, textoDe(id)}.
+    // Devuelve {validar, itemDe(id)}.
     function validadorPorFolios(cargar, adjetivo) {
-        const textos = new Map();
+        const porId = new Map();
         const MAX_LISTA = 10;
         async function validar(fila, ctx) {
             const items = await cargar(fila.tipo, fila.anio);
-            items.forEach(function (i) { textos.set(i.id, i.texto); });
+            items.forEach(function (i) { porId.set(i.id, i); });
             const enRango = items.filter(function (i) { return i.folio >= fila.desde && i.folio <= fila.hasta; });
             const propios = enRango.filter(function (i) { return !ctx.usados.has(i.id); });
             const repetidos = enRango.filter(function (i) { return ctx.usados.has(i.id); });
@@ -269,17 +269,22 @@
             return {ok: true, cantidad: propios.length, ids: propios.map(function (i) { return i.id; }),
                     mensaje: partes.join('; ')};
         }
-        return {validar: validar, textoDe: function (id) { return textos.get(id) || ('Folio ' + id); }};
+        return {validar: validar, itemDe: function (id) { return porId.get(id); }};
     }
 
     // Copia los ids del resumen al <select multiple name="folio_ids"> oculto:
     // viaja en el POST y lo lee confirmar.js (data-confirm-lista).
-    function llenarSelect(select, ids, textoDe) {
+    // Cada opción lleva data-folio/anio/tipo para que el diálogo arme rangos.
+    function llenarSelect(select, ids, itemDe) {
         select.replaceChildren();
         ids.forEach(function (id) {
+            const item = itemDe(id);
             const opt = document.createElement('option');
             opt.value = id;
-            opt.textContent = textoDe(id);
+            opt.textContent = item.texto;
+            opt.dataset.folio = item.folio;
+            opt.dataset.anio = item.anio;
+            opt.dataset.tipo = item.tipo_nombre;
             opt.selected = true;
             select.appendChild(opt);
         });

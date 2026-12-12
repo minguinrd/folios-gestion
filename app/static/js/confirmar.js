@@ -82,17 +82,14 @@ document.addEventListener('submit', function (evento) {
 // traen nombres de la DB.
 //   data-confirm-campos="id,id"  → «Etiqueta: valor» de cada campo (select:
 //                                   texto de la opción; vacíos se omiten)
-//   data-confirm-lista="id"      → lista las opciones elegidas de un select
-//                                   múltiple, ordenadas por número de folio
+//   data-confirm-lista="id"      → folios elegidos en un select múltiple, en
+//                                   rangos consecutivos por tipo y año (data-folio/
+//                                   data-anio/data-tipo de cada opción, FacturaItems.llenarSelect)
 //   data-confirm-rango="ini,fin" → «N folios afectados: del X al Y»
 //   data-confirm-factura         → renglones de la tabla de ítems (form.facturaResumen,
 //                                   static/js/factura_items.js): «K rangos, N folios» + una línea por rango
 // Devuelve null si no hay folios válidos.
 function armarResumen(form) {
-    const numero = function (o) {
-        const m = o.textContent.match(/(\d+)/);
-        return m ? Number(m[1]) : 0;
-    };
     const parrafo = function (clase, texto) {
         const p = document.createElement('p');
         p.className = clase;
@@ -130,12 +127,27 @@ function armarResumen(form) {
         const ul = document.createElement('ul');
         ul.className = 'list-unstyled text-start small border rounded p-2 mb-0 overflow-auto';
         ul.style.maxHeight = '40vh';
-        opciones.slice().sort(function (a, b) { return numero(a) - numero(b); })
-            .forEach(function (o) {
-                const li = document.createElement('li');
-                li.textContent = o.textContent;
-                ul.appendChild(li);
-            });
+        const folios = opciones.map(function (o) {
+            return {tipo: o.dataset.tipo, anio: Number(o.dataset.anio), folio: Number(o.dataset.folio)};
+        }).sort(function (a, b) {
+            return a.tipo.localeCompare(b.tipo) || a.anio - b.anio || a.folio - b.folio;
+        });
+        const rangos = [];
+        folios.forEach(function (f) {
+            const r = rangos[rangos.length - 1];
+            if (r && r.tipo === f.tipo && r.anio === f.anio && f.folio === r.hasta + 1) {
+                r.hasta = f.folio; r.n++;
+            } else {
+                rangos.push({tipo: f.tipo, anio: f.anio, desde: f.folio, hasta: f.folio, n: 1});
+            }
+        });
+        rangos.forEach(function (r) {
+            const li = document.createElement('li');
+            li.textContent = r.tipo + ' ' + r.anio + ': ' + r.desde
+                + (r.hasta > r.desde ? '–' + r.hasta : '')
+                + ' (' + (r.n === 1 ? '1 folio' : r.n + ' folios') + ')';
+            ul.appendChild(li);
+        });
         cuerpo.appendChild(ul);
     }
 

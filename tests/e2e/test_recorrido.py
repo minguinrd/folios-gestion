@@ -181,7 +181,7 @@ def test_entrega_sugerido_rango_y_guardado(pagina, base_url):
     dialogo = pagina.locator('.swal2-popup')
     expect(dialogo).to_contain_text('Centro de Salud: Hospital Central')
     expect(dialogo).to_contain_text('10 folios afectados')
-    expect(dialogo.locator('li').first).to_have_text('Folio 1100 - Defunciones')
+    expect(dialogo.locator('li')).to_have_text(['Defunciones 2026: 1100–1109 (10 folios)'])
     pagina.click('.swal2-confirm')
     pagina.wait_for_url(re.compile(r'/entregas/$'))
     assert '10 entregas registradas' in pagina.content()
@@ -207,6 +207,7 @@ def test_devolucion_seleccion_sobre_pendientes(pagina, base_url):
     pagina.click('[data-factura-registrar]')
     expect(pagina.locator('.swal2-popup')).to_contain_text('Centro de Salud: Hospital Central')
     expect(pagina.locator('.swal2-popup')).to_contain_text('5 folios afectados')
+    expect(pagina.locator('.swal2-popup li')).to_have_text(['Defunciones 2026: 1018–1022 (5 folios)'])
     pagina.click('.swal2-cancel')  # cancelar no envía ni deja el botón trabado
     assert '/devoluciones/create' in pagina.url
     expect(pagina.locator('[data-factura-registrar]')).to_be_enabled()
