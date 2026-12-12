@@ -66,19 +66,18 @@ def anios_con_folios():
     return sorted(anios, reverse=True)
 
 
-def anio_solicitado(clave='anioCert', omitir_defecto=False):
+def anio_solicitado(clave='anioCert'):
     """Año que filtra un listado: ausente = año en curso, vacío = todos.
 
     El select de año envía `anioCert=` (vacío) con «Todos», así que ausente y
     vacío se distinguen y los enlaces viejos con `anioCert=` siguen trayendo
     todos los años. Devuelve None cuando no hay que filtrar por año.
 
-    `omitir_defecto`: la pantalla ya tiene otro filtro que acota (búsqueda por
-    número, rango de fechas). Sin año explícito no se filtra: buscar un folio
-    del año pasado en enero no debe parecer que no existe.
+    El año en curso rige siempre que no se elija otro, aunque la pantalla tenga
+    otros filtros (búsqueda por número, rango de fechas).
     """
     crudo = request.args.get(clave)
-    sin_filtro = None if omitir_defecto else date.today().year
+    sin_filtro = date.today().year
     if crudo is None:
         return sin_filtro
     crudo = crudo.strip()

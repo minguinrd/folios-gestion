@@ -49,11 +49,6 @@ class TestAnioSolicitado:
     def test_basura_cae_al_anio_en_curso(self, app):
         assert self._con(app, '/?anioCert=abc') == HOY
 
-    def test_omitir_defecto_deja_sin_filtro_si_no_viene(self, app):
-        assert self._con(app, '/', omitir_defecto=True) is None
-
-    def test_omitir_defecto_respeta_lo_explicito(self, app):
-        assert self._con(app, f'/?anioCert={ANTES}', omitir_defecto=True) == ANTES
 
 
 # -------------------------------------------------------------------- Folios
@@ -78,9 +73,13 @@ class TestFolios:
         html = _pagina(auth_client, f'/folios/?anioCert={ANTES}')
         assert '111' in html and '222' not in html
 
-    def test_buscar_un_numero_ignora_el_anio_por_defecto(self, auth_client, dos_anios):
-        # Un folio del año pasado debe poder encontrarse en enero.
-        assert '111' in _pagina(auth_client, '/folios/?busqueda=111')
+    def test_buscar_un_numero_sigue_en_el_anio_en_curso(self, auth_client, dos_anios):
+        html = _pagina(auth_client, '/folios/?busqueda=111')
+        assert f'<option value="{HOY}" selected>' in html
+        assert '111' not in html.split('<tbody')[-1]
+
+    def test_buscar_con_todos_encuentra_otro_anio(self, auth_client, dos_anios):
+        assert '111' in _pagina(auth_client, '/folios/?busqueda=111&anioCert=').split('<tbody')[-1]
 
     def test_buscar_con_anio_explicito_lo_respeta(self, auth_client, dos_anios):
         html = _pagina(auth_client, f'/folios/?busqueda=111&anioCert={HOY}')
@@ -151,8 +150,10 @@ class TestDefunciones:
         html = _pagina(admin_client, '/defunciones/?anioCert=')
         assert '222' in html and '111' in html
 
-    def test_buscar_numero_ignora_el_anio_por_defecto(self, admin_client, con_captura):
-        assert '111' in _pagina(admin_client, '/defunciones/?busqueda=111')
+    def test_buscar_numero_sigue_en_el_anio_en_curso(self, admin_client, con_captura):
+        html = _pagina(admin_client, '/defunciones/?busqueda=111')
+        assert f'<option value="{HOY}" selected>' in html
+        assert '111' in _pagina(admin_client, '/defunciones/?busqueda=111&anioCert=')
 
 
 # ------------------------------------------------- Entregas y Devoluciones
@@ -191,13 +192,17 @@ class TestMovimientos:
         html = _pagina(auth_client, f'/{ruta}/?anioCert={ANTES}')
         assert '111' in html and '222' not in html
 
-    def test_buscar_numero_ignora_el_anio_por_defecto(self, auth_client, movimientos, ruta):
-        assert '111' in _pagina(auth_client, f'/{ruta}/?busqueda=111')
+    def test_buscar_numero_sigue_en_el_anio_en_curso(self, auth_client, movimientos, ruta):
+        html = _pagina(auth_client, f'/{ruta}/?busqueda=111')
+        assert f'<option value="{HOY}" selected>' in html
+        assert '111' in _pagina(auth_client, f'/{ruta}/?busqueda=111&anioCert=')
 
-    def test_un_rango_de_fechas_reemplaza_el_defecto(self, auth_client, movimientos, ruta):
+    def test_un_rango_de_fechas_no_cambia_el_anio(self, auth_client, movimientos, ruta):
         desde = f'01/01/{ANTES}'
         hasta = f'31/12/{ANTES}'
         html = _pagina(auth_client, f'/{ruta}/?desde={desde}&hasta={hasta}')
+        assert f'<option value="{HOY}" selected>' in html
+        html = _pagina(auth_client, f'/{ruta}/?desde={desde}&hasta={hasta}&anioCert=')
         assert '111' in html and '222' not in html
 
     def test_el_select_aparece(self, auth_client, movimientos, ruta):

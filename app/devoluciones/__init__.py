@@ -37,9 +37,8 @@ def index():
     # inválido → None: el filtro se ignora y la lista queda completa.
     desde = parsear_fecha(request.args.get('desde', ''))
     hasta = parsear_fecha(request.args.get('hasta', ''))
-    # Sin año explícito rige el año en curso, salvo si ya hay otro filtro que
-    # acota (número de folio o rango de fechas).
-    anio = anio_solicitado(omitir_defecto=bool(busqueda or desde or hasta))
+    # Sin año explícito rige el año en curso, aunque haya búsqueda o fechas.
+    anio = anio_solicitado()
 
     query = DevolucionFolio.query.options(
         selectinload(DevolucionFolio.folio),

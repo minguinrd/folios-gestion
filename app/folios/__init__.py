@@ -44,8 +44,8 @@ def _filtrar_folios(query):
     centro = request.args.get('centroId', type=int)
     estado = request.args.get('estado')
     busqueda = request.args.get('busqueda', '').strip()[:50]
-    # Sin año explícito rige el año en curso, salvo al buscar por número.
-    anio = anio_solicitado(omitir_defecto=bool(busqueda))
+    # Sin año explícito rige el año en curso, también al buscar por número.
+    anio = anio_solicitado()
     # Banderas independientes del estado ('si'/'no'; otro valor = sin filtrar).
     # 'no' incluye NULL: la columna es nullable.
     digitado = _valor_si_no(request.args.get('digitado'))

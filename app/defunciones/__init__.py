@@ -171,8 +171,8 @@ def _filtrar_defunciones(query):
     Los pendientes no salen nunca: se capturan desde /capturar o /importar."""
     busqueda = request.args.get('busqueda', '').strip()
     filtros = {
-        # Sin año explícito rige el año en curso, salvo al buscar por número.
-        'anio': anio_solicitado(omitir_defecto=busqueda.isdigit()),
+        # Sin año explícito rige el año en curso, también al buscar por número.
+        'anio': anio_solicitado(),
         'tipo': request.args.get('tipoCert', type=int),
         'centro': request.args.get('centroId', type=int),
         'p14': _opcion_p14(request.args.get('pregunta14')),
