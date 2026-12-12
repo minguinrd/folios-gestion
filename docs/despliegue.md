@@ -339,6 +339,17 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.18.1 a 1.19.0:** **con migración** `0016_marca_tema` (se aplica sola al
+arrancar; dump SQL antes, §7). Agrega la columna `marca_config.tema` (NULL = tema por
+defecto: la app se ve igual hasta que un admin elija otro en **Temas**). **Antes de
+actualizar**, conceda `centros.gestionar` o `centros.importar` (Permisos) a los
+operadores que usen **Centros**: desde esta versión solo lo ven admins o quienes
+tengan ese permiso (Nueva entrega sigue mostrando el sugerido del centro a todos).
+Registrar recepción/entrega/devolución piden confirmación; Nueva entrega filtra por
+año (el actual por defecto); Reportes sin Disponibles. Un respaldo JSON anterior se
+restaura sin problema (la columna nueva queda en NULL). `flask db stamp` de una base
+creada con `init_db.py` apunta ahora a `0016_marca_tema`.
+
 **De 1.18.0 a 1.18.1:** sin migración (`pull` + `up -d`). El listado de BIRMM y sus
 exports muestran solo los folios capturados (sin filtro «Captura» ni columnas
 Estado/Nulo). La sincronización con Google Sheets agrega en la misma hoja la
