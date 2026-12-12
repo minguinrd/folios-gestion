@@ -13,8 +13,8 @@ def _get_detalle(auth_client, centro):
     return resp.get_data(as_text=True)
 
 
-def test_pendientes_vacio_a_todo_el_ancho(auth_client, app, centro):
-    html = _get_detalle(auth_client, centro)
+def test_pendientes_vacio_a_todo_el_ancho(admin_client, app, centro):
+    html = _get_detalle(admin_client, centro)
     assert re.search(
         r'<td[^>]*colspan="5"[^>]*>\s*<i class="fas fa-check-circle.*?'
         r'No hay folios pendientes de devolución',
@@ -22,8 +22,8 @@ def test_pendientes_vacio_a_todo_el_ancho(auth_client, app, centro):
     ), 'mensaje de pendientes sin colspan a todo el ancho'
 
 
-def test_todos_entregados_vacio_a_todo_el_ancho(auth_client, app, centro):
-    html = _get_detalle(auth_client, centro)
+def test_todos_entregados_vacio_a_todo_el_ancho(admin_client, app, centro):
+    html = _get_detalle(admin_client, centro)
     assert re.search(
         r'<td[^>]*colspan="7"[^>]*>\s*<i class="fas fa-inbox.*?'
         r'No hay entregas registradas para este centro',
@@ -31,8 +31,8 @@ def test_todos_entregados_vacio_a_todo_el_ancho(auth_client, app, centro):
     ), 'mensaje de entregas sin colspan a todo el ancho'
 
 
-def test_devueltos_vacio_a_todo_el_ancho(auth_client, app, centro):
-    html = _get_detalle(auth_client, centro)
+def test_devueltos_vacio_a_todo_el_ancho(admin_client, app, centro):
+    html = _get_detalle(admin_client, centro)
     assert re.search(
         r'<td[^>]*colspan="6"[^>]*>\s*<i class="fas fa-undo.*?'
         r'No hay devoluciones registradas para este centro',
@@ -40,23 +40,23 @@ def test_devueltos_vacio_a_todo_el_ancho(auth_client, app, centro):
     ), 'mensaje de devoluciones sin colspan a todo el ancho'
 
 
-def test_sin_celdas_relleno_vacias(auth_client, app, centro):
-    html = _get_detalle(auth_client, centro)
+def test_sin_celdas_relleno_vacias(admin_client, app, centro):
+    html = _get_detalle(admin_client, centro)
     assert '<td></td>' not in html, 'quedaron celdas relleno vacías tras el mensaje'
 
 
 # --- DataTables no soporta colspan en tbody (tn/18): init debe saltarse tablas vacías ---
 
-def test_init_tablas_salta_colspan_en_detalle(auth_client, app, centro):
-    html = _get_detalle(auth_client, centro)
+def test_init_tablas_salta_colspan_en_detalle(admin_client, app, centro):
+    html = _get_detalle(admin_client, centro)
     assert 'tbody td[colspan]' in html, \
         'initTable de detail no salta DT en tablas vacías (DataTables tn/18)'
 
 
-def test_init_datatables_salta_colspan_en_paginas_con_dt(auth_client, app):
+def test_init_datatables_salta_colspan_en_paginas_con_dt(admin_client, app):
     """El init vive en components/datatables_js.html, servido por las páginas
     con DataTables (antes era global en base.html)."""
-    resp = auth_client.get('/centros/')
+    resp = admin_client.get('/centros/')
     assert resp.status_code == 200
     assert 'tbody td[colspan]' in resp.get_data(as_text=True), \
         'init de DataTables no salta DT en tablas vacías (DataTables tn/18)'

@@ -39,9 +39,9 @@ def _nombres_hojas(resp):
 # --- Excel ---
 
 
-def test_excel_vista_pendientes_una_sola_hoja(auth_client, app, tipo, centro, operador):
+def test_excel_vista_pendientes_una_sola_hoja(admin_client, app, tipo, centro, operador):
     _seed(tipo, centro, operador)
-    resp = auth_client.get(f'/centros/{centro.id}/export/excel?vista=pendientes')
+    resp = admin_client.get(f'/centros/{centro.id}/export/excel?vista=pendientes')
     assert resp.status_code == 200
     wb, hojas = _nombres_hojas(resp)
     assert hojas == ['Pendientes'], f'esperaba solo la hoja Pendientes, hay {hojas}'
@@ -51,9 +51,9 @@ def test_excel_vista_pendientes_una_sola_hoja(auth_client, app, tipo, centro, op
     assert 7002 not in numeros, 'el devuelto no debe estar en Pendientes'
 
 
-def test_excel_vista_todos_una_sola_hoja(auth_client, app, tipo, centro, operador):
+def test_excel_vista_todos_una_sola_hoja(admin_client, app, tipo, centro, operador):
     _seed(tipo, centro, operador)
-    resp = auth_client.get(f'/centros/{centro.id}/export/excel?vista=todos')
+    resp = admin_client.get(f'/centros/{centro.id}/export/excel?vista=todos')
     assert resp.status_code == 200
     wb, hojas = _nombres_hojas(resp)
     assert hojas == ['Todos Entregados'], f'esperaba solo "Todos Entregados", hay {hojas}'
@@ -62,9 +62,9 @@ def test_excel_vista_todos_una_sola_hoja(auth_client, app, tipo, centro, operado
     assert 7001 in numeros and 7002 in numeros
 
 
-def test_excel_vista_devueltos_una_sola_hoja(auth_client, app, tipo, centro, operador):
+def test_excel_vista_devueltos_una_sola_hoja(admin_client, app, tipo, centro, operador):
     _seed(tipo, centro, operador)
-    resp = auth_client.get(f'/centros/{centro.id}/export/excel?vista=devueltos')
+    resp = admin_client.get(f'/centros/{centro.id}/export/excel?vista=devueltos')
     assert resp.status_code == 200
     wb, hojas = _nombres_hojas(resp)
     assert hojas == ['Devueltos'], f'esperaba solo la hoja Devueltos, hay {hojas}'
@@ -75,18 +75,18 @@ def test_excel_vista_devueltos_una_sola_hoja(auth_client, app, tipo, centro, ope
 
 
 def test_excel_sin_vista_sigue_exportando_las_tres_hojas(
-    auth_client, app, tipo, centro, operador
+    admin_client, app, tipo, centro, operador
 ):
     """Regresión: sin parámetro, el export completo no cambia."""
     _seed(tipo, centro, operador)
-    resp = auth_client.get(f'/centros/{centro.id}/export/excel')
+    resp = admin_client.get(f'/centros/{centro.id}/export/excel')
     assert resp.status_code == 200
     _, hojas = _nombres_hojas(resp)
     assert hojas == ['Pendientes', 'Todos Entregados', 'Devueltos']
 
 
-def test_excel_vista_invalida_es_400(auth_client, centro):
-    resp = auth_client.get(f'/centros/{centro.id}/export/excel?vista=otra')
+def test_excel_vista_invalida_es_400(admin_client, centro):
+    resp = admin_client.get(f'/centros/{centro.id}/export/excel?vista=otra')
     assert resp.status_code == 400
 
 
@@ -118,13 +118,13 @@ def _weasyprint_disponible():
 
 
 def test_pdf_vista_pendientes_solo_su_seccion(
-    auth_client, app, tipo, centro, operador, monkeypatch
+    admin_client, app, tipo, centro, operador, monkeypatch
 ):
     _weasyprint_disponible()
     _seed(tipo, centro, operador)
     fake = _fake_html(monkeypatch)
 
-    resp = auth_client.get(f'/centros/{centro.id}/export/pdf?vista=pendientes')
+    resp = admin_client.get(f'/centros/{centro.id}/export/pdf?vista=pendientes')
     assert resp.status_code == 200
     assert len(fake.captured) == 1
     html = fake.captured[0]
@@ -135,13 +135,13 @@ def test_pdf_vista_pendientes_solo_su_seccion(
 
 
 def test_pdf_vista_devueltos_solo_su_seccion(
-    auth_client, app, tipo, centro, operador, monkeypatch
+    admin_client, app, tipo, centro, operador, monkeypatch
 ):
     _weasyprint_disponible()
     _seed(tipo, centro, operador)
     fake = _fake_html(monkeypatch)
 
-    resp = auth_client.get(f'/centros/{centro.id}/export/pdf?vista=devueltos')
+    resp = admin_client.get(f'/centros/{centro.id}/export/pdf?vista=devueltos')
     assert resp.status_code == 200
     html = fake.captured[0]
     assert 'Devueltos (' in html
@@ -151,14 +151,14 @@ def test_pdf_vista_devueltos_solo_su_seccion(
 
 
 def test_pdf_sin_vista_incluye_las_tres_secciones(
-    auth_client, app, tipo, centro, operador, monkeypatch
+    admin_client, app, tipo, centro, operador, monkeypatch
 ):
     """Regresión: sin parámetro, el PDF completo no cambia."""
     _weasyprint_disponible()
     _seed(tipo, centro, operador)
     fake = _fake_html(monkeypatch)
 
-    resp = auth_client.get(f'/centros/{centro.id}/export/pdf')
+    resp = admin_client.get(f'/centros/{centro.id}/export/pdf')
     assert resp.status_code == 200
     html = fake.captured[0]
     assert 'Pendientes de Devolución' in html
@@ -166,17 +166,17 @@ def test_pdf_sin_vista_incluye_las_tres_secciones(
     assert 'Devueltos (' in html
 
 
-def test_pdf_vista_invalida_es_400(auth_client, centro):
+def test_pdf_vista_invalida_es_400(admin_client, centro):
     """Validación ANTES de importar weasyprint: 400 sin requerir pango."""
-    resp = auth_client.get(f'/centros/{centro.id}/export/pdf?vista=otra')
+    resp = admin_client.get(f'/centros/{centro.id}/export/pdf?vista=otra')
     assert resp.status_code == 400
 
 
 # --- template: los botones siguen la pestaña activa ---
 
 
-def test_detalle_botones_exportan_pestaña_activa(auth_client, app, centro):
-    resp = auth_client.get(f'/centros/{centro.id}/detail')
+def test_detalle_botones_exportan_pestaña_activa(admin_client, app, centro):
+    resp = admin_client.get(f'/centros/{centro.id}/detail')
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
     assert 'id="btn-export-excel"' in body, 'botón Excel sin id para el JS'

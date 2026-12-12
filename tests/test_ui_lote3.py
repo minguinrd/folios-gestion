@@ -51,13 +51,12 @@ def test_recepcion_importar_visible_con_grant(app):
         'el botón Importar de recepción exige además recepcion.crear'
 
 
-# --- 2. Sidebar muestra Centros a rol lectura (la ruta es solo login) ---
+# --- 2. Centros es solo admin/grant: el sidebar no lo ofrece a lectura ---
 
-def test_sidebar_centros_visible_para_lectura(app):
+def test_sidebar_centros_oculto_para_lectura(app):
     make_user('lectura', rol='lectura')
     body = _login(app, 'lectura').get('/dashboard/').get_data(as_text=True)
-    assert 'href="/centros/"' in body, \
-        'el sidebar esconde Centros aunque /centros/ es accesible con login'
+    assert 'href="/centros/"' not in body
 
 
 # --- 3. Sin doble paginación: DataTables + paginación del servidor ---

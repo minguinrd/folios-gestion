@@ -92,16 +92,18 @@ def choices_folios_devolucion(folio_ids, centro_id):
     return [(f.id, f'Folio {f.folio} - {f.tipo_cert.name}') for f in folios]
 
 
-def folios_disponibles(q, tipo_id=None, limit=100):
+def folios_disponibles(q, tipo_id=None, limit=100, anio=None):
     """(lista, total) de búsqueda para el select de nueva entrega.
 
-    `tipo_id` es solo un filtro de vista (no se valida en el POST).
+    `tipo_id` y `anio` son solo filtros de vista (no se validan en el POST).
     `total` es el conteo sin el límite: el JS detecta con él si el select
     quedó truncado y avisa al usuario.
     """
     query = Folio.query.filter_by(estado='disponible', nulo=False)
     if tipo_id:
         query = query.filter_by(tipoCert_id=tipo_id)
+    if anio:
+        query = query.filter_by(anioCert=anio)
     if q:
         # Folio.folio es Integer: LIKE directo deprecado (SADeprecationWarning)
         query = query.filter(cast(Folio.folio, String).like(f'%{q}%'))

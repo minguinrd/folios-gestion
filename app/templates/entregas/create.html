@@ -67,6 +67,13 @@
                                     <option value="{{ t.id }}"{% if t.id == tipo_actual %} selected{% endif %}>{{ t.name }}</option>
                                 {% endfor %}
                             </select>
+                            <label class="form-label fw-semibold" for="anio-select">Año del folio</label>
+                            <select id="anio-select" name="anioFilter" class="form-select mb-2">
+                                <option value="">Todos los años</option>
+                                {% for a in anios %}
+                                    <option value="{{ a }}"{% if a == anio_actual %} selected{% endif %}>{{ a }}</option>
+                                {% endfor %}
+                            </select>
                             {% with con_sugerido=true %}{% include 'components/seleccion_rango.html' %}{% endwith %}
                             <div class="row g-3">
                                 <div class="col-md-8">
@@ -117,6 +124,7 @@
     const select = document.getElementById('folio-select');
     const counter = document.getElementById('selected-count');
     const tipoSelect = document.getElementById('tipo-select');
+    const anioSelect = document.getElementById('anio-select');
     const hint = document.getElementById('folio-hint');
 
     // Sin campo de búsqueda: se carga el total de folios del tipo elegido
@@ -168,7 +176,7 @@
         hint.textContent = HINT_OK;
         hint.classList.remove('text-danger');
         try {
-            const resp = await fetch(`{{ url_for('entregas.folios_disponibles') }}?tipo=${encodeURIComponent(tipo)}&limit=${LIMIT}`);
+            const resp = await fetch(`{{ url_for('entregas.folios_disponibles') }}?tipo=${encodeURIComponent(tipo)}&anio=${encodeURIComponent(anioSelect.value)}&limit=${LIMIT}`);
             if (t !== seq) return;
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const items = await resp.json();
@@ -207,10 +215,13 @@
     }
 
     // Cambiar de tipo (incluido volver al placeholder) limpia lista y selección
-    tipoSelect.addEventListener('change', function () {
-        limpiarFolios();
-        loadFolios();
-    });
+    // Igual con el año: la selección de otro año no debe viajar oculta
+    for (const filtro of [tipoSelect, anioSelect]) {
+        filtro.addEventListener('change', function () {
+            limpiarFolios();
+            loadFolios();
+        });
+    }
 
     if (tipoSelect.value) {
         loadFolios();

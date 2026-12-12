@@ -55,10 +55,10 @@ def test_listado_usuarios_si_carga_datatables(admin_client):
     assert '.DataTable(' in html, 'falta el init de DataTables en usuarios'
 
 
-def test_centro_detail_si_carga_datatables(auth_client, app, centro, tipo):
+def test_centro_detail_si_carga_datatables(admin_client, app, centro, tipo):
     make_folio(tipo, anio=2026, numero=1701)
     db.session.commit()
-    html = auth_client.get(f'/centros/{centro.id}/detail').get_data(as_text=True)
+    html = admin_client.get(f'/centros/{centro.id}/detail').get_data(as_text=True)
     assert 'vendor/datatables/' in html, 'centros/detail inicializa DataTables'
     assert '.DataTable(' in html
 
@@ -77,10 +77,10 @@ def test_folios_detail_tablas_responsive(auth_client, app, tipo):
         f'{html.count("table-responsive")} envueltas en .table-responsive')
 
 
-def test_centro_detail_tablas_responsive(auth_client, app, centro, tipo):
+def test_centro_detail_tablas_responsive(admin_client, app, centro, tipo):
     make_folio(tipo, anio=2026, numero=1703)
     db.session.commit()
-    html = auth_client.get(f'/centros/{centro.id}/detail').get_data(as_text=True)
+    html = admin_client.get(f'/centros/{centro.id}/detail').get_data(as_text=True)
     tablas = html.count('<table')
     assert tablas == 5, f'se esperaban 5 tablas (incl. sugeridos), hay {tablas}'
     assert html.count('table-responsive') == tablas, (

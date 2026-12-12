@@ -45,12 +45,12 @@ def test_reportes_pdf_escapa_html_inyectado(auth_client, app, tipo, centro, foli
     assert '&lt;script&gt;' in html, 'el HTML no contiene el texto escapado'
 
 
-def test_centros_pdf_escapa_html_inyectado(auth_client, app, tipo, centro, folio_entregado, monkeypatch):
+def test_centros_pdf_escapa_html_inyectado(admin_client, app, tipo, centro, folio_entregado, monkeypatch):
     _seed_nombres_con_html(app, tipo, centro)
     _FakeHTML.captured = []
     monkeypatch.setattr(weasyprint, 'HTML', _FakeHTML)
 
-    resp = auth_client.get(f'/centros/{centro.id}/export/pdf')
+    resp = admin_client.get(f'/centros/{centro.id}/export/pdf')
 
     assert resp.status_code == 200
     assert len(_FakeHTML.captured) == 1, 'el PDF no se generó'

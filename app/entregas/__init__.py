@@ -83,10 +83,11 @@ def folios_disponibles():
     """
     q = request.args.get('q', '').strip()
     tipo_id = request.args.get('tipo', type=int)
+    anio = request.args.get('anio', type=int)
     # limit solo lo manda el create (sin búsqueda pide el total del tipo);
     # sin el parámetro se mantiene el tope de 100 que usa editar entrega.
     limit = min(max(request.args.get('limit', 100, type=int), 1), mov.MAX_FOLIOS_SELECT)
-    folios, total = mov.folios_disponibles(q, tipo_id, limit)
+    folios, total = mov.folios_disponibles(q, tipo_id, limit, anio)
     response = jsonify(folios)
     # El select puede quedar truncado (total > limit): el JS avisa al usuario.
     response.headers['X-Folios-Total'] = str(total)
@@ -102,6 +103,7 @@ def create():
     # tipoFilter es solo filtro de interfaz (no es campo del form): se lee para
     # reseleccionar el tipo tras una revalidación de POST.
     tipo_actual = request.form.get('tipoFilter', type=int) if request.method == 'POST' else None
+    anio_actual = request.form.get('anioFilter', type=int) if request.method == 'POST' else None
     # choices solo en POST y solo para los folios enviados (validación):
     # en GET el select se llena vía JS contra /api/folios-disponibles.
     seleccionados = request.form.getlist('folio_ids', type=int) if request.method == 'POST' else []
@@ -154,7 +156,8 @@ def create():
     tipos = TipoCertificado.query.filter_by(activo=True) \
         .order_by(TipoCertificado.name).all()
     return render_template('entregas/create.html', form=form, tipos=tipos,
-                           tipo_actual=tipo_actual)
+                           tipo_actual=tipo_actual, anios=anios_con_folios(),
+                           anio_actual=anio_actual)
 
 
 @entregas_bp.route('/plantilla')

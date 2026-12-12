@@ -44,7 +44,6 @@
 
     function updateStats(stats) {
         document.getElementById('statTotal').textContent = stats.total;
-        document.getElementById('statDisponibles').textContent = stats.disponibles;
         document.getElementById('statEntregados').textContent = stats.entregados;
         document.getElementById('statDevueltos').textContent = stats.devueltos;
     }

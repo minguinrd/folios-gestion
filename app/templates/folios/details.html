@@ -1,4 +1,8 @@
 {% extends 'base.html' %}
+{#- Centros es de acceso restringido: sin acceso, el nombre va sin enlace. -#}
+{% macro enlace_centro(id, nombre, clase='') -%}
+{% if puede('centros.gestionar') or puede('centros.importar') %}<a href="{{ url_for('centros.detail', id=id) }}" class="text-decoration-none {{ clase }}">{{ nombre }}</a>{% else %}<span class="{{ clase }}">{{ nombre }}</span>{% endif %}
+{%- endmacro %}
 {% from 'components/estados.html' import estado_badge %}
 
 {% block title %}Detalle Folio #{{ folio.folio }}{% endblock %}
@@ -199,7 +203,7 @@
                 <table class="table table-borderless mb-0">
                     <tr>
                         <td class="text-muted" style="width:40%">Centro</td>
-                        <td><a href="{{ url_for('centros.detail', id=folio.entrega.centro.id) }}" class="text-decoration-none">{{ folio.entrega.centro.name }}</a></td>
+                        <td>{{ enlace_centro(folio.entrega.centro.id, folio.entrega.centro.name) }}</td>
                     </tr>
                     <tr>
                         <td class="text-muted">Fecha Entrega</td>
@@ -225,7 +229,7 @@
                 <table class="table table-borderless mb-0">
                     <tr>
                         <td class="text-muted" style="width:40%">Centro</td>
-                        <td><a href="{{ url_for('centros.detail', id=folio.devolucion.centro.id) }}" class="text-decoration-none">{{ folio.devolucion.centro.name }}</a></td>
+                        <td>{{ enlace_centro(folio.devolucion.centro.id, folio.devolucion.centro.name) }}</td>
                     </tr>
                     <tr>
                         <td class="text-muted">Fecha Devolución</td>
@@ -254,9 +258,9 @@
                     <li class="py-2 {% if not loop.last %}border-bottom{% endif %}">
                         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
                             <span>
-                                <a href="{{ url_for('centros.detail', id=t.centroOrigenId) }}" class="text-decoration-none">{{ t.centro_origen.name }}</a>
+                                {{ enlace_centro(t.centroOrigenId, t.centro_origen.name) }}
                                 <i class="fas fa-arrow-right mx-1 text-muted" aria-hidden="true"></i>
-                                <a href="{{ url_for('centros.detail', id=t.centroDestinoId) }}" class="text-decoration-none fw-semibold">{{ t.centro_destino.name }}</a>
+                                {{ enlace_centro(t.centroDestinoId, t.centro_destino.name, 'fw-semibold') }}
                             </span>
                             <small class="text-muted">
                                 {{ t.fecha.strftime('%d/%m/%Y') }} — {{ t.usuario.username }}

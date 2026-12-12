@@ -27,7 +27,7 @@ def _seed(centro, tipo, operador):
     db.session.commit()
 
 
-def test_index_muestra_ultima_entrega_y_devolucion(auth_client, app, tipo,
+def test_index_muestra_ultima_entrega_y_devolucion(admin_client, app, tipo,
                                                    centro, operador):
     _seed(centro, tipo, operador)
     otro = Centro(name='Centro Sin Movimientos', telefono='1',
@@ -35,7 +35,7 @@ def test_index_muestra_ultima_entrega_y_devolucion(auth_client, app, tipo,
     db.session.add(otro)
     db.session.commit()
 
-    resp = auth_client.get('/centros/')
+    resp = admin_client.get('/centros/')
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
     assert '<th>Última entrega</th>' in body, 'columna Última entrega ausente'
@@ -46,10 +46,10 @@ def test_index_muestra_ultima_entrega_y_devolucion(auth_client, app, tipo,
     assert 'Centro Sin Movimientos' in body, 'el centro sin datos debe seguir listado'
 
 
-def test_excel_lista_muestra_ultimas_fechas(auth_client, app, tipo, centro,
+def test_excel_lista_muestra_ultimas_fechas(admin_client, app, tipo, centro,
                                             operador):
     _seed(centro, tipo, operador)
-    resp = auth_client.get('/centros/export/excel')
+    resp = admin_client.get('/centros/export/excel')
     assert resp.status_code == 200
     wb = load_workbook(BytesIO(resp.data))
     filas = list(wb.active.iter_rows(values_only=True))
@@ -60,8 +60,8 @@ def test_excel_lista_muestra_ultimas_fechas(auth_client, app, tipo, centro,
     assert fila[5] == '15/06/2026', 'última devolución en dd/mm/aaaa'
 
 
-def test_excel_centro_sin_movimientos_muestra_vacio(auth_client, app, centro):
-    resp = auth_client.get('/centros/export/excel')
+def test_excel_centro_sin_movimientos_muestra_vacio(admin_client, app, centro):
+    resp = admin_client.get('/centros/export/excel')
     assert resp.status_code == 200
     wb = load_workbook(BytesIO(resp.data))
     filas = list(wb.active.iter_rows(values_only=True))
@@ -71,7 +71,7 @@ def test_excel_centro_sin_movimientos_muestra_vacio(auth_client, app, centro):
         'centro sin movimientos: celdas vacías, no None ni crash'
 
 
-def test_pdf_lista_muestra_ultimas_fechas(auth_client, app, tipo, centro,
+def test_pdf_lista_muestra_ultimas_fechas(admin_client, app, tipo, centro,
                                           operador, monkeypatch):
     try:
         import weasyprint
@@ -91,7 +91,7 @@ def test_pdf_lista_muestra_ultimas_fechas(auth_client, app, tipo, centro,
     _FakeHTML.captured = []
     monkeypatch.setattr(weasyprint, 'HTML', _FakeHTML)
 
-    resp = auth_client.get('/centros/export/pdf')
+    resp = admin_client.get('/centros/export/pdf')
     assert resp.status_code == 200
     assert len(_FakeHTML.captured) == 1
     html = _FakeHTML.captured[0]
@@ -101,11 +101,11 @@ def test_pdf_lista_muestra_ultimas_fechas(auth_client, app, tipo, centro,
     assert '15/06/2026' in html, 'última devolución ausente en el PDF'
 
 
-def test_index_fechas_ordenables_por_fecha_real(auth_client, app, tipo, centro,
+def test_index_fechas_ordenables_por_fecha_real(admin_client, app, tipo, centro,
                                                operador):
     """DataTables ordena por data-order ISO: como texto, 15/06 quedaría antes que 02/05."""
     _seed(centro, tipo, operador)
-    body = auth_client.get('/centros/').get_data(as_text=True)
+    body = admin_client.get('/centros/').get_data(as_text=True)
     assert '<td data-order="2026-05-02">02/05/2026</td>' in body
     assert '<td data-order="2026-06-15">15/06/2026</td>' in body
     assert body.count('<th>Última entrega</th>') == 1, 'columna duplicada'

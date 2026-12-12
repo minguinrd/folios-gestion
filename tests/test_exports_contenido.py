@@ -45,13 +45,13 @@ def test_reportes_excel_contiene_filas_correctas(auth_client, app, tipo, centro,
     assert rows[1][8] == '10/05/2026'
 
 
-def test_centros_excel_hoja_pendientes_correcta(auth_client, app, tipo, centro, operador):
+def test_centros_excel_hoja_pendientes_correcta(admin_client, app, tipo, centro, operador):
     folio = make_folio(tipo, anio=Y, numero=6002, estado='entregado')
     db.session.add(EntregaFolio(folio_id=folio.id, fechaEntrega=date(Y, 5, 11),
                                 centroId=centro.id, userId=operador.id))
     db.session.commit()
 
-    resp = auth_client.get(f'/centros/{centro.id}/export/excel')
+    resp = admin_client.get(f'/centros/{centro.id}/export/excel')
     assert resp.status_code == 200
 
     wb = load_workbook(BytesIO(resp.data))
@@ -179,15 +179,15 @@ def test_recepcion_pdf_escapa_html(admin_client, app, tipo, operador, monkeypatc
     assert '&lt;script&gt;' in html, 'escape ausente en PDF'
 
 
-def test_centros_index_muestra_botones_export(auth_client):
-    resp = auth_client.get('/centros/')
+def test_centros_index_muestra_botones_export(admin_client):
+    resp = admin_client.get('/centros/')
     assert resp.status_code == 200
     assert b'/centros/export/excel' in resp.data, 'botón Excel ausente'
     assert b'/centros/export/pdf' in resp.data, 'botón PDF ausente'
 
 
-def test_centros_lista_excel_contiene_filas(auth_client, app, centro):
-    resp = auth_client.get('/centros/export/excel')
+def test_centros_lista_excel_contiene_filas(admin_client, app, centro):
+    resp = admin_client.get('/centros/export/excel')
     assert resp.status_code == 200
     assert 'centros.xlsx' in resp.headers['Content-Disposition']
 
@@ -205,7 +205,7 @@ def test_centros_lista_excel_contiene_filas(auth_client, app, centro):
     assert rows[1][6] == 'Activo'
 
 
-def test_centros_lista_pdf_contiene_filas(auth_client, app, centro, monkeypatch):
+def test_centros_lista_pdf_contiene_filas(admin_client, app, centro, monkeypatch):
     try:
         import weasyprint
     except OSError as exc:
@@ -223,7 +223,7 @@ def test_centros_lista_pdf_contiene_filas(auth_client, app, centro, monkeypatch)
     _FakeHTML.captured = []
     monkeypatch.setattr(weasyprint, 'HTML', _FakeHTML)
 
-    resp = auth_client.get('/centros/export/pdf')
+    resp = admin_client.get('/centros/export/pdf')
     assert resp.status_code == 200
     assert 'centros.pdf' in resp.headers['Content-Disposition']
     assert len(_FakeHTML.captured) == 1
@@ -232,7 +232,7 @@ def test_centros_lista_pdf_contiene_filas(auth_client, app, centro, monkeypatch)
     assert centro.direccion in html
 
 
-def test_centros_lista_pdf_escapa_html(auth_client, app, centro, monkeypatch):
+def test_centros_lista_pdf_escapa_html(admin_client, app, centro, monkeypatch):
     try:
         import weasyprint
     except OSError as exc:
@@ -252,7 +252,7 @@ def test_centros_lista_pdf_escapa_html(auth_client, app, centro, monkeypatch):
     _FakeHTML.captured = []
     monkeypatch.setattr(weasyprint, 'HTML', _FakeHTML)
 
-    resp = auth_client.get('/centros/export/pdf')
+    resp = admin_client.get('/centros/export/pdf')
     assert resp.status_code == 200
     html = _FakeHTML.captured[0]
     assert '<script>' not in html, 'HTML sin escapar en PDF'

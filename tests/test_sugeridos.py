@@ -136,12 +136,17 @@ def test_ventana_y_cobertura_configurables(app, tipo, centro, operador):
 # --- rutas ---
 
 
-def test_detalle_muestra_tarjeta_sugeridos(auth_client, tipo, centro):
-    text = auth_client.get(f'/centros/{centro.id}/detail').get_data(as_text=True)
+def test_detalle_muestra_tarjeta_sugeridos(client, operador, tipo, centro):
+    # Con solo importar entra a Centros, pero no gestiona objetivos.
+    from app.models.permiso_usuario import PermisoUsuario
+    db.session.add(PermisoUsuario(user_id=operador.id, permiso='centros.importar'))
+    db.session.commit()
+    client.post('/auth/login', data={'username': operador.username, 'password': 'pass12345'})
+    text = client.get(f'/centros/{centro.id}/detail').get_data(as_text=True)
     assert 'Sugerido por tipo de certificado' in text
     assert tipo.name in text
     assert 'Sin historial' in text
-    assert 'Ajustar objetivos' not in text, 'operador no gestiona centros'
+    assert 'Ajustar objetivos' not in text, 'importar no da centros.gestionar'
 
 
 def test_detalle_admin_ve_boton_objetivos(admin_client, tipo, centro):

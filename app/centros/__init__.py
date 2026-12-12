@@ -20,6 +20,8 @@ from app.services.queries import get_or_404
 from app.services.sugeridos import parametros as parametros_sugeridos, sugerencias_centro
 from app.services.excel import neutralizar_formulas
 from app.decorators import permiso_requerido
+from app.extensions import login_manager
+from app.services.permisos import puede
 from app.utils import plural
 from markupsafe import escape
 from datetime import datetime, date
@@ -29,6 +31,23 @@ from sqlalchemy.orm import selectinload
 
 
 centros_bp = Blueprint('centros', __name__, url_prefix='/centros')
+
+
+def tiene_acceso(user=None):
+    """Admin o usuario con grant de gestionar/importar centros (default de ambos: admin)."""
+    return puede('centros.gestionar', user) or puede('centros.importar', user)
+
+
+@centros_bp.before_request
+def _exigir_acceso():
+    """Un solo gate para el módulo; el sugerido lo usa Nueva entrega (operadores)."""
+    if not current_user.is_authenticated:
+        return login_manager.unauthorized()
+    if request.endpoint == 'centros.api_sugeridos':
+        return None
+    if not tiene_acceso():
+        flash('No tiene permisos para acceder a esta sección.', 'danger')
+        return redirect(url_for('dashboard.index'))
 
 # Importación de centros: columnas exactas de la plantilla y tope de filas.
 HEADERS_CENTROS = ['nombre', 'telefono', 'direccion']

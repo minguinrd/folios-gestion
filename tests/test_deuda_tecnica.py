@@ -58,12 +58,12 @@ def test_login_marca_sesion_permanente(client, app, operador):
 
 # --- warnings legacy ----------------------------------------------------------
 
-def test_rutas_sin_legacy_query_get(auth_client, app, centro):
+def test_rutas_sin_legacy_query_get(admin_client, app, centro):
     """get_or_404 interno usa Query.get() (LegacyAPIWarning); debe eliminarse."""
     from sqlalchemy.exc import LegacyAPIWarning
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
-        resp = auth_client.get(f'/centros/{centro.id}/detail')
+        resp = admin_client.get(f'/centros/{centro.id}/detail')
         assert resp.status_code == 200
     legacy = [str(w.message) for w in caught if issubclass(w.category, LegacyAPIWarning)]
     assert not legacy, f'LegacyAPIWarning en rutas: {legacy}'

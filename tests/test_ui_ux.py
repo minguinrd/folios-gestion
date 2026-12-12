@@ -236,8 +236,8 @@ def test_todas_las_pantallas_con_migas_renderizan(admin_client, admin, tipo, cen
 # --- Detalle del centro más liviano ---
 
 
-def test_detalle_centro_sin_kpis_duplicados_y_sugerido_al_lado(auth_client, tipo, centro):
-    html = auth_client.get(f'/centros/{centro.id}/detail').get_data(as_text=True)
+def test_detalle_centro_sin_kpis_duplicados_y_sugerido_al_lado(admin_client, tipo, centro):
+    html = admin_client.get(f'/centros/{centro.id}/detail').get_data(as_text=True)
     assert 'Total Entregados' not in html and 'Pendientes Devolución' not in html, \
         'las cifras ya están en las pestañas'
     assert re.search(r'Pendientes \(0\)', html), 'la cifra sigue visible en la pestaña'

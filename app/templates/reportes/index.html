@@ -46,7 +46,6 @@
                 <label class="form-label small fw-semibold" for="estado">Estado</label>
                 <select id="estado" name="estado" class="form-select form-select-sm">
                     <option value="">Todos</option>
-                    <option value="disponible" {% if current_estado == 'disponible' %}selected{% endif %}>Disponible</option>
                     <option value="entregado" {% if current_estado == 'entregado' %}selected{% endif %}>Entregado</option>
                     <option value="devuelto" {% if current_estado == 'devuelto' %}selected{% endif %}>Devuelto</option>
                     <option value="perdido" {% if current_estado == 'perdido' %}selected{% endif %}>Perdido</option>
@@ -63,7 +62,7 @@
 </div>
 
 <div class="row g-3 mb-4" aria-live="polite">
-    <div class="col-md-3">
+    <div class="col-md-4">
         <div class="card border-0 shadow-sm bg-primary text-white">
             <div class="card-body text-center">
                 <h3 class="mb-0" id="statTotal">0</h3>
@@ -71,15 +70,7 @@
             </div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card border-0 shadow-sm bg-secondary text-white">
-            <div class="card-body text-center">
-                <h3 class="mb-0" id="statDisponibles">0</h3>
-                <small>Disponibles</small>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
+    <div class="col-md-4">
         <div class="card border-0 shadow-sm bg-danger text-white">
             <div class="card-body text-center">
                 <h3 class="mb-0" id="statEntregados">0</h3>
@@ -87,7 +78,7 @@
             </div>
         </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-md-4">
         <div class="card border-0 shadow-sm bg-success text-white">
             <div class="card-body text-center">
                 <h3 class="mb-0" id="statDevueltos">0</h3>

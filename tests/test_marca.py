@@ -221,7 +221,7 @@ def test_institucion_escapada_en_pdf(app):
     assert '&lt;script&gt;x&lt;/script&gt; &amp; Cía' in pdf
 
 
-def test_pdf_detalle_centro_usa_institucion(auth_client, app, centro, monkeypatch):
+def test_pdf_detalle_centro_usa_institucion(admin_client, app, centro, monkeypatch):
     import weasyprint
     capturado = {}
 
@@ -236,6 +236,6 @@ def test_pdf_detalle_centro_usa_institucion(auth_client, app, centro, monkeypatc
     cfg = get_marca()
     cfg.institucion = 'Hospital Regional Norte'
     db.session.commit()
-    assert auth_client.get(f'/centros/{centro.id}/export/pdf').status_code == 200
+    assert admin_client.get(f'/centros/{centro.id}/export/pdf').status_code == 200
     assert '<h1>Hospital Regional Norte</h1>' in capturado['html']
     assert 'Santiago 1' not in capturado['html']

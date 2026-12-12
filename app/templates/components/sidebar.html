@@ -2,18 +2,26 @@
     `clave` es la subcadena del endpoint que lo marca activo (blueprint).
     Una sección sin ítems visibles no muestra su título. -#}
 {%- set es_admin = current_user.is_admin() -%}
+{#- Operación: el admin la ve en orden de flujo; el resto de roles empieza por
+    lo que usa a diario (pedido) y después lo que solo da un grant. -#}
+{%- set operacion = {
+    'dashboard': ('dashboard', url_for('dashboard.index'), 'fa-tachometer-alt', 'Dashboard', true),
+    'recepcion': ('recepcion', url_for('recepcion.index'), 'fa-inbox', 'Recepción', puede('recepcion.ver')),
+    'folios': ('folios', url_for('folios.index'), 'fa-file-alt', 'Folios', true),
+    'defunciones': ('defunciones', url_for('defunciones.index'), 'fa-notes-medical', 'BIRMM', puede('defunciones.capturar') or puede('defunciones.importar')),
+    'entregas': ('entregas', url_for('entregas.index'), 'fa-paper-plane', 'Entregas', true),
+    'devoluciones': ('devoluciones', url_for('devoluciones.index'), 'fa-undo', 'Devoluciones', true),
+    'centros': ('centros', url_for('centros.index'), 'fa-hospital', 'Centros', puede('centros.gestionar') or puede('centros.importar')),
+    'reportes': ('reportes', url_for('reportes.index'), 'fa-chart-bar', 'Reportes', true),
+    'escaneos': ('escaneos', url_for('escaneos.subir'), 'fa-camera', 'Escaneos', puede('escaneos.subir')),
+} -%}
+{%- set orden = ['dashboard', 'recepcion', 'folios', 'defunciones', 'entregas', 'devoluciones', 'centros', 'reportes', 'escaneos']
+    if es_admin else
+    ['dashboard', 'devoluciones', 'entregas', 'folios', 'reportes', 'recepcion', 'defunciones', 'centros', 'escaneos'] -%}
+{%- set ns = namespace(operacion=[]) -%}
+{%- for clave in orden %}{% set ns.operacion = ns.operacion + [operacion[clave]] %}{% endfor -%}
 {%- set secciones = [
-    ('Operación', [
-        ('dashboard', url_for('dashboard.index'), 'fa-tachometer-alt', 'Dashboard', true),
-        ('recepcion', url_for('recepcion.index'), 'fa-inbox', 'Recepción', puede('recepcion.ver')),
-        ('folios', url_for('folios.index'), 'fa-file-alt', 'Folios', true),
-        ('defunciones', url_for('defunciones.index'), 'fa-notes-medical', 'BIRMM', puede('defunciones.capturar') or puede('defunciones.importar')),
-        ('entregas', url_for('entregas.index'), 'fa-paper-plane', 'Entregas', true),
-        ('devoluciones', url_for('devoluciones.index'), 'fa-undo', 'Devoluciones', true),
-        ('centros', url_for('centros.index'), 'fa-hospital', 'Centros', true),
-        ('reportes', url_for('reportes.index'), 'fa-chart-bar', 'Reportes', true),
-        ('escaneos', url_for('escaneos.subir'), 'fa-camera', 'Escaneos', puede('escaneos.subir')),
-    ]),
+    ('Operación', ns.operacion),
     ('Control', [
         ('auditoria', url_for('auditoria.index'), 'fa-history', 'Auditoría', puede('auditoria.ver')),
         ('inspecciones', url_for('inspecciones.index'), 'fa-clipboard-check', 'Inspecciones', puede('inspecciones.ver')),

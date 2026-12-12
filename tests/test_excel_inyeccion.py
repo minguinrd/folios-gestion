@@ -39,7 +39,7 @@ def test_reportes_excel_no_escribe_formulas(auth_client, app, tipo, centro):
     assert wb.active.cell(row=2, column=2).value == '=1+1'
 
 
-def test_centros_excel_no_escribe_formulas(auth_client, app, tipo, centro, operador):
+def test_centros_excel_no_escribe_formulas(admin_client, app, tipo, centro, operador):
     operador.username = '=HYPERLINK("http://evil","click")'
     db.session.commit()
     folio = make_folio(tipo, anio=Y, numero=7002, estado='entregado')
@@ -47,7 +47,7 @@ def test_centros_excel_no_escribe_formulas(auth_client, app, tipo, centro, opera
                                 centroId=centro.id, userId=operador.id))
     db.session.commit()
 
-    resp = auth_client.get(f'/centros/{centro.id}/export/excel')
+    resp = admin_client.get(f'/centros/{centro.id}/export/excel')
     assert resp.status_code == 200
 
     wb = load_workbook(BytesIO(resp.data))
