@@ -333,6 +333,68 @@ def update_status():
     })
 
 
+
+# --- Marcar Digitados en lote (botón del listado) ---
+# Elegibles: devueltos, no nulos y sin digitar. El tope coincide con update-status.
+MAX_MARCAR_DIGITADOS = 1000
+
+
+def _devueltos_sin_digitar():
+    return Folio.query.filter(Folio.estado == 'devuelto', Folio.nulo.is_not(True),
+                              Folio.digitado.is_not(True))
+
+
+@folios_bp.route('/api/devueltos-sin-digitar')
+@login_required
+def api_devueltos_sin_digitar():
+    """Folios elegibles para el modal, filtrados por centro (de la entrega),
+    tipo y año (misma regla de año que el listado)."""
+    if not puede('folios.actualizar'):
+        return jsonify({'error': 'No tiene permisos.'}), 403
+    query = _devueltos_sin_digitar().options(selectinload(Folio.tipo_cert))
+    centro = request.args.get('centroId', type=int)
+    tipo = request.args.get('tipoCert', type=int)
+    anio = anio_solicitado()
+    if centro:
+        query = query.join(EntregaFolio, Folio.entrega).filter(EntregaFolio.centroId == centro)
+    if tipo:
+        query = query.filter(Folio.tipoCert_id == tipo)
+    if anio:
+        query = query.filter(Folio.anioCert == anio)
+    folios = (query.order_by(Folio.tipoCert_id, Folio.anioCert, Folio.folio)
+              .limit(MAX_MARCAR_DIGITADOS + 1).all())
+    return jsonify({
+        'folios': [{'id': f.id, 'folio': f.folio, 'anio': f.anioCert, 'tipo': f.tipo_cert.name}
+                   for f in folios[:MAX_MARCAR_DIGITADOS]],
+        'truncado': len(folios) > MAX_MARCAR_DIGITADOS,
+    })
+
+
+@folios_bp.route('/marcar-digitados', methods=['POST'])
+@login_required
+def marcar_digitados():
+    """Marca digitado los folios elegidos que sigan elegibles (otro usuario
+    pudo marcarlos o anularlos mientras el modal estaba abierto)."""
+    if not puede('folios.actualizar'):
+        return jsonify({'success': False, 'message': 'No tiene permisos.'}), 403
+    data = request.get_json(silent=True)
+    ids = data.get('folio_ids') if isinstance(data, dict) else None
+    if (not isinstance(ids, list) or not ids or len(ids) > MAX_MARCAR_DIGITADOS
+            or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)):
+        return jsonify({'success': False, 'message':
+                        f'Envíe entre 1 y {MAX_MARCAR_DIGITADOS} folios.'}), 400
+    folios = _devueltos_sin_digitar().filter(Folio.id.in_(ids)).all()
+    for folio in folios:
+        log_audit(current_user.id, 'UPDATE', 'folios', folio.id,
+                  {'digitado': folio.digitado}, {'digitado': True})
+        folio.digitado = True
+    db.session.commit()
+    n = len(folios)
+    mensaje = f'{n} {plural(n, "folio")} {plural(n, "marcado")} como {plural(n, "digitado")}.'
+    if n < len(ids):
+        mensaje += f' {len(ids) - n} ya no estaban pendientes.'
+    return jsonify({'success': True, 'message': mensaje})
+
 # --- estado 'perdido' (marcaje reversible, solo desde el detalle) ---
 
 ESTADOS_MARCABLES_PERDIDO = ('disponible', 'entregado')

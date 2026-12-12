@@ -136,6 +136,26 @@ def test_folios_menu_validar_sweetalert_y_modal(pagina, base_url):
     pagina.goto(f'{base_url}/folios/?digitado=si')
     assert 'Mostrando 1–1 de 1' in pagina.content()
     assert pagina.locator('#limpiar-filtros').is_visible()
+
+    # «Marcar Digitados»: filtros + casillas de devueltos sin digitar, con confirmación.
+    pagina.click('[data-marcar-digitados]')
+    popup = pagina.locator('.swal2-popup')
+    popup.locator('#md-centro').select_option(label='Hospital Central')
+    popup.locator('#md-tipo').select_option(label='Defunciones')
+    casillas = popup.locator('#md-lista input')
+    expect(casillas).to_have_count(17)  # 1001–1017 (el 1000 ya está digitado)
+    pagina.click('.swal2-confirm')
+    expect(popup).to_contain_text('Seleccione al menos un folio.')
+    popup.locator('#md-lista input[data-folio="1001"]').check()
+    popup.locator('#md-lista input[data-folio="1002"]').check()
+    expect(popup.locator('#md-contador')).to_have_text('2 de 17 seleccionados')
+    pagina.click('.swal2-confirm')
+    expect(popup).to_contain_text('¿Marcar 2 folios como digitados?')
+    with pagina.expect_response('**/folios/marcar-digitados') as respuesta:
+        pagina.click('.swal2-confirm')
+    assert respuesta.value.json()['message'] == '2 folios marcados como digitados.'
+    pagina.goto(f'{base_url}/folios/?digitado=si')
+    assert 'Mostrando 1–3 de 3' in pagina.content()
     pagina.goto(f'{base_url}/folios/?estado=entregado')
     assert pagina.locator('.badge.bg-info:has-text("Entregado")').count() > 0
 
