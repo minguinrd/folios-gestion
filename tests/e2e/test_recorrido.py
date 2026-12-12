@@ -170,6 +170,11 @@ def test_entrega_sugerido_rango_y_guardado(pagina, base_url):
     pagina.evaluate("document.querySelector('#fechaEntrega')._flatpickr.setDate('20/11/2026', true, 'd/m/Y')")
     pagina.fill('#recibidoPor', 'Ana Pérez')
     pagina.click('input[type=submit][value^="Registrar"]')
+    dialogo = pagina.locator('.swal2-popup')
+    expect(dialogo).to_contain_text('Centro de Salud: Hospital Central')
+    expect(dialogo).to_contain_text('10 folios afectados')
+    expect(dialogo.locator('li').first).to_have_text('Folio 1100 - Defunciones')
+    pagina.click('.swal2-confirm')
     pagina.wait_for_url(re.compile(r'/entregas/$'))
     assert '10 entregas registradas' in pagina.content()
     assert 'Ana Pérez' in pagina.content()
@@ -185,6 +190,12 @@ def test_devolucion_seleccion_sobre_pendientes(pagina, base_url):
     valores = pagina.eval_on_selector_all('#folio-select option', 'os => os.slice(0, 5).map(o => o.value)')
     pagina.select_option('#folio-select', valores)
     expect(pagina.locator('#selected-count')).to_have_text('5 seleccionados')
+    pagina.click('input[type=submit][value^="Registrar"]')
+    expect(pagina.locator('.swal2-popup')).to_contain_text('Centro de Salud: Hospital Central')
+    expect(pagina.locator('.swal2-popup')).to_contain_text('5 folios afectados')
+    pagina.click('.swal2-cancel')  # cancelar no envía ni deja el botón trabado
+    assert '/devoluciones/create' in pagina.url
+    assert pagina.locator('input[type=submit][value^="Registrar"]').is_enabled()
 
 
 def test_marca_institucion_en_barra_superior(pagina, base_url):
