@@ -99,11 +99,6 @@ def folios_disponibles():
 def create():
 
     form = EntregaCreateForm()
-    # tipoFilter es solo filtro de interfaz (no es campo del form): se lee para
-    # reseleccionar el tipo tras una revalidación de POST.
-    tipo_actual = request.form.get('tipoFilter', type=int) if request.method == 'POST' else None
-    # GET: año en curso por defecto; POST revalidado conserva lo elegido («Todos» = vacío).
-    anio_actual = request.form.get('anioFilter', type=int) if request.method == 'POST' else date.today().year
     # choices solo en POST y solo para los folios enviados (validación):
     # en GET el select se llena vía JS contra /api/folios-disponibles.
     seleccionados = request.form.getlist('folio_ids', type=int) if request.method == 'POST' else []
@@ -156,8 +151,8 @@ def create():
     tipos = TipoCertificado.query.filter_by(activo=True) \
         .order_by(TipoCertificado.name).all()
     return render_template('entregas/create.html', form=form, tipos=tipos,
-                           tipo_actual=tipo_actual, anios=anios_con_folios(),
-                           anio_actual=anio_actual)
+                           anios=anios_con_folios(),
+                           anio_defecto=date.today().year)
 
 
 @entregas_bp.route('/plantilla')

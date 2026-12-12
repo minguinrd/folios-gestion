@@ -1,0 +1,289 @@
+// Tabla de ítems estilo factura (components/factura_items.html).
+//
+//   const tabla = FacturaItems.iniciar({
+//       contenedor: document.querySelector('[data-factura]'),
+//       validar: async (fila, ctx) => ({ok, mensaje, cantidad?, ids?}),
+//       alCambiar: (resumen) => {},          // opcional
+//       maxFilas: 50,
+//   });
+//
+// `fila` = {el, n (1..), tipo, tipoNombre, anio, desde, hasta, vacia}.
+// `ctx`  = {anteriores: [filas ya validadas], usados: Map(id → n renglón)}:
+// cada cambio revalida TODOS los renglones en orden, así un renglón sabe qué
+// tomaron los anteriores (folios repetidos, rangos que se cruzan).
+// El resumen queda además en form.facturaResumen() para confirmar.js
+// (data-confirm-factura). Solo textContent: los nombres vienen de la DB.
+(function () {
+    'use strict';
+
+    function entero(v) {
+        const n = parseInt(v, 10);
+        return Number.isFinite(n) && String(n) === String(v).trim() ? n : null;
+    }
+
+    function iniciar(opciones) {
+        const cont = opciones.contenedor;
+        const tabla = cont.querySelector('table');
+        const pie = tabla.querySelector('tfoot');
+        const totalEl = pie.querySelector('[data-total]');
+        const plantilla = cont.querySelector('template');
+        const botonAgregar = cont.querySelector('#factura-agregar');
+        const avisoLimite = cont.querySelector('#factura-limite');
+        const prefijo = cont.dataset.prefijo || null;
+        const form = cont.closest('form');
+        const registrar = form ? form.querySelector('[data-factura-registrar]') : null;
+        const maxFilas = opciones.maxFilas || 50;
+        let habilitada = true;
+        let resumen = { filas: [], porTipo: {}, total: 0, ids: [], lineas: [], valido: false };
+        let corrida = 0;
+        let espera = null;
+
+        const filasEl = () => Array.from(tabla.querySelectorAll('tbody[data-fila]'));
+        const campo = (el, nombre) => el.querySelector('[data-campo="' + nombre + '"]');
+
+        function leer(el, i) {
+            const tipoSel = campo(el, 'tipo');
+            const desde = entero(campo(el, 'desde').value);
+            const hasta = entero(campo(el, 'hasta').value);
+            return {
+                el: el, n: i + 1,
+                tipo: tipoSel.value ? Number(tipoSel.value) : null,
+                tipoNombre: tipoSel.value ? tipoSel.selectedOptions[0].textContent.trim() : '',
+                anio: entero(campo(el, 'anio').value),
+                desde: desde, hasta: hasta,
+                vacia: !tipoSel.value && !campo(el, 'desde').value && !campo(el, 'hasta').value,
+            };
+        }
+
+        function pintar(fila, r) {
+            campo(fila.el, 'cantidad').textContent = r.cantidad || 0;
+            const msg = campo(fila.el, 'mensaje');
+            msg.textContent = r.mensaje || '';
+            msg.className = r.ok ? 'text-success' : (fila.vacia ? 'text-muted' : 'text-danger');
+            fila.el.classList.toggle('factura-fila-error', !r.ok && !fila.vacia);
+        }
+
+        function reindexar() {
+            filasEl().forEach(function (el, i) {
+                if (!prefijo) return;
+                el.querySelectorAll('[name]').forEach(function (c) {
+                    c.name = c.name.replace(/^[^-]+-\d+-/, prefijo + '-' + i + '-');
+                });
+            });
+            const n = filasEl().length;
+            botonAgregar.disabled = !habilitada || n >= maxFilas;
+            avisoLimite.hidden = n < maxFilas;
+        }
+
+        function pintarPie() {
+            pie.querySelectorAll('tr[data-pie-tipo]').forEach(function (tr) { tr.remove(); });
+            const totalTr = pie.querySelector('.factura-pie-total');
+            Object.keys(resumen.porTipo).sort().forEach(function (nombre) {
+                const tr = document.createElement('tr');
+                tr.setAttribute('data-pie-tipo', '');
+                tr.className = 'small';
+                const etiqueta = document.createElement('td');
+                etiqueta.colSpan = 4;
+                etiqueta.className = 'text-end text-muted';
+                etiqueta.textContent = nombre;
+                const valor = document.createElement('td');
+                valor.className = 'text-end';
+                valor.textContent = resumen.porTipo[nombre];
+                tr.append(etiqueta, valor, document.createElement('td'));
+                pie.insertBefore(tr, totalTr);
+            });
+            totalEl.textContent = resumen.total;
+        }
+
+        async function revalidarTodo() {
+            const yo = ++corrida;
+            const filas = filasEl().map(leer);
+            const usados = new Map();
+            const anteriores = [];
+            const resultados = [];
+            for (const fila of filas) {
+                let r;
+                if (!habilitada) {
+                    r = { ok: false, mensaje: '' };
+                } else if (fila.vacia) {
+                    r = { ok: false, mensaje: filas.length > 1 ? 'Renglón vacío: complételo o quítelo.' : '' };
+                } else if (!fila.tipo) {
+                    r = { ok: false, mensaje: 'Seleccione el tipo de certificado.' };
+                } else if (fila.desde === null || fila.hasta === null) {
+                    r = { ok: false, mensaje: 'Indique los folios desde y hasta.' };
+                } else if (fila.hasta < fila.desde) {
+                    r = { ok: false, mensaje: 'El folio «hasta» debe ser mayor o igual a «desde».' };
+                } else {
+                    try {
+                        r = await opciones.validar(fila, { anteriores: anteriores.slice(), usados: usados });
+                    } catch (e) {
+                        r = { ok: false, mensaje: 'No se pudo validar el renglón. Intente de nuevo.' };
+                    }
+                }
+                if (yo !== corrida) return;  // otro cambio empezó una corrida nueva
+                if (r.cantidad === undefined) {
+                    r.cantidad = r.ok ? fila.hasta - fila.desde + 1 : 0;
+                }
+                (r.ids || []).forEach(function (id) { if (!usados.has(id)) usados.set(id, fila.n); });
+                anteriores.push(fila);
+                resultados.push({ fila: fila, r: r });
+                pintar(fila, r);
+            }
+            const porTipo = {};
+            let total = 0;
+            const lineas = [];
+            resultados.forEach(function (x) {
+                if (!x.r.ok) return;
+                porTipo[x.fila.tipoNombre] = (porTipo[x.fila.tipoNombre] || 0) + x.r.cantidad;
+                total += x.r.cantidad;
+                lineas.push(x.fila.tipoNombre + ' ' + x.fila.anio + ': ' + x.fila.desde
+                    + '–' + x.fila.hasta + ' (' + x.r.cantidad + ')');
+            });
+            resumen = {
+                filas: resultados.map(function (x) { return Object.assign({ ok: x.r.ok, cantidad: x.r.cantidad }, x.fila); }),
+                porTipo: porTipo, total: total, lineas: lineas,
+                ids: Array.from(usados.keys()),
+                valido: habilitada && resultados.length > 0 && total > 0
+                    && resultados.every(function (x) { return x.r.ok; }),
+            };
+            pintarPie();
+            if (registrar) registrar.disabled = !resumen.valido;
+            if (opciones.alCambiar) opciones.alCambiar(resumen);
+        }
+
+        function programar() {
+            clearTimeout(espera);
+            espera = setTimeout(revalidarTodo, 250);
+        }
+
+        function agregar(valores) {
+            if (filasEl().length >= maxFilas) return null;
+            const nueva = plantilla.content.firstElementChild.cloneNode(true);
+            nueva.querySelectorAll('[name]').forEach(function (c) {
+                c.name = c.name.replace('__i__', '0');
+            });
+            valores = valores || {};
+            const ultima = filasEl().slice(-1)[0];
+            // Un renglón nuevo hereda tipo y año del anterior: lo habitual es seguir el talonario.
+            const base = ultima ? leer(ultima, 0) : {};
+            if (valores.tipo || base.tipo) campo(nueva, 'tipo').value = String(valores.tipo || base.tipo);
+            if (valores.anio || base.anio) campo(nueva, 'anio').value = String(valores.anio || base.anio);
+            if (valores.desde != null) campo(nueva, 'desde').value = valores.desde;
+            if (valores.hasta != null) campo(nueva, 'hasta').value = valores.hasta;
+            pie.before(nueva);
+            reindexar();
+            programar();
+            return nueva;
+        }
+
+        function quitar(el) {
+            if (filasEl().length === 1) {
+                campo(el, 'tipo').value = '';
+                campo(el, 'desde').value = '';
+                campo(el, 'hasta').value = '';
+            } else {
+                el.remove();
+            }
+            reindexar();
+            programar();
+        }
+
+        // Quita los renglones vacíos (p. ej. antes de que «Usar sugerido» los llene).
+        function vaciar() {
+            filasEl().forEach(function (el, i) { if (i > 0) el.remove(); });
+            const primera = filasEl()[0];
+            campo(primera, 'tipo').value = '';
+            campo(primera, 'desde').value = '';
+            campo(primera, 'hasta').value = '';
+            reindexar();
+        }
+
+        function habilitar(si) {
+            habilitada = si;
+            tabla.querySelectorAll('select, input, button').forEach(function (c) { c.disabled = !si; });
+            reindexar();
+            programar();
+        }
+
+        tabla.addEventListener('input', programar);
+        tabla.addEventListener('change', programar);
+        tabla.addEventListener('click', function (e) {
+            const boton = e.target.closest('[data-quitar-fila]');
+            if (boton) quitar(boton.closest('tbody[data-fila]'));
+        });
+        // Enter en un renglón no envía el formulario: el envío es solo con Registrar.
+        tabla.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && e.target.matches('input')) e.preventDefault();
+        });
+        botonAgregar.addEventListener('click', function () {
+            const nueva = agregar();
+            if (nueva) campo(nueva, 'desde').focus();
+        });
+
+        const api = {
+            agregar: agregar, quitar: quitar, vaciar: vaciar, habilitar: habilitar,
+            revalidarTodo: revalidarTodo, filas: function () { return filasEl().map(leer); },
+            resumen: function () { return resumen; },
+        };
+        if (form) form.facturaResumen = api.resumen;
+        reindexar();
+        if (registrar) registrar.disabled = true;
+        revalidarTodo();
+        return api;
+    }
+
+    // Validador para entrega/devolución: el renglón vale por los folios de la
+    // lista (disponibles o pendientes) que caen en su rango. Un rango con huecos
+    // registra solo los válidos y lo dice («48 de 50 disponibles; no: 1031, 1040»).
+    //   cargar(tipo, anio) → Promise<[{id, folio, texto}]> (la página cachea)
+    //   adjetivo: 'disponibles' | 'pendientes'
+    // Devuelve {validar, textoDe(id)}.
+    function validadorPorFolios(cargar, adjetivo) {
+        const textos = new Map();
+        const MAX_LISTA = 10;
+        async function validar(fila, ctx) {
+            const items = await cargar(fila.tipo, fila.anio);
+            items.forEach(function (i) { textos.set(i.id, i.texto); });
+            const enRango = items.filter(function (i) { return i.folio >= fila.desde && i.folio <= fila.hasta; });
+            const propios = enRango.filter(function (i) { return !ctx.usados.has(i.id); });
+            const repetidos = enRango.filter(function (i) { return ctx.usados.has(i.id); });
+            const pedidos = fila.hasta - fila.desde + 1;
+            const partes = [propios.length + ' de ' + pedidos + ' ' + adjetivo];
+            if (enRango.length < pedidos && pedidos <= 20000) {
+                const hay = new Set(enRango.map(function (i) { return i.folio; }));
+                const faltan = [];
+                for (let n = fila.desde; n <= fila.hasta && faltan.length <= MAX_LISTA; n++) {
+                    if (!hay.has(n)) faltan.push(n);
+                }
+                partes.push('no: ' + faltan.slice(0, MAX_LISTA).join(', ') + (faltan.length > MAX_LISTA ? '…' : ''));
+            }
+            if (repetidos.length) {
+                const n = ctx.usados.get(repetidos[0].id);
+                partes.push(repetidos.length + ' ya en el renglón ' + n);
+            }
+            if (!propios.length) {
+                const detalle = partes.slice(1).join('; ');
+                return {ok: false, cantidad: 0, mensaje: 'Ninguno ' + adjetivo.replace(/s$/, '')
+                    + ' en el rango' + (detalle ? ' (' + detalle + ')' : '') + '.'};
+            }
+            return {ok: true, cantidad: propios.length, ids: propios.map(function (i) { return i.id; }),
+                    mensaje: partes.join('; ')};
+        }
+        return {validar: validar, textoDe: function (id) { return textos.get(id) || ('Folio ' + id); }};
+    }
+
+    // Copia los ids del resumen al <select multiple name="folio_ids"> oculto:
+    // viaja en el POST y lo lee confirmar.js (data-confirm-lista).
+    function llenarSelect(select, ids, textoDe) {
+        select.replaceChildren();
+        ids.forEach(function (id) {
+            const opt = document.createElement('option');
+            opt.value = id;
+            opt.textContent = textoDe(id);
+            opt.selected = true;
+            select.appendChild(opt);
+        });
+    }
+
+    window.FacturaItems = { iniciar: iniciar, validadorPorFolios: validadorPorFolios, llenarSelect: llenarSelect };
+})();

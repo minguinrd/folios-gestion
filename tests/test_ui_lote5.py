@@ -170,11 +170,10 @@ def test_folios_header_botones_agrupados():
 
 # --- 6. Guards JS: carreras de fetch y tooltips ---
 
-@pytest.mark.parametrize('rel', ['entregas/create.html', 'devoluciones/create.html'])
-def test_loadfolios_guard_de_carrera(rel):
-    src = (PLANTILLAS / rel).read_text(encoding='utf-8')
-    assert 't !== seq' in src, \
-        f'{rel}: respuestas fuera de orden pueden pintar datos viejos'
+def test_factura_items_guard_de_carrera():
+    # Una revalidación vieja que termina tarde no pinta sobre la nueva.
+    src = (RAIZ / 'app' / 'static' / 'js' / 'factura_items.js').read_text(encoding='utf-8')
+    assert 'if (yo !== corrida) return;' in src
 
 
 def test_loaddata_reportes_guard_de_carrera():
@@ -184,9 +183,10 @@ def test_loaddata_reportes_guard_de_carrera():
 
 
 def test_entregas_error_http_visible():
-    src = (PLANTILLAS / 'entregas' / 'create.html').read_text(encoding='utf-8')
-    assert 'Error al cargar los folios' in src, \
-        'loadFolios devuelve silenciosamente si !resp.ok'
+    # Un fetch fallido se ve en el renglón (factura_items.js), no queda en silencio.
+    src = (RAIZ / 'app' / 'static' / 'js' / 'factura_items.js').read_text(encoding='utf-8')
+    assert 'No se pudo validar el renglón' in src
+    assert "if (!r.ok) throw new Error" in (PLANTILLAS / 'entregas' / 'create.html').read_text(encoding='utf-8')
 
 
 def test_main_js_tooltip_sync_timer_sin_congelar():

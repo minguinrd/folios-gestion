@@ -16,7 +16,7 @@ from app.extensions import db
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
 from app.models.recepcion_folio import RecepcionFolio
-from tests.conftest import make_folio
+from tests.conftest import make_folio, datos_recepcion
 
 Y = 2026
 HOY = date.today()
@@ -55,10 +55,7 @@ def post_importar(client, url, headers, rows, nombre='import.xlsx'):
 
 
 def test_recepcion_create_fecha_futura_rechazada(admin_client, tipo):
-    resp = admin_client.post('/recepcion/create', data={
-        'fecha': ddmmaa(MANANA), 'anioCert': Y, 'tipoCert': tipo.id,
-        'folioInicial': 100, 'folioFinal': 105,
-    }, follow_redirects=True)
+    resp = admin_client.post('/recepcion/create', data=datos_recepcion(ddmmaa(MANANA), (tipo.id, Y, 100, 105)), follow_redirects=True)
 
     assert MENSAJE in resp.get_data(as_text=True), \
         'sin mensaje de validación de fecha futura'
@@ -67,10 +64,7 @@ def test_recepcion_create_fecha_futura_rechazada(admin_client, tipo):
 
 
 def test_recepcion_create_fecha_hoy_aceptada(admin_client, tipo):
-    resp = admin_client.post('/recepcion/create', data={
-        'fecha': ddmmaa(HOY), 'anioCert': Y, 'tipoCert': tipo.id,
-        'folioInicial': 100, 'folioFinal': 105,
-    }, follow_redirects=True)
+    resp = admin_client.post('/recepcion/create', data=datos_recepcion(ddmmaa(HOY), (tipo.id, Y, 100, 105)), follow_redirects=True)
 
     assert resp.status_code == 200
     assert RecepcionFolio.query.count() == 1, \
@@ -144,10 +138,7 @@ def test_devoluciones_create_fecha_hoy_aceptada(
 
 
 def test_recepcion_edit_fecha_futura_rechazada(admin_client, tipo, operador):
-    admin_client.post('/recepcion/create', data={
-        'fecha': '01/10/2026', 'anioCert': Y, 'tipoCert': tipo.id,
-        'folioInicial': 100, 'folioFinal': 105,
-    }, follow_redirects=True)
+    admin_client.post('/recepcion/create', data=datos_recepcion('01/10/2026', (tipo.id, Y, 100, 105)), follow_redirects=True)
     recepcion = RecepcionFolio.query.one()
 
     resp = admin_client.post(f'/recepcion/{recepcion.id}/edit', data={

@@ -523,10 +523,10 @@ document.addEventListener('click', function (e) {
 // ---------- select múltiple → listbox de Bootstrap con checkboxes ----------
 // Ctrl/Cmd + clic en un <select multiple> es poco descubrible y una selección
 // se pierde con un clic sin Ctrl. El <select> queda oculto como fuente de verdad
-// (viaja en el POST y lo siguen leyendo seleccion_rango.js, confirmar.js y los
+// (viaja en el POST y lo leen confirmar.js y los
 // contadores de cada página); la lista visible es un espejo sincronizado.
 document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('select[multiple]').forEach(function (select) {
+    document.querySelectorAll('select[multiple]:not([data-sin-listbox])').forEach(function (select) {
         const lista = document.createElement('div');
         lista.className = 'list-group listbox-checks';
         lista.setAttribute('role', 'group');

@@ -1,0 +1,95 @@
+{#- Tabla de ítems estilo factura (static/js/factura_items.js): un renglón = un
+    rango Tipo · Año · Desde · Hasta · Cantidad. La validación de cada renglón la
+    da la página (FacturaItems.iniciar({validar})).
+
+    prefijo: con valor ('items') los campos llevan name items-<i>-tipoCert/…
+      (recepción los envía al servidor); None = sin name (entrega/devolución
+      envían la lista folio_ids que arma la página).
+    filas: valores a re-pintar tras un POST con error:
+      [{'tipo', 'anio', 'desde', 'hasta', 'errores': [..]}]. Vacío = un renglón en blanco. -#}
+{% macro _fila(tipos, anios, anio_defecto, prefijo, i, f) %}
+{%- set nombre = (prefijo ~ '-' ~ i ~ '-') if prefijo else none -%}
+<tbody class="factura-fila" data-fila>
+    <tr>
+        <td data-label="Tipo">
+            <select class="form-select form-select-sm" data-campo="tipo" aria-label="Tipo de certificado"
+                    {% if nombre %}name="{{ nombre }}tipoCert"{% endif %}>
+                <option value="">Seleccione…</option>
+                {% for t in tipos %}
+                <option value="{{ t.id }}"{% if f.tipo|string == t.id|string %} selected{% endif %}>{{ t.name }}</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td data-label="Año">
+            {%- set anio = (f.anio or anio_defecto)|string -%}
+            <select class="form-select form-select-sm" data-campo="anio" aria-label="Año del folio"
+                    {% if nombre %}name="{{ nombre }}anioCert"{% endif %}>
+                {% for a in anios %}
+                <option value="{{ a }}"{% if a|string == anio %} selected{% endif %}>{{ a }}</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td data-label="Desde">
+            <input type="number" min="1" step="1" inputmode="numeric" autocomplete="off"
+                   class="form-control form-control-sm" data-campo="desde" aria-label="Folio desde"
+                   value="{{ f.desde if f.desde is not none else '' }}"
+                   {% if nombre %}name="{{ nombre }}folioInicial"{% endif %}>
+        </td>
+        <td data-label="Hasta">
+            <input type="number" min="1" step="1" inputmode="numeric" autocomplete="off"
+                   class="form-control form-control-sm" data-campo="hasta" aria-label="Folio hasta"
+                   value="{{ f.hasta if f.hasta is not none else '' }}"
+                   {% if nombre %}name="{{ nombre }}folioFinal"{% endif %}>
+        </td>
+        <td data-label="Cantidad" class="text-end fw-semibold factura-cantidad" data-campo="cantidad">0</td>
+        <td class="text-end">
+            <button type="button" class="btn btn-sm btn-outline-danger" data-quitar-fila
+                    aria-label="Quitar renglón" title="Quitar renglón">
+                <i class="fas fa-trash" aria-hidden="true"></i>
+            </button>
+        </td>
+    </tr>
+    <tr class="factura-mensaje">
+        <td colspan="6" class="pt-0 border-0">
+            <small data-campo="mensaje" aria-live="polite"
+                   class="{{ 'text-danger' if f.errores else 'text-muted' }}">{{ f.errores|join(' ') if f.errores else '' }}</small>
+        </td>
+    </tr>
+</tbody>
+{% endmacro %}
+
+{% macro factura_items(tipos, anios, anio_defecto, prefijo='items', filas=[]) %}
+{%- set anios = anios if anio_defecto in anios else ([anio_defecto] + anios|list) -%}
+<div class="factura-items" data-factura{% if prefijo %} data-prefijo="{{ prefijo }}"{% endif %}>
+    <div class="table-responsive-md">
+        <table class="table align-middle mb-2 factura-tabla" id="factura-items">
+            <caption class="visually-hidden">Renglones: un rango de folios por renglón</caption>
+            <thead class="table-light">
+                <tr>
+                    <th scope="col" style="width: 28%">Tipo</th>
+                    <th scope="col" style="width: 14%">Año</th>
+                    <th scope="col">Desde</th>
+                    <th scope="col">Hasta</th>
+                    <th scope="col" class="text-end">Cantidad</th>
+                    <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                </tr>
+            </thead>
+            {% for f in (filas or [{}]) %}
+            {{ _fila(tipos, anios, anio_defecto, prefijo, loop.index0, f) }}
+            {% endfor %}
+            <tfoot id="factura-pie">
+                <tr class="factura-pie-total">
+                    <td colspan="4" class="text-end fw-semibold">Total</td>
+                    <td class="text-end fs-5 fw-bold" data-total>0</td>
+                    <td class="small text-muted">folios</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    <template id="factura-fila">{{ _fila(tipos, anios, anio_defecto, prefijo, '__i__', {}) }}</template>
+    <button type="button" class="btn btn-sm btn-outline-primary" id="factura-agregar">
+        <i class="fas fa-plus me-1" aria-hidden="true"></i>Agregar renglón
+    </button>
+    <small class="text-muted ms-2" id="factura-limite" hidden>Máximo de renglones alcanzado.</small>
+</div>
+{% endmacro %}

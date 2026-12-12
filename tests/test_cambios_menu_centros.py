@@ -58,7 +58,8 @@ def test_folios_disponibles_filtra_por_anio(auth_client, app, tipo):
 
 def test_create_entrega_muestra_filtro_anio(auth_client, app, tipo):
     html = auth_client.get('/entregas/create').get_data(as_text=True)
-    assert 'id="anio-select"' in html and 'Todos los años' in html
+    # Cada renglón trae su año, el año en curso por defecto.
+    assert 'data-campo="anio"' in html
     from datetime import date
     assert f'<option value="{date.today().year}" selected>' in html
 

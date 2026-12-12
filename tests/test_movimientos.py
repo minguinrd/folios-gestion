@@ -70,3 +70,20 @@ def test_edit_entrega_fecha_posterior_a_devolucion_rechazada(
     db.session.refresh(entrega)
     assert entrega.fechaEntrega < date(2026, 10, 15), \
         'no debe guardar una entrega posterior a la devolución'
+
+
+def test_api_disponibles_trae_numero_anio_y_tipo(auth_client, tipo):
+    make_folio(tipo, anio=2026, numero=1001)
+    db.session.commit()
+    items = auth_client.get(f'/entregas/api/folios-disponibles?tipo={tipo.id}').get_json()
+    item = next(i for i in items if i['texto'].startswith('Folio 1001'))
+    assert (item['folio'], item['anio'], item['tipo']) == (1001, 2026, tipo.id)
+
+
+def test_api_pendientes_del_centro_trae_numero_anio_y_tipo(auth_client, tipo, centro, operador):
+    f = make_folio(tipo, anio=2026, numero=2002, estado='entregado')
+    db.session.add(EntregaFolio(folio_id=f.id, fechaEntrega=date(2026, 1, 5),
+                                centroId=centro.id, userId=operador.id))
+    db.session.commit()
+    items = auth_client.get(f'/devoluciones/api/folios/{centro.id}?tipo={tipo.id}').get_json()
+    assert [(i['folio'], i['anio'], i['tipo']) for i in items] == [(2002, 2026, tipo.id)]

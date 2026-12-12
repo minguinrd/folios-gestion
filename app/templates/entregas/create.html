@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
+{% from 'components/migas.html' import migas %}
+{% from 'components/factura_items.html' import factura_items %}
 
 {% block title %}Nueva Entrega{% endblock %}
-{% from 'components/migas.html' import migas %}
 {% block migas %}{{ migas([('Entregas', url_for('entregas.index')), ('Nueva entrega', none)]) }}{% endblock %}
 
 {% block content %}
@@ -14,313 +15,208 @@
     </a>
 </div>
 
-<div class="row justify-content-center">
-    <div class="col-lg-10">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <form method="POST" data-loading
-                      data-confirm data-confirm-lista="folio-select" data-confirm-campos="centroId" data-icon="question"
-                      data-title="¿Registrar la entrega?">
-                    {{ form.hidden_tag() }}
+<form method="POST" data-loading
+      data-confirm data-confirm-lista="folio-select" data-confirm-campos="centroId" data-icon="question"
+      data-title="¿Registrar la entrega?">
+    {{ form.hidden_tag() }}
 
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            {{ form.fechaEntrega.label(class="form-label fw-semibold") }}
-                            {{ form.fechaEntrega(class="form-control") }}
-                            {% for error in form.fechaEntrega.errors %}
-                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                            {% endfor %}
+    {# Encabezado #}
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    {{ form.fechaEntrega.label(class="form-label fw-semibold") }}
+                    {{ form.fechaEntrega(class="form-control") }}
+                    {% for error in form.fechaEntrega.errors %}
+                        <div class="text-danger small mt-1" role="alert">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-md-4">
+                    {{ form.centroId.label(class="form-label fw-semibold") }}
+                    {{ form.centroId(class="form-select") }}
+                    {% for error in form.centroId.errors %}
+                        <div class="text-danger small mt-1" role="alert">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-md-4">
+                    {{ form.recibidoPor.label(class="form-label fw-semibold") }}
+                    {{ form.recibidoPor(class="form-control", maxlength=120, autocomplete="off", placeholder="Nombre de quien recibe") }}
+                    {% for error in form.recibidoPor.errors %}
+                        <div class="text-danger small mt-1" role="alert">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                {# Ayuda: sugerido por tipo del centro elegido (no limita la entrega) #}
+                <div class="col-12 d-none" id="panel-sugeridos-col">
+                    <div id="panel-sugeridos" class="alert alert-light border small mb-0 d-none d-flex flex-wrap justify-content-between align-items-start gap-2"
+                         data-url-base="{{ url_for('centros.index') }}" role="status" aria-live="polite">
+                        <div>
+                            <div class="fw-semibold mb-1"><i class="fas fa-lightbulb me-1 text-warning" aria-hidden="true"></i>Sugerido para este centro</div>
+                            <ul id="lista-sugeridos" class="mb-0 ps-3"></ul>
                         </div>
-
-                        <div class="col-md-4">
-                            {{ form.centroId.label(class="form-label fw-semibold") }}
-                            {{ form.centroId(class="form-select") }}
-                            {% for error in form.centroId.errors %}
-                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-4">
-                            {{ form.recibidoPor.label(class="form-label fw-semibold") }}
-                            {{ form.recibidoPor(class="form-control", maxlength=120, autocomplete="off", placeholder="Nombre de quien recibe") }}
-                            {% for error in form.recibidoPor.errors %}
-                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        {# Ayuda: sugerido por tipo del centro elegido (no limita la entrega) #}
-                        <div class="col-12 d-none" id="panel-sugeridos-col">
-                            <div id="panel-sugeridos" class="alert alert-light border small mb-0 d-none"
-                                 data-url-base="{{ url_for('centros.index') }}" role="status" aria-live="polite">
-                                <div class="fw-semibold mb-1"><i class="fas fa-lightbulb me-1 text-warning"></i>Sugerido para este centro</div>
-                                <ul id="lista-sugeridos" class="mb-0 ps-3"></ul>
-                            </div>
-                        </div>
-
-                        <div class="col-md-12">
-                            <label class="form-label fw-semibold" for="folio-select">
-                                {{ form.folio_ids.label.text }}
-                                <span class="badge bg-info text-dark ms-2" id="selected-count" aria-live="polite">0 seleccionados</span>
-                            </label>
-                            <label class="form-label fw-semibold" for="tipo-select">Tipo de certificado</label>
-                            <select id="tipo-select" name="tipoFilter" class="form-select mb-2">
-                                <option value="">Seleccione un tipo de certificado</option>
-                                {% for t in tipos %}
-                                    <option value="{{ t.id }}"{% if t.id == tipo_actual %} selected{% endif %}>{{ t.name }}</option>
-                                {% endfor %}
-                            </select>
-                            <label class="form-label fw-semibold" for="anio-select">Año del folio</label>
-                            <select id="anio-select" name="anioFilter" class="form-select mb-2">
-                                <option value="">Todos los años</option>
-                                {% for a in anios %}
-                                    <option value="{{ a }}"{% if a == anio_actual %} selected{% endif %}>{{ a }}</option>
-                                {% endfor %}
-                            </select>
-                            {% with con_sugerido=true %}{% include 'components/seleccion_rango.html' %}{% endwith %}
-                            <div class="row g-3">
-                                <div class="col-md-8">
-                                    {{ form.folio_ids(class="form-select", size="10", id="folio-select") }}
-                                    <small class="text-muted" id="folio-hint" aria-live="polite">Seleccione un tipo de certificado para ver los folios</small>
-                                    {% for error in form.folio_ids.errors %}
-                                        <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                                    {% endfor %}
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="border rounded p-3 bg-body-tertiary h-100" id="folio-resumen"
-                                         aria-live="polite">
-                                        <div class="d-flex justify-content-between align-items-center mb-2">
-                                            <span class="text-muted small">Folio inicial</span>
-                                            <span class="fw-semibold" id="resumen-inicial">—</span>
-                                        </div>
-                                        <div class="d-flex justify-content-between align-items-center mb-2">
-                                            <span class="text-muted small">Folio final</span>
-                                            <span class="fw-semibold" id="resumen-final">—</span>
-                                        </div>
-                                        <div class="d-flex justify-content-between align-items-center">
-                                            <span class="text-muted small">Cantidad</span>
-                                            <span class="badge bg-primary" id="resumen-cantidad">0</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
+                        <button type="button" class="btn btn-sm btn-outline-success" id="usar-sugerido">
+                            <i class="fas fa-lightbulb me-1" aria-hidden="true"></i>Usar sugerido
+                        </button>
                     </div>
-
-                    <hr>
-
-                    <div class="d-flex justify-content-end gap-2">
-                        <a href="{{ url_for('entregas.index') }}" class="btn btn-outline-secondary">Cancelar</a>
-                        {{ form.submit(class="btn btn-primary") }}
-                    </div>
-                </form>
+                </div>
             </div>
         </div>
     </div>
-</div>
+
+    {# Ítems + pie #}
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white border-bottom">
+            <h6 class="mb-0 fw-semibold"><i class="fas fa-list-ol me-2 text-primary" aria-hidden="true"></i>Folios a entregar</h6>
+        </div>
+        <div class="card-body">
+            {% for error in form.folio_ids.errors %}
+                <div class="alert alert-danger py-2" role="alert">{{ error }}</div>
+            {% endfor %}
+            {{ factura_items(tipos, anios, anio_defecto, none) }}
+            {# Fuente de verdad del POST y de la confirmación; la llena la tabla. #}
+            {{ form.folio_ids(id="folio-select", hidden=true, **{'data-sin-listbox': '', 'aria-hidden': 'true'}) }}
+        </div>
+    </div>
+
+    {# Acciones #}
+    <div class="d-flex justify-content-end gap-2">
+        <a href="{{ url_for('entregas.index') }}" class="btn btn-outline-secondary">Cancelar</a>
+        {{ form.submit(class="btn btn-primary", **{'data-factura-registrar': ''}) }}
+    </div>
+</form>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/seleccion_rango.js') }}"></script>
+<script src="{{ url_for('static', filename='js/factura_items.js') }}"></script>
 <script nonce="{{ csp_nonce() }}">
-    const select = document.getElementById('folio-select');
-    const counter = document.getElementById('selected-count');
-    const tipoSelect = document.getElementById('tipo-select');
-    const anioSelect = document.getElementById('anio-select');
-    const hint = document.getElementById('folio-hint');
+    (function () {
+        const URL_DISPONIBLES = {{ url_for('entregas.folios_disponibles')|tojson }};
+        const select = document.getElementById('folio-select');
+        const cache = new Map();
 
-    // Sin campo de búsqueda: se carga el total de folios del tipo elegido
-    const LIMIT = 10000;
-    const HINT_TIPO = 'Seleccione un tipo de certificado para ver los folios';
-    const HINT_OK = 'Use Desde/Hasta para un rango, o marque las casillas una por una';
-
-    function updateResumen() {
-        const opciones = Array.from(select.selectedOptions);
-        const numeros = opciones
-            .map(o => (o.text.match(/^Folio\s+(\d+)/) || [])[1])
-            .filter(Boolean)
-            .map(Number);
-        const inicial = numeros.length ? Math.min(...numeros) : null;
-        const final = numeros.length ? Math.max(...numeros) : null;
-        // 1 solo seleccionado: min == max → inicial y final muestran lo mismo.
-        document.getElementById('resumen-inicial').textContent =
-            inicial !== null ? inicial : '—';
-        document.getElementById('resumen-final').textContent =
-            final !== null ? final : '—';
-        document.getElementById('resumen-cantidad').textContent = opciones.length;
-    }
-
-    function updateCounter() {
-        const n = select.selectedOptions.length;
-        counter.textContent = n === 1 ? '1 seleccionado' : n + ' seleccionados';
-        updateResumen();
-    }
-
-    select.addEventListener('change', updateCounter);
-
-    function limpiarFolios() {
-        select.innerHTML = '';
-        updateCounter();
-    }
-
-    // Folios disponibles contra /entregas/api/folios-disponibles.
-    // Sin tipo de certificado no se piden folios; con tipo se piden todos.
-    // seq: si cambia el tipo mientras vuela el fetch, la respuesta vieja no
-    // debe pintar la lista (carrera de respuestas fuera de orden).
-    let seq = 0;
-    async function loadFolios() {
-        const t = ++seq;
-        const tipo = tipoSelect.value;
-        if (!tipo) {
-            hint.textContent = HINT_TIPO;
-            return;
+        // Disponibles por (tipo, año), una vez por página: la validación de
+        // cada renglón trabaja sobre esta lista (el servidor vuelve a validar).
+        function cargar(tipo, anio) {
+            const clave = tipo + '|' + anio;
+            if (!cache.has(clave)) {
+                const qs = new URLSearchParams({tipo: tipo, anio: anio, limit: 10000});
+                const p = fetch(URL_DISPONIBLES + '?' + qs).then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                });
+                p.catch(function () { cache.delete(clave); });  // un error no queda cacheado
+                cache.set(clave, p);
+            }
+            return cache.get(clave);
         }
-        hint.textContent = HINT_OK;
-        hint.classList.remove('text-danger');
-        try {
-            const resp = await fetch(`{{ url_for('entregas.folios_disponibles') }}?tipo=${encodeURIComponent(tipo)}&anio=${encodeURIComponent(anioSelect.value)}&limit=${LIMIT}`);
-            if (t !== seq) return;
-            if (!resp.ok) throw new Error('HTTP ' + resp.status);
-            const items = await resp.json();
-            if (t !== seq) return;
-            const seleccionados = Array.from(select.selectedOptions)
-                .map(o => ({ value: o.value, text: o.text }));
-            select.innerHTML = '';
-            for (const item of items) {
-                if (seleccionados.some(s => s.value == item.id)) continue;
-                const opt = document.createElement('option');
-                opt.value = item.id;
-                opt.text = item.texto;
-                select.appendChild(opt);
-            }
-            // Aviso de truncamiento: el endpoint limita a 10000 folios; sin
-            // esto el usuario creía estar viendo todos los disponibles.
-            const total = Number(resp.headers.get('X-Folios-Total') || 0);
-            if (total > items.length) {
-                const opt = document.createElement('option');
-                opt.disabled = true;
-                opt.text = `…y ${total - items.length} folios disponibles no mostrados`;
-                select.appendChild(opt);
-            }
-            for (const s of seleccionados) {
-                const opt = document.createElement('option');
-                opt.value = s.value;
-                opt.text = s.text;
-                opt.selected = true;
-                select.appendChild(opt);
-            }
-        } catch (e) {
-            if (t !== seq) return;
-            hint.classList.add('text-danger');
-            hint.textContent = 'Error al cargar los folios. Intente de nuevo.';
-        }
-    }
 
-    // Cambiar de tipo (incluido volver al placeholder) limpia lista y selección
-    // Igual con el año: la selección de otro año no debe viajar oculta
-    for (const filtro of [tipoSelect, anioSelect]) {
-        filtro.addEventListener('change', function () {
-            limpiarFolios();
-            loadFolios();
+        const folios = FacturaItems.validadorPorFolios(cargar, 'disponibles');
+        const tabla = FacturaItems.iniciar({
+            contenedor: document.querySelector('[data-factura]'),
+            maxFilas: 50,
+            validar: folios.validar,
+            alCambiar: function (resumen) {
+                FacturaItems.llenarSelect(select, resumen.ids, folios.textoDe);
+            },
         });
-    }
 
-    if (tipoSelect.value) {
-        loadFolios();
-    } else {
-        hint.textContent = HINT_TIPO;
-    }
-
-    // Estado inicial del contador y del resumen (POST revalidado con selección)
-    updateCounter();
-
-    // --- Sugerido por tipo del centro elegido (solo ayuda visual) ---
-    // Se arma con textContent: nombres de tipo vienen de la DB (nunca innerHTML).
-    const centroSelect = document.getElementById('centroId');
-    const panelSug = document.getElementById('panel-sugeridos');
-    const panelSugCol = document.getElementById('panel-sugeridos-col');
-    const listaSug = document.getElementById('lista-sugeridos');
-    let sugeridos = [];
-    let seqSug = 0;
-
-    function pintarSugeridos() {
-        listaSug.replaceChildren();
-        const tipoActual = Number(tipoSelect.value) || null;
-        sugeridos.forEach(function (s) {
-            const li = document.createElement('li');
-            const nombre = document.createElement('span');
-            nombre.textContent = s.tipo.nombre + ': sugerido ';
-            const valor = document.createElement('strong');
-            valor.textContent = s.sugerido;
-            const extra = document.createElement('span');
-            extra.className = 'text-muted';
-            extra.textContent = ' (tiene ' + s.pendientes + ' pendiente' + (s.pendientes === 1 ? '' : 's') + ')';
-            li.append(nombre, valor, extra);
-            if (s.tipo.id === tipoActual) li.classList.add('fw-semibold', 'text-primary');
-            listaSug.appendChild(li);
+        // Al elegir el tipo de un renglón sin «Desde», se propone el siguiente
+        // disponible que ningún renglón anterior haya tomado.
+        document.querySelector('#factura-items').addEventListener('change', async function (e) {
+            if (!e.target.matches('[data-campo=tipo], [data-campo=anio]')) return;
+            const el = e.target.closest('tbody[data-fila]');
+            const desde = el.querySelector('[data-campo=desde]');
+            const fila = tabla.filas().find(function (f) { return f.el === el; });
+            if (desde.value || !fila.tipo || !fila.anio) return;
+            const usados = new Set(tabla.resumen().ids);
+            const libre = (await cargar(fila.tipo, fila.anio)).find(function (i) { return !usados.has(i.id); });
+            if (libre && !desde.value) {
+                desde.value = libre.folio;
+                desde.dispatchEvent(new Event('input', {bubbles: true}));
+            }
         });
-        panelSug.classList.toggle('d-none', sugeridos.length === 0);
-        panelSugCol.classList.toggle('d-none', sugeridos.length === 0);
-        actualizarBotonSugerido();
-    }
 
-    // "Usar sugerido (N)": marca los N folios disponibles de número más bajo
-    // del tipo elegido. Solo ayuda: el usuario puede ajustar antes de guardar.
-    const btnSug = document.getElementById('usar-sugerido');
-    const msgRango = document.getElementById('rango-msg');
+        // --- Sugerido por tipo del centro elegido (solo ayuda) ---
+        // Se arma con textContent: nombres de tipo vienen de la DB (nunca innerHTML).
+        const centroSelect = document.getElementById('centroId');
+        const panelSug = document.getElementById('panel-sugeridos');
+        const panelSugCol = document.getElementById('panel-sugeridos-col');
+        const listaSug = document.getElementById('lista-sugeridos');
+        const btnSug = document.getElementById('usar-sugerido');
+        const anioEnCurso = {{ anio_defecto|tojson }};
+        let sugeridos = [];
+        let seqSug = 0;
 
-    function actualizarBotonSugerido() {
-        const tipoId = Number(tipoSelect.value) || null;
-        const s = sugeridos.find(function (x) { return x.tipo.id === tipoId; });
-        const n = s ? s.sugerido : 0;
-        btnSug.dataset.cantidad = String(n);
-        btnSug.querySelector('span').textContent = 'Usar sugerido (' + n + ')';
-        btnSug.classList.toggle('d-none', !n);
-    }
-
-    btnSug.addEventListener('click', function () {
-        const n = Number(btnSug.dataset.cantidad) || 0;
-        const candidatos = Array.from(select.options)
-            .filter(function (o) { return !o.disabled && SeleccionFolios.numeroDe(o) !== null; })
-            .sort(function (a, b) { return SeleccionFolios.numeroDe(a) - SeleccionFolios.numeroDe(b); })
-            .slice(0, n);
-        if (!candidatos.length) {
-            SeleccionFolios.avisar(msgRango, 'No hay folios disponibles de este tipo para seleccionar.', 'error');
-            return;
+        function pintarSugeridos() {
+            listaSug.replaceChildren();
+            sugeridos.forEach(function (s) {
+                const li = document.createElement('li');
+                const nombre = document.createElement('span');
+                nombre.textContent = s.tipo.nombre + ': sugerido ';
+                const valor = document.createElement('strong');
+                valor.textContent = s.sugerido;
+                const extra = document.createElement('span');
+                extra.className = 'text-muted';
+                extra.textContent = ' (tiene ' + s.pendientes + ' pendiente' + (s.pendientes === 1 ? '' : 's') + ')';
+                li.append(nombre, valor, extra);
+                listaSug.appendChild(li);
+            });
+            const hay = sugeridos.length > 0;
+            panelSug.classList.toggle('d-none', !hay);
+            panelSugCol.classList.toggle('d-none', !hay);
+            btnSug.classList.toggle('d-none', !sugeridos.some(function (s) { return s.sugerido > 0; }));
         }
-        const elegidos = new Set(candidatos);
-        SeleccionFolios.seleccionar(select, function (o) { return elegidos.has(o); });
-        if (candidatos.length < n) {
-            SeleccionFolios.avisar(msgRango, 'Solo hay ' + candidatos.length + ' folios disponibles de los '
-                + n + ' sugeridos: se seleccionaron todos.', 'error');
-        } else {
-            SeleccionFolios.avisar(msgRango, 'Se seleccionaron los ' + n
-                + ' folios disponibles de número más bajo (sugerido para este centro).', 'ok');
-        }
-    });
 
-    async function cargarSugeridos() {
-        const t = ++seqSug;
-        sugeridos = [];
-        const id = Number(centroSelect.value);
-        if (!id) { pintarSugeridos(); return; }
-        try {
-            const base = panelSug.dataset.urlBase.replace(/\/$/, '');
-            const resp = await fetch(base + '/' + id + '/api/sugeridos',
-                                     {headers: {'Accept': 'application/json'}});
-            if (!resp.ok) throw new Error(resp.status);
-            const datos = await resp.json();
-            if (t !== seqSug) return;  // llegó tarde: el usuario ya cambió de centro
-            sugeridos = datos;
-        } catch (e) {
-            if (t !== seqSug) return;
-            sugeridos = [];  // sin ayuda, pero la entrega sigue funcionando
-        }
-        pintarSugeridos();
-    }
+        // «Usar sugerido»: un renglón por tipo con sugerido > 0, desde el
+        // siguiente disponible hasta completar la cantidad sugerida.
+        btnSug.addEventListener('click', async function () {
+            const filas = [];
+            for (const s of sugeridos.filter(function (x) { return x.sugerido > 0; })) {
+                const libres = await cargar(s.tipo.id, anioEnCurso);
+                const tomados = libres.slice(0, s.sugerido);
+                if (tomados.length) {
+                    filas.push({tipo: s.tipo.id, anio: anioEnCurso,
+                                desde: tomados[0].folio, hasta: tomados[tomados.length - 1].folio});
+                }
+            }
+            if (!filas.length) return;
+            tabla.vaciar();  // deja un solo renglón en blanco
+            const primera = tabla.filas()[0].el;
+            filas.forEach(function (f, i) {
+                if (i === 0) {
+                    primera.querySelector('[data-campo=tipo]').value = String(f.tipo);
+                    primera.querySelector('[data-campo=anio]').value = String(f.anio);
+                    primera.querySelector('[data-campo=desde]').value = f.desde;
+                    primera.querySelector('[data-campo=hasta]').value = f.hasta;
+                } else {
+                    tabla.agregar(f);
+                }
+            });
+            tabla.revalidarTodo();
+        });
 
-    centroSelect.addEventListener('change', cargarSugeridos);
-    tipoSelect.addEventListener('change', pintarSugeridos);
-    if (centroSelect.value) cargarSugeridos();
+        async function cargarSugeridos() {
+            const t = ++seqSug;
+            sugeridos = [];
+            const id = Number(centroSelect.value);
+            if (!id) { pintarSugeridos(); return; }
+            try {
+                const base = panelSug.dataset.urlBase.replace(/\/$/, '');
+                const resp = await fetch(base + '/' + id + '/api/sugeridos',
+                                         {headers: {'Accept': 'application/json'}});
+                if (!resp.ok) throw new Error(resp.status);
+                const datos = await resp.json();
+                if (t !== seqSug) return;  // llegó tarde: el usuario ya cambió de centro
+                sugeridos = datos;
+            } catch (e) {
+                if (t !== seqSug) return;
+                sugeridos = [];  // sin ayuda, pero la entrega sigue funcionando
+            }
+            pintarSugeridos();
+        }
+
+        centroSelect.addEventListener('change', cargarSugeridos);
+        if (centroSelect.value) cargarSugeridos();
+    })();
 </script>
 {% endblock %}

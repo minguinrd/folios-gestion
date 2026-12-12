@@ -7,6 +7,7 @@ from openpyxl import Workbook, load_workbook
 
 from app.models.folio import Folio
 from app.models.recepcion_folio import RecepcionFolio
+from tests.conftest import datos_recepcion
 
 HEADERS = ['fecha', 'anioCert', 'tipoCert', 'folioInicial', 'folioFinal',
            'usuario']
@@ -70,10 +71,7 @@ def test_preview_muestra_fila_valida(admin_client, tipo):
 
 
 def test_preview_marca_solape_contra_db(admin_client, tipo):
-    admin_client.post('/recepcion/create', data={
-        'fecha': '2026-09-28', 'anioCert': 2026, 'tipoCert': tipo.id,
-        'folioInicial': 100, 'folioFinal': 110,
-    }, follow_redirects=True)
+    admin_client.post('/recepcion/create', data=datos_recepcion('2026-09-28', (tipo.id, 2026, 100, 110)), follow_redirects=True)
 
     resp = post_importar(admin_client, HEADERS,
                          [['2026-10-01', 2026, tipo.name, 105, 120, 'adminuser']])

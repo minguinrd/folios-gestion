@@ -77,9 +77,6 @@ def index():
 def create():
 
     form = DevolucionForm()
-    # tipoFilter es solo filtro de interfaz (no es campo del form): se lee para
-    # reseleccionar el tipo tras una revalidación de POST.
-    tipo_actual = request.form.get('tipoFilter', type=int) if request.method == 'POST' else None
     # choices solo para los ids enviados y solo del centro elegido: la lista
     # completa del centro podía cargar miles de filas en cada validación.
     centro_seleccionado = form.centroId.data if request.method == 'POST' else None
@@ -156,7 +153,7 @@ def create():
     tipos = TipoCertificado.query.filter_by(activo=True) \
         .order_by(TipoCertificado.name).all()
     return render_template('devoluciones/create.html', form=form, tipos=tipos,
-                           tipo_actual=tipo_actual)
+                           anios=anios_con_folios(), anio_defecto=date.today().year)
 
 
 @devoluciones_bp.route('/<int:id>/edit', methods=['GET', 'POST'])

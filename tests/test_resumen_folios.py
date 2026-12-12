@@ -8,18 +8,13 @@ def get(client, ruta):
 
 
 def test_entregas_create_muestra_resumen(auth_client):
+    # El resumen es el pie de la tabla de ítems: total por tipo y total general.
     html = get(auth_client, '/entregas/create')
-    assert 'id="folio-resumen"' in html, 'falta el panel de resumen'
-    assert 'id="resumen-inicial"' in html
-    assert 'id="resumen-final"' in html
-    assert 'id="resumen-cantidad"' in html
-    assert 'updateResumen' in html, 'la lógica JS del resumen no está'
+    assert 'id="factura-pie"' in html, 'falta el pie con totales'
+    assert 'data-total' in html
 
 
 def test_devoluciones_create_muestra_resumen(auth_client, centro):
     html = get(auth_client, '/devoluciones/create')
-    assert 'id="folio-resumen"' in html, 'falta el panel de resumen'
-    assert 'id="resumen-inicial"' in html
-    assert 'id="resumen-final"' in html
-    assert 'id="resumen-cantidad"' in html
-    assert 'updateResumen' in html, 'la lógica JS del resumen no está'
+    assert 'id="factura-pie"' in html, 'falta el pie con totales'
+    assert 'data-total' in html

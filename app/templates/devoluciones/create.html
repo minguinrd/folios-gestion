@@ -2,6 +2,7 @@
 
 {% block title %}Nueva Devolución{% endblock %}
 {% from 'components/migas.html' import migas %}
+{% from 'components/factura_items.html' import factura_items %}
 {% block migas %}{{ migas([('Devoluciones', url_for('devoluciones.index')), ('Nueva devolución', none)]) }}{% endblock %}
 
 {% block content %}
@@ -14,222 +15,114 @@
     </a>
 </div>
 
-<div class="row justify-content-center">
-    <div class="col-lg-10">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <form method="POST" data-loading
-                      data-confirm data-confirm-lista="folio-select" data-confirm-campos="centro-select" data-icon="question"
-                      data-title="¿Registrar la devolución?">
-                    {{ form.hidden_tag() }}
+<form method="POST" data-loading
+      data-confirm data-confirm-lista="folio-select" data-confirm-campos="centro-select" data-icon="question"
+      data-title="¿Registrar la devolución?">
+    {{ form.hidden_tag() }}
 
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            {{ form.centroId.label(class="form-label fw-semibold", for="centro-select") }}
-                            {{ form.centroId(class="form-select", id="centro-select") }}
-                            {% for error in form.centroId.errors %}
-                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold" for="tipo-select">Tipo de certificado</label>
-                            <select id="tipo-select" name="tipoFilter" class="form-select">
-                                <option value="">Seleccione un tipo de certificado</option>
-                                {% for t in tipos %}
-                                    <option value="{{ t.id }}"{% if t.id == tipo_actual %} selected{% endif %}>{{ t.name }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-
-                        <div class="col-md-12">
-                            <label class="form-label fw-semibold" for="folio-select">
-                                {{ form.folio_ids.label.text }}
-                                <span class="badge bg-info text-dark ms-2" id="selected-count" aria-live="polite">0 seleccionados</span>
-                            </label>
-                            <div class="row g-3">
-                                <div class="col-md-8">
-                                    {{ form.folio_ids(class="form-select", size="10", id="folio-select") }}
-                                    <small class="text-muted" id="folio-hint" aria-live="polite">Seleccione un tipo de certificado</small>
-                                    <div id="folio-vacio" class="text-muted mt-1" style="display:none;">
-                                        <i class="fas fa-info-circle me-1"></i>No hay folios pendientes de devolución para este centro
-                                    </div>
-                                    {% for error in form.folio_ids.errors %}
-                                        <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                                    {% endfor %}
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="border rounded p-3 bg-body-tertiary h-100" id="folio-resumen"
-                                         aria-live="polite">
-                                        <div class="d-flex justify-content-between align-items-center mb-2">
-                                            <span class="text-muted small">Folio inicial</span>
-                                            <span class="fw-semibold" id="resumen-inicial">—</span>
-                                        </div>
-                                        <div class="d-flex justify-content-between align-items-center mb-2">
-                                            <span class="text-muted small">Folio final</span>
-                                            <span class="fw-semibold" id="resumen-final">—</span>
-                                        </div>
-                                        <div class="d-flex justify-content-between align-items-center">
-                                            <span class="text-muted small">Cantidad</span>
-                                            <span class="badge bg-primary" id="resumen-cantidad">0</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-12">
-                            {{ form.fechaDevolucion.label(class="form-label fw-semibold") }}
-                            {{ form.fechaDevolucion(class="form-control") }}
-                            {% for error in form.fechaDevolucion.errors %}
-                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-12">
-                            <div class="form-check">
-                                {{ form.en_blanco(class="form-check-input", id="en-blanco") }}
-                                {{ form.en_blanco.label(class="form-check-label fw-semibold") }}
-                            </div>
-                            <small class="form-text text-muted">
-                                Folios devueltos en blanco: no quedan como devolución — se libera
-                                la entrega y el folio vuelve a estar disponible para asignar a otro
-                                centro de salud. El historial queda en auditoría.
-                            </small>
-                        </div>
+    {# Encabezado #}
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    {{ form.centroId.label(class="form-label fw-semibold", for="centro-select") }}
+                    {{ form.centroId(class="form-select", id="centro-select") }}
+                    {% for error in form.centroId.errors %}
+                        <div class="text-danger small mt-1" role="alert">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-md-6">
+                    {{ form.fechaDevolucion.label(class="form-label fw-semibold") }}
+                    {{ form.fechaDevolucion(class="form-control") }}
+                    {% for error in form.fechaDevolucion.errors %}
+                        <div class="text-danger small mt-1" role="alert">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-12">
+                    <div class="form-check">
+                        {{ form.en_blanco(class="form-check-input", id="en-blanco") }}
+                        {{ form.en_blanco.label(class="form-check-label fw-semibold") }}
                     </div>
-
-                    <hr>
-
-                    <div class="d-flex justify-content-end gap-2">
-                        <a href="{{ url_for('devoluciones.index') }}" class="btn btn-outline-secondary">Cancelar</a>
-                        {{ form.submit(class="btn btn-primary") }}
-                    </div>
-                </form>
+                    <small class="form-text text-muted">
+                        Folios devueltos en blanco: no quedan como devolución — se libera
+                        la entrega y el folio vuelve a estar disponible para asignar a otro
+                        centro de salud. El historial queda en auditoría.
+                    </small>
+                </div>
             </div>
         </div>
     </div>
-</div>
+
+    {# Ítems + pie #}
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white border-bottom">
+            <h6 class="mb-0 fw-semibold"><i class="fas fa-list-ol me-2 text-primary" aria-hidden="true"></i>Folios a devolver</h6>
+        </div>
+        <div class="card-body">
+            {% for error in form.folio_ids.errors %}
+                <div class="alert alert-danger py-2" role="alert">{{ error }}</div>
+            {% endfor %}
+            <p class="text-muted small" id="sin-centro" role="status">Elija primero el centro de salud: los renglones se validan contra sus folios pendientes.</p>
+            {{ factura_items(tipos, anios, anio_defecto, none) }}
+            {# Fuente de verdad del POST y de la confirmación; la llena la tabla. #}
+            {{ form.folio_ids(id="folio-select", hidden=true, **{'data-sin-listbox': '', 'aria-hidden': 'true'}) }}
+        </div>
+    </div>
+
+    {# Acciones #}
+    <div class="d-flex justify-content-end gap-2">
+        <a href="{{ url_for('devoluciones.index') }}" class="btn btn-outline-secondary">Cancelar</a>
+        {{ form.submit(class="btn btn-primary", **{'data-factura-registrar': ''}) }}
+    </div>
+</form>
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/factura_items.js') }}"></script>
 <script nonce="{{ csp_nonce() }}">
-    const centroSelect = document.getElementById('centro-select');
-    const tipoSelect = document.getElementById('tipo-select');
-    const folioSelect = document.getElementById('folio-select');
-    const counter = document.getElementById('selected-count');
-    const folioHint = document.getElementById('folio-hint');
-    const folioVacio = document.getElementById('folio-vacio');
+    (function () {
+        const URL_BASE = {{ url_for('devoluciones.folios_por_centro', centro_id=0)|tojson }}.replace(/0$/, '');
+        const centroSelect = document.getElementById('centro-select');
+        const sinCentro = document.getElementById('sin-centro');
+        const select = document.getElementById('folio-select');
+        const cache = new Map();
 
-    function updateResumen() {
-        const opciones = Array.from(folioSelect.selectedOptions);
-        const numeros = opciones
-            .map(o => (o.text.match(/^Folio\s+(\d+)/) || [])[1])
-            .filter(Boolean)
-            .map(Number);
-        const inicial = numeros.length ? Math.min(...numeros) : null;
-        const final = numeros.length ? Math.max(...numeros) : null;
-        // 1 solo seleccionado: min == max → inicial y final muestran lo mismo.
-        document.getElementById('resumen-inicial').textContent =
-            inicial !== null ? inicial : '—';
-        document.getElementById('resumen-final').textContent =
-            final !== null ? final : '—';
-        document.getElementById('resumen-cantidad').textContent = opciones.length;
-    }
-
-    function updateCounter() {
-        const n = folioSelect.selectedOptions.length;
-        counter.textContent = n === 1 ? '1 seleccionado' : n + ' seleccionados';
-        updateResumen();
-    }
-
-    folioSelect.addEventListener('change', updateCounter);
-
-    function seleccionados() {
-        return Array.from(folioSelect.selectedOptions)
-            .map(o => ({ value: o.value, text: o.textContent }));
-    }
-
-    function pintarFolios(items, mantener) {
-        folioSelect.innerHTML = '';
-        for (const s of mantener) {
-            const opt = document.createElement('option');
-            opt.value = s.value;
-            opt.textContent = s.text;
-            opt.selected = true;
-            folioSelect.appendChild(opt);
-        }
-        for (const f of items) {
-            if (mantener.some(s => s.value == f.id)) continue;
-            const opt = document.createElement('option');
-            opt.value = f.id;
-            opt.textContent = f.texto;
-            folioSelect.appendChild(opt);
-        }
-        updateCounter();
-    }
-
-    // Sin tipo de certificado no se piden folios; sin centro tampoco.
-    // mantener = true solo en la carga inicial (revalidación de un POST con
-    // error): conserva las opciones que ya mandó el servidor. En cambios de
-    // tipo o de centro la selección se limpia siempre.
-    // seq: respuesta fuera de orden (cambio rápido de centro/tipo) no pinta.
-    let seq = 0;
-    function loadFolios(mantener) {
-        const t = ++seq;
-        const centroId = centroSelect.value;
-        const tipo = tipoSelect.value;
-        const guardados = mantener ? seleccionados() : [];
-
-        folioVacio.style.display = 'none';
-
-        if (!tipo) {
-            folioSelect.innerHTML = '';
-            updateCounter();
-            folioHint.style.display = 'block';
-            folioHint.textContent = 'Seleccione un tipo de certificado';
-            return;
-        }
-
-        if (!centroId) {
-            folioSelect.innerHTML = '';
-            updateCounter();
-            folioHint.style.display = 'block';
-            folioHint.textContent = 'Primero seleccione un Centro de Salud';
-            return;
-        }
-
-        folioHint.style.display = 'block';
-        folioHint.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Cargando folios...';
-
-        fetch(`/devoluciones/api/folios/${centroId}?tipo=${encodeURIComponent(tipo)}`)
-            .then(r => r.json())
-            .then(folios => {
-                if (t !== seq) return;
-                folioHint.style.display = 'none';
-                pintarFolios(folios, guardados);
-                if (folios.length === 0 && guardados.length === 0) {
-                    folioVacio.style.display = 'block';
-                }
-            })
-            .catch(() => {
-                if (t !== seq) return;
-                // Red caída o error del API: el spinner no debe quedarse pegado
-                // ni el select congelado en "Cargando folios...".
-                folioHint.style.display = 'block';
-                folioHint.innerHTML = '<i class="fas fa-exclamation-triangle text-danger me-1"></i>'
-                    + 'Error al cargar los folios. Intente de nuevo.';
+        // Pendientes del centro por tipo (todos los años; el renglón filtra el suyo).
+        function cargar(tipo, anio) {
+            const clave = centroSelect.value + '|' + tipo;
+            if (!cache.has(clave)) {
+                const p = fetch(URL_BASE + encodeURIComponent(centroSelect.value) + '?tipo=' + encodeURIComponent(tipo))
+                    .then(function (r) {
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
+                        return r.json();
+                    });
+                p.catch(function () { cache.delete(clave); });  // un error no queda cacheado
+                cache.set(clave, p);
+            }
+            return cache.get(clave).then(function (items) {
+                return items.filter(function (i) { return i.anio === anio; });
             });
-    }
+        }
 
-    function recargarSinSeleccion() {
-        folioSelect.innerHTML = '';
-        updateCounter();
-        loadFolios(false);
-    }
+        const folios = FacturaItems.validadorPorFolios(cargar, 'pendientes');
+        const tabla = FacturaItems.iniciar({
+            contenedor: document.querySelector('[data-factura]'),
+            maxFilas: 50,
+            validar: folios.validar,
+            alCambiar: function (resumen) {
+                FacturaItems.llenarSelect(select, resumen.ids, folios.textoDe);
+            },
+        });
 
-    centroSelect.addEventListener('change', recargarSinSeleccion);
-    tipoSelect.addEventListener('change', recargarSinSeleccion);
-    if (tipoSelect.value && centroSelect.value) loadFolios(true);  // revalidación de POST
+        // Sin centro no hay contra qué validar; al cambiarlo, todos los renglones
+        // se revalidan contra los pendientes del nuevo centro.
+        function aplicarCentro() {
+            const hay = Boolean(centroSelect.value);
+            sinCentro.hidden = hay;
+            tabla.habilitar(hay);
+        }
+        centroSelect.addEventListener('change', aplicarCentro);
+        aplicarCentro();
+    })();
 </script>
 {% endblock %}

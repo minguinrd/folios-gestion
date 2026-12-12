@@ -7,7 +7,7 @@ from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.recepcion_folio import RecepcionFolio
-from tests.conftest import make_folio, make_user
+from tests.conftest import make_folio, make_user, datos_recepcion
 
 Y = 2026
 
@@ -16,10 +16,7 @@ Y = 2026
 
 
 def test_recepcion_rechaza_rango_demasiado_grande(admin_client, app, tipo, operador):
-    resp = admin_client.post('/recepcion/create', data={
-        'fecha': '2026-01-01', 'anioCert': Y, 'tipoCert': tipo.id,
-        'folioInicial': 1, 'folioFinal': 10000000,
-    }, follow_redirects=True)
+    resp = admin_client.post('/recepcion/create', data=datos_recepcion('2026-01-01', (tipo.id, Y, 1, 10000000)), follow_redirects=True)
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'no puede superar' in html, 'rango gigante aceptado'
@@ -27,10 +24,7 @@ def test_recepcion_rechaza_rango_demasiado_grande(admin_client, app, tipo, opera
 
 
 def test_recepcion_acepta_rango_normal(admin_client, app, tipo, operador):
-    resp = admin_client.post('/recepcion/create', data={
-        'fecha': '2026-01-01', 'anioCert': Y, 'tipoCert': tipo.id,
-        'folioInicial': 1, 'folioFinal': 5,
-    }, follow_redirects=True)
+    resp = admin_client.post('/recepcion/create', data=datos_recepcion('2026-01-01', (tipo.id, Y, 1, 5)), follow_redirects=True)
     assert resp.status_code == 200
     assert Folio.query.count() == 5
     assert RecepcionFolio.query.count() == 1

@@ -8,7 +8,7 @@ from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.recepcion_folio import RecepcionFolio
-from tests.conftest import make_user
+from tests.conftest import make_user, datos_recepcion
 
 INI, FIN = 100, 105  # rango base de los tests: 6 folios
 
@@ -16,8 +16,7 @@ INI, FIN = 100, 105  # rango base de los tests: 6 folios
 def crear_recepcion(client, tipo_id, inicial=INI, final=FIN, anio=2026):
     resp = client.post(
         '/recepcion/create',
-        data={'fecha': '2026-09-28', 'anioCert': anio, 'tipoCert': tipo_id,
-              'folioInicial': inicial, 'folioFinal': final},
+        data=datos_recepcion('2026-09-28', (tipo_id, anio, inicial, final)),
         follow_redirects=True,
     )
     assert resp.status_code == 200, 'create de prueba falló'
@@ -347,8 +346,7 @@ def test_create_valor_fuera_de_int_rechazado(admin_client, tipo):
     (MariaDB strict tiraría DataError → 500 en create)."""
     resp = admin_client.post(
         '/recepcion/create',
-        data={'fecha': '2026-09-28', 'anioCert': 2026, 'tipoCert': tipo.id,
-              'folioInicial': 9999999999, 'folioFinal': 9999999999},
+        data=datos_recepcion('2026-09-28', (tipo.id, 2026, 9999999999, 9999999999)),
         follow_redirects=True,
     )
     assert resp.status_code == 200, 'no debe haber 500 por overflow de INT'

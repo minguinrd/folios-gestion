@@ -91,10 +91,10 @@ def test_centros_telefono_tipo_tel(admin_client):
 @pytest.mark.parametrize('ruta', ['/entregas/create', '/devoluciones/create'])
 def test_create_contadores_con_aria_live(admin_client, ruta):
     body = admin_client.get(ruta).get_data(as_text=True)
-    for ident in ('selected-count', 'folio-hint'):
-        tag = _tag_attr(body, rf'<[^>]*id="{ident}"[^>]*>')
-        assert tag, f'{ruta}: falta #{ident}'
-        assert 'aria-live' in tag, f'{ruta}: #{ident} cambia por JS sin aria-live'
+    # Lo que cambia por JS: el mensaje de cada renglón (la tabla de ítems).
+    tag = _tag_attr(body, r'<[^>]*data-campo="mensaje"[^>]*>')
+    assert tag, f'{ruta}: falta el mensaje del renglón'
+    assert 'aria-live' in tag, f'{ruta}: el mensaje del renglón cambia por JS sin aria-live'
 
 
 def test_reportes_stats_con_aria_live(admin_client):
@@ -108,7 +108,7 @@ def test_reportes_stats_con_aria_live(admin_client):
 @pytest.mark.parametrize('ruta', ['/entregas/create', '/devoluciones/create'])
 def test_badge_info_con_texto_oscuro(admin_client, ruta):
     body = admin_client.get(ruta).get_data(as_text=True)
-    assert 'badge bg-info text-dark' in body, \
+    assert 'class="badge bg-info"' not in body, \
         f'{ruta}: badge bg-info con texto blanco (contraste 1.96:1)'
 
 

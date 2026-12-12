@@ -3,7 +3,7 @@
 import warnings
 
 from app.extensions import db
-from tests.conftest import make_folio, make_user
+from tests.conftest import make_folio, make_user, datos_recepcion
 
 
 # --- guardas de estructura (los módulos nuevos deben existir) -----------------
@@ -91,8 +91,7 @@ def test_auditoria_registra_insert_de_recepcion(admin_client, app, tipo):
     from app.models.audit_log import AuditLog
     resp = admin_client.post(
         '/recepcion/create',
-        data={'fecha': '2026-09-28', 'anioCert': 2026, 'tipoCert': tipo.id,
-              'folioInicial': 9001, 'folioFinal': 9003},
+        data=datos_recepcion('2026-09-28', (tipo.id, 2026, 9001, 9003)),
         follow_redirects=True,
     )
     assert resp.status_code == 200

@@ -1,6 +1,9 @@
+import re
+
+from flask import request
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileAllowed, FileField, FileRequired
-from wtforms import IntegerField, SelectField, SubmitField
+from wtforms import FieldList, Form, FormField, IntegerField, SelectField, SubmitField
 from wtforms.validators import DataRequired, NumberRange
 from datetime import date
 
@@ -14,6 +17,9 @@ MAX_FOLIOS_POR_RECEPCION = 10000
 # Columnas `folioInicial`/`folioFinal` son db.Integer: más allá del máximo
 # de INT, MariaDB en modo strict tira DataError (500) al hacer flush.
 FOLIO_MAX = 2147483647
+
+# Renglones por envío en Nueva recepción (estilo factura).
+MAX_RENGLONES_RECEPCION = 50
 
 
 def detectar_solape(anioCert, tipoCert_id, folioInicial, folioFinal,
@@ -100,6 +106,83 @@ class RecepcionForm(FlaskForm):
             ))
             return False
         return True
+
+
+class RecepcionItemForm(Form):
+    """Un renglón (rango) de Nueva recepción. Sin CSRF: va dentro de RecepcionLoteForm."""
+    anioCert = IntegerField('Año', validators=[
+        DataRequired(message='Indique el año.'),
+        NumberRange(min=2000, max=2100, message='Ingrese un año entre 2000 y 2100.'),
+    ])
+    tipoCert = SelectField('Tipo', coerce=int, validators=[
+        DataRequired(message='Seleccione un tipo de certificado.'),
+    ])
+    folioInicial = IntegerField('Desde', validators=[
+        DataRequired(message='Indique el folio inicial.'),
+        NumberRange(min=1, max=FOLIO_MAX,
+                    message=f'Ingrese un número de folio entre 1 y {FOLIO_MAX}.'),
+    ])
+    folioFinal = IntegerField('Hasta', validators=[
+        DataRequired(message='Indique el folio final.'),
+        NumberRange(min=1, max=FOLIO_MAX,
+                    message=f'Ingrese un número de folio entre 1 y {FOLIO_MAX}.'),
+    ])
+
+
+class RecepcionLoteForm(FlaskForm):
+    """Nueva recepción: fecha + renglones; se guardan todos o ninguno."""
+    fecha = FechaLatinaField('Fecha de Recepción', validators=[
+        DataRequired(message='Seleccione una fecha.'),
+        NoFutura(),
+    ], default=date.today)
+    items = FieldList(FormField(RecepcionItemForm), min_entries=1,
+                      max_entries=MAX_RENGLONES_RECEPCION)
+    submit = SubmitField('Registrar Recepción')
+
+    def set_tipos(self, choices):
+        for item in self.items:
+            item.tipoCert.choices = choices
+
+    def validate_on_submit(self):
+        # FieldList descarta en silencio los renglones por encima de max_entries:
+        # se cuentan los enviados para rechazar en vez de guardar a medias.
+        enviados = {m.group(1) for k in request.form
+                    if (m := re.match(r'items-(\d+)-', k))}
+        if len(enviados) > MAX_RENGLONES_RECEPCION:
+            super().validate_on_submit()
+            self.items.errors.append(
+                f'Una recepción admite hasta {MAX_RENGLONES_RECEPCION} renglones '
+                f'(envió {len(enviados)}).')
+            return False
+        if not super().validate_on_submit():
+            return False
+        ok = True
+        vistos = []  # (n.º renglón, año, tipo, inicial, final)
+        for n, item in enumerate(self.items, start=1):
+            ini, fin = item.folioInicial.data, item.folioFinal.data
+            anio, tipo = item.anioCert.data, item.tipoCert.data
+            if fin < ini:
+                item.folioFinal.errors.append('El folio final debe ser mayor o igual al inicial.')
+                ok = False
+                continue
+            if fin - ini + 1 > MAX_FOLIOS_POR_RECEPCION:
+                item.folioFinal.errors.append(
+                    f'Un renglón no puede superar {MAX_FOLIOS_POR_RECEPCION} folios '
+                    f'(pidió {fin - ini + 1}).')
+                ok = False
+                continue
+            cruce = next((m for m, a, t, i, f in vistos
+                          if a == anio and t == tipo and i <= fin and f >= ini), None)
+            if cruce:
+                item.folioInicial.errors.append(f'Se cruza con el renglón {cruce}.')
+                ok = False
+            solape = detectar_solape(anio, tipo, ini, fin)
+            if solape:
+                item.folioInicial.errors.append(msg_solape(
+                    ini, fin, solape.folioInicial, solape.folioFinal))
+                ok = False
+            vistos.append((n, anio, tipo, ini, fin))
+        return ok
 
 
 class EditarRecepcionForm(RecepcionForm):

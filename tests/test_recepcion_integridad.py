@@ -2,18 +2,13 @@
 
 from app.models.recepcion_folio import RecepcionFolio
 from app.models.folio import Folio
+from tests.conftest import datos_recepcion
 
 
 def _post_recepcion(client, tipo_id, inicial, final, anio=2026):
     return client.post(
         '/recepcion/create',
-        data={
-            'fecha': '2026-09-28',
-            'anioCert': anio,
-            'tipoCert': tipo_id,
-            'folioInicial': inicial,
-            'folioFinal': final,
-        },
+        data=datos_recepcion('2026-09-28', (tipo_id, anio, inicial, final)),
         follow_redirects=True,
     )
 

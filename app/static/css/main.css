@@ -744,3 +744,34 @@ body {
 .listbox-checks .list-group-item {
     cursor: pointer;
 }
+
+/* ---------- Tabla de ítems estilo factura (components/factura_items.html) ---------- */
+.factura-tabla .factura-fila + .factura-fila > tr:first-child > td {
+    border-top: 1px solid var(--bs-border-color);
+}
+.factura-tabla .factura-mensaje small:empty { display: none; }
+.factura-tabla .factura-fila-error input,
+.factura-tabla .factura-fila-error select { border-color: var(--bs-danger); }
+.factura-tabla tfoot td { border-bottom: 0; }
+
+/* Móvil: cada renglón es una tarjeta con etiquetas (data-label). */
+@media (max-width: 767.98px) {
+    .factura-tabla thead { display: none; }
+    .factura-tabla .factura-fila {
+        display: block;
+        border: 1px solid var(--bs-border-color);
+        border-radius: var(--bs-border-radius);
+        margin-bottom: .75rem;
+        padding: .5rem;
+    }
+    .factura-tabla .factura-fila tr { display: block; }
+    .factura-tabla .factura-fila td { display: block; border: 0; padding: .25rem 0; }
+    .factura-tabla .factura-fila td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: .8rem;
+        color: var(--bs-secondary-color);
+    }
+    .factura-tabla .factura-fila td.text-end { text-align: start !important; }
+    .factura-tabla tfoot, .factura-tabla tfoot tr { display: table; width: 100%; }
+}

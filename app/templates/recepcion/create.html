@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
+{% from 'components/migas.html' import migas %}
+{% from 'components/factura_items.html' import factura_items %}
 
 {% block title %}Nueva Recepción{% endblock %}
-{% from 'components/migas.html' import migas %}
 {% block migas %}{{ migas([('Recepción', url_for('recepcion.index')), ('Nueva recepción', none)]) }}{% endblock %}
 
 {% block content %}
@@ -14,96 +15,92 @@
     </a>
 </div>
 
-<div class="row justify-content-center">
-    <div class="col-lg-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <form method="POST" data-loading
-                      data-confirm data-icon="question" data-title="¿Registrar la recepción?"
-                      data-confirm-campos="fecha,anioCert,tipoCert"
-                      data-confirm-rango="folioInicial,folioFinal">
-                    {{ form.hidden_tag() }}
+<form method="POST" data-loading data-confirm data-icon="question"
+      data-title="¿Registrar la recepción?" data-confirm-factura
+      data-confirm-campos="fecha">
+    {{ form.hidden_tag() }}
 
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            {{ form.fecha.label(class="form-label fw-semibold") }}
-                            {{ form.fecha(class="form-control") }}
-                            {% for error in form.fecha.errors %}
-                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-6">
-                            {{ form.anioCert.label(class="form-label fw-semibold") }}
-                            {{ form.anioCert(class="form-control", placeholder="Ej: 2026") }}
-                            {% for error in form.anioCert.errors %}
-                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-12">
-                            {{ form.tipoCert.label(class="form-label fw-semibold") }}
-                            {{ form.tipoCert(class="form-select") }}
-                            {% for error in form.tipoCert.errors %}
-                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-6">
-                            {{ form.folioInicial.label(class="form-label fw-semibold") }}
-                            {{ form.folioInicial(class="form-control", placeholder="Ej: 1", inputmode="numeric") }}
-                            {% for error in form.folioInicial.errors %}
-                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-6">
-                            {{ form.folioFinal.label(class="form-label fw-semibold") }}
-                            {{ form.folioFinal(class="form-control", placeholder="Ej: 100", inputmode="numeric") }}
-                            {% for error in form.folioFinal.errors %}
-                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-12">
-                            <div class="alert alert-info mb-0" role="status">
-                                <i class="fas fa-info-circle me-1"></i>
-                                Se crearán folios individuales del <strong id="preview-inicial">?</strong> al <strong id="preview-final">?</strong>
-                                (<span id="preview-total">0</span> folios)
-                            </div>
-                        </div>
-                    </div>
-
-                    <hr>
-
-                    <div class="d-flex justify-content-end gap-2">
-                        <a href="{{ url_for('recepcion.index') }}" class="btn btn-outline-secondary">Cancelar</a>
-                        {{ form.submit(class="btn btn-primary") }}
-                    </div>
-                </form>
+    {# Encabezado #}
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    {{ form.fecha.label(class="form-label fw-semibold") }}
+                    {{ form.fecha(class="form-control") }}
+                    {% for error in form.fecha.errors %}
+                        <div class="text-danger small mt-1" role="alert">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-md-8 d-flex align-items-end">
+                    <p class="text-muted small mb-0">
+                        Un renglón por rango recibido. Cada rango crea sus folios individuales;
+                        se registran todos o ninguno.
+                    </p>
+                </div>
             </div>
         </div>
     </div>
-</div>
+
+    {# Ítems + pie #}
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white border-bottom">
+            <h6 class="mb-0 fw-semibold"><i class="fas fa-list-ol me-2 text-primary" aria-hidden="true"></i>Rangos recibidos</h6>
+        </div>
+        <div class="card-body">
+            {% for error in form.items.errors if error is string %}
+                <div class="alert alert-danger py-2" role="alert">{{ error }}</div>
+            {% endfor %}
+            {{ factura_items(tipos, anios, anio_defecto, 'items', filas) }}
+        </div>
+    </div>
+
+    {# Acciones #}
+    <div class="d-flex justify-content-end gap-2">
+        <a href="{{ url_for('recepcion.index') }}" class="btn btn-outline-secondary">Cancelar</a>
+        {{ form.submit(class="btn btn-primary", **{'data-factura-registrar': ''}) }}
+    </div>
+</form>
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/factura_items.js') }}"></script>
 <script nonce="{{ csp_nonce() }}">
-    const inicial = document.getElementById('folioInicial');
-    const final_ = document.getElementById('folioFinal');
-    const previewInicial = document.getElementById('preview-inicial');
-    const previewFinal = document.getElementById('preview-final');
-    const previewTotal = document.getElementById('preview-total');
+    (function () {
+        const URL_SOLAPE = {{ url_for('recepcion.api_solape')|tojson }};
+        const cache = new Map();
 
-    function updatePreview() {
-        const i = parseInt(inicial.value) || 0;
-        const f = parseInt(final_.value) || 0;
-        previewInicial.textContent = i || '?';
-        previewFinal.textContent = f || '?';
-        previewTotal.textContent = f >= i ? (f - i + 1) : 0;
-    }
+        async function solape(fila) {
+            const clave = [fila.tipo, fila.anio, fila.desde, fila.hasta].join('|');
+            if (!cache.has(clave)) {
+                const qs = new URLSearchParams({tipo: fila.tipo, anio: fila.anio, desde: fila.desde, hasta: fila.hasta});
+                cache.set(clave, fetch(URL_SOLAPE + '?' + qs).then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                }));
+            }
+            return (await cache.get(clave)).solape;
+        }
 
-    inicial.addEventListener('input', updatePreview);
-    final_.addEventListener('input', updatePreview);
+        FacturaItems.iniciar({
+            contenedor: document.querySelector('[data-factura]'),
+            maxFilas: 50,
+            validar: async function (fila, ctx) {
+                const cantidad = fila.hasta - fila.desde + 1;
+                if (cantidad > 10000) {
+                    return {ok: false, mensaje: 'Un renglón no puede superar 10000 folios (pidió ' + cantidad + ').'};
+                }
+                const cruce = ctx.anteriores.find(function (a) {
+                    return a.tipo === fila.tipo && a.anio === fila.anio
+                        && a.desde <= fila.hasta && a.hasta >= fila.desde;
+                });
+                if (cruce) return {ok: false, mensaje: 'Se cruza con el renglón ' + cruce.n + '.'};
+                const s = await solape(fila);
+                if (s) {
+                    return {ok: false, mensaje: 'Se cruza con el rango ' + s.inicial + '–' + s.final + ' ya recibido.'};
+                }
+                return {ok: true, mensaje: cantidad === 1 ? '1 folio nuevo' : cantidad + ' folios nuevos'};
+            },
+        });
+    })();
 </script>
 {% endblock %}

@@ -166,3 +166,12 @@ def folio_entregado(app, tipo, centro, operador):
     db.session.add(entrega)
     db.session.commit()
     return folio
+
+
+def datos_recepcion(fecha, *rangos):
+    """POST de /recepcion/create: `rangos` = (tipo_id, anio, inicial, final) por renglón."""
+    datos = {'fecha': fecha}
+    for i, (tipo_id, anio, inicial, final) in enumerate(rangos):
+        datos.update({f'items-{i}-tipoCert': tipo_id, f'items-{i}-anioCert': anio,
+                      f'items-{i}-folioInicial': inicial, f'items-{i}-folioFinal': final})
+    return datos

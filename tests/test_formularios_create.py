@@ -1,3 +1,4 @@
+import pytest
 """Placeholder de centro y filtro por tipo en los formularios de creación."""
 
 import re
@@ -30,9 +31,9 @@ def test_create_entrega_muestra_placeholder_y_filtro_tipo(auth_client, app, tipo
 
     assert OPCION_PLACEHOLDER.search(html), (
         'el select de centro no arranca en el placeholder')
-    assert 'id="tipo-select"' in html, 'falta el dropdown de tipo de certificado'
-    assert '<option value="">Seleccione un tipo de certificado</option>' in html, (
-        'el filtro de tipo debe arrancar en el placeholder')
+    assert 'data-campo="tipo"' in html, 'falta el tipo de certificado en los renglones'
+    assert '<option value="">Seleccione…</option>' in html, (
+        'el tipo del renglón debe arrancar en el placeholder')
     assert f'<option value="{tipo.id}">' in html, 'el tipo activo no se lista'
 
 
@@ -41,8 +42,8 @@ def test_create_devolucion_muestra_placeholder_y_filtro_tipo(auth_client, app, t
 
     assert OPCION_PLACEHOLDER.search(html), (
         'el select de centro no arranca en el placeholder')
-    assert 'id="tipo-select"' in html, 'falta el dropdown de tipo de certificado'
-    assert '<option value="">Seleccione un tipo de certificado</option>' in html
+    assert 'data-campo="tipo"' in html, 'falta el tipo de certificado en los renglones'
+    assert '<option value="">Seleccione…</option>' in html
 
 
 def test_create_entrega_sin_centro_no_crea_registro(auth_client, app, tipo, operador):
@@ -126,8 +127,7 @@ def test_create_entrega_no_carga_folios_sin_tipo(auth_client, app, tipo):
     assert opciones is not None, 'select de folios ausente'
     assert '<option' not in opciones, (
         'el select de folios ya viene poblado sin elegir tipo de certificado')
-    assert 'id="folio-hint" aria-live="polite">Seleccione un tipo de certificado para ver los folios' in html, (
-        'sin hint que explique por qué no hay folios')
+    assert 'data-sin-listbox' in html, 'el select oculto no debe volverse lista de casillas'
 
 
 def test_create_devolucion_no_carga_folios_sin_tipo(auth_client, app, tipo):
@@ -137,32 +137,20 @@ def test_create_devolucion_no_carga_folios_sin_tipo(auth_client, app, tipo):
     assert opciones is not None, 'select de folios ausente'
     assert '<option' not in opciones, (
         'el select de folios ya viene poblado sin elegir tipo de certificado')
-    assert '<small class="text-muted" id="folio-hint" aria-live="polite">Seleccione un tipo de certificado</small>' in html, (
-        'el hint inicial no pide el tipo de certificado')
+    assert 'Elija primero el centro de salud' in html, (
+        'sin aviso de que los renglones dependen del centro')
 
 
-def test_tipo_se_conserva_tras_error_de_validacion(auth_client, app, tipo, centro):
-    resp = auth_client.post('/entregas/create', data={
-        'folio_ids': [], 'fechaEntrega': '2026-09-28', 'centroId': '',
-        'tipoFilter': tipo.id,
-    }, follow_redirects=True)
-
+@pytest.mark.parametrize('url,datos', [
+    ('/entregas/create', {'fechaEntrega': '2026-09-28', 'centroId': ''}),
+    ('/devoluciones/create', {'fechaDevolucion': '2026-09-28', 'centroId': ''}),
+])
+def test_error_de_validacion_vuelve_al_formulario_estilo_factura(auth_client, app, tipo, centro, url, datos):
+    # Estilo factura: el tipo va en cada renglón; tras un rechazo la tabla vuelve vacía.
+    resp = auth_client.post(url, data={'folio_ids': [], **datos}, follow_redirects=True)
     assert resp.status_code == 200
-    assert f'<option value="{tipo.id}" selected>' in resp.get_data(as_text=True), (
-        'el tipo elegido se pierde al revalidar el form')
-
-
-def test_tipo_se_conserva_tras_error_de_validacion_devolucion(
-    auth_client, app, tipo, centro, folio_entregado
-):
-    resp = auth_client.post('/devoluciones/create', data={
-        'centroId': '', 'folio_ids': [folio_entregado.id],
-        'fechaDevolucion': '2026-09-28', 'tipoFilter': tipo.id,
-    }, follow_redirects=True)
-
-    assert resp.status_code == 200
-    assert f'<option value="{tipo.id}" selected>' in resp.get_data(as_text=True), (
-        'el tipo elegido se pierde al revalidar el form')
+    html = resp.get_data(as_text=True)
+    assert 'id="factura-items"' in html and PLACEHOLDER in html
 
 
 # ------------------------------------- sin búsqueda en la nueva entrega
@@ -172,7 +160,7 @@ def test_create_entrega_no_tiene_campo_de_busqueda(auth_client, app, tipo):
     """El tipo de certificado reemplaza a la búsqueda por número."""
     html = auth_client.get('/entregas/create').get_data(as_text=True)
     assert 'id="folio-search"' not in html, 'sigue el campo de búsqueda de folios'
-    assert 'id="tipo-select"' in html, 'sin el filtro de tipo que lo reemplaza'
+    assert 'data-campo="tipo"' in html, 'sin el tipo por renglón que lo reemplaza'
 
 
 def test_api_disponibles_respeta_limit(auth_client, app, tipo):

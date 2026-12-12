@@ -131,9 +131,10 @@ def test_entregas_y_devoluciones_con_conteo_y_limpiar(auth_client):
 
 def test_entrega_tiene_seleccion_por_rango_y_sugerido(admin_client, tipo):
     html = admin_client.get('/entregas/create').get_data(as_text=True)
-    for id_ in ('rango-desde', 'rango-hasta', 'rango-aplicar', 'usar-sugerido'):
+    # Estilo factura: los rangos son renglones de la tabla de ítems.
+    for id_ in ('factura-items', 'factura-agregar', 'usar-sugerido'):
         assert f'id="{id_}"' in html, id_
-    assert 'seleccion_rango.js' in html
+    assert 'factura_items.js' in html
 
 
 def test_devolucion_sin_seleccion_por_rango(admin_client, tipo):

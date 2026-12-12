@@ -19,6 +19,7 @@ from app.models.devolucion_folio import DevolucionFolio
 from app.models.folio_comentario import FolioComentario
 from app.models.transferencia_folio import TransferenciaFolio
 from app.recepcion.forms import (
+    RecepcionLoteForm,
     EditarRecepcionForm, ImportarRecepcionForm, RecepcionForm,
     detectar_solape, MAX_FOLIOS_POR_RECEPCION, FOLIO_MAX,
 )
@@ -276,37 +277,65 @@ def export_pdf():
 @login_required
 @permiso_requerido('recepcion.crear', hacia='blueprint')
 def create():
-
-    form = RecepcionForm()
-    form.tipoCert.choices = [(t.id, t.name) for t in TipoCertificado.query.filter_by(activo=True).order_by(TipoCertificado.name).all()]
+    form = RecepcionLoteForm()
+    tipos = TipoCertificado.query.filter_by(activo=True).order_by(TipoCertificado.name).all()
+    form.set_tipos([(t.id, t.name) for t in tipos])
     if form.validate_on_submit():
+        total = 0
         try:
-            total_folios = registrar_rango(
-                fecha=form.fecha.data,
-                anioCert=form.anioCert.data,
-                tipoCert_id=form.tipoCert.data,
-                folioInicial=form.folioInicial.data,
-                folioFinal=form.folioFinal.data,
-                user_id=current_user.id,
-            )
+            # Un solo commit: o se registran todos los renglones o ninguno.
+            # registrar_rango repite el chequeo de solape bajo FOR UPDATE.
+            for item in form.items:
+                total += registrar_rango(
+                    fecha=form.fecha.data,
+                    anioCert=item.anioCert.data,
+                    tipoCert_id=item.tipoCert.data,
+                    folioInicial=item.folioInicial.data,
+                    folioFinal=item.folioFinal.data,
+                    user_id=current_user.id,
+                )
             db.session.commit()
         except SolapeError as e:
+            db.session.rollback()
             flash(str(e), 'danger')
-            return redirect(url_for('recepcion.index'))
+            return _render_create(form, tipos)
         except IntegrityError:
             db.session.rollback()
             flash('Conflicto de concurrencia al asignar el rango de recepción. '
                   + INTENTE_DE_NUEVO, 'danger')
-            return redirect(url_for('recepcion.index'))
+            return _render_create(form, tipos)
 
-        flash(
-            f'Recepción registrada. {total_folios} {plural(total_folios, "folio")} '
-            f'{plural(total_folios, "creado")}.',
-            'success',
-        )
+        k = len(form.items)
+        flash(f'Recepción registrada: {total} {plural(total, "folio")} '
+              f'en {k} {plural(k, "rango")}.', 'success')
         return redirect(url_for('recepcion.index'))
 
-    return render_template('recepcion/create.html', form=form)
+    return _render_create(form, tipos)
+
+
+def _render_create(form, tipos):
+    # Tras un POST con error se re-pintan los renglones tal como se enviaron.
+    def crudo(campo):
+        return campo.raw_data[0] if campo.raw_data else campo.data
+
+    filas = [{'tipo': crudo(it.tipoCert), 'anio': crudo(it.anioCert),
+              'desde': crudo(it.folioInicial), 'hasta': crudo(it.folioFinal),
+              'errores': [e for c in it for e in c.errors]}
+             for it in form.items] if request.method == 'POST' else []
+    return render_template('recepcion/create.html', form=form, tipos=tipos, filas=filas,
+                           anios=anios_con_folios(), anio_defecto=date.today().year)
+
+
+@recepcion_bp.route('/api/solape')
+@login_required
+@permiso_requerido('recepcion.crear', hacia='blueprint')
+def api_solape():
+    """Rango ya recibido que se cruza con el renglón (validación en vivo)."""
+    args = [request.args.get(k, type=int) for k in ('anio', 'tipo', 'desde', 'hasta')]
+    if None in args or args[2] > args[3]:
+        return jsonify(solape=None)
+    s = detectar_solape(*args)
+    return jsonify(solape={'inicial': s.folioInicial, 'final': s.folioFinal} if s else None)
 
 
 def _folios_usados(folios):

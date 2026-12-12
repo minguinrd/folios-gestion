@@ -18,7 +18,8 @@ document.addEventListener('submit', function (evento) {
     // Resumen de folios afectados (ver armarResumen). Sin folios válidos no
     // se pregunta: el form se envía y el servidor muestra su error.
     let contenido;
-    if (form.hasAttribute('data-confirm-lista') || form.hasAttribute('data-confirm-rango')) {
+    if (form.hasAttribute('data-confirm-lista') || form.hasAttribute('data-confirm-rango')
+        || form.hasAttribute('data-confirm-factura')) {
         contenido = armarResumen(form);
         if (!contenido) return;
     }
@@ -84,6 +85,8 @@ document.addEventListener('submit', function (evento) {
 //   data-confirm-lista="id"      → lista las opciones elegidas de un select
 //                                   múltiple, ordenadas por número de folio
 //   data-confirm-rango="ini,fin" → «N folios afectados: del X al Y»
+//   data-confirm-factura         → renglones de la tabla de ítems (form.facturaResumen,
+//                                   static/js/factura_items.js): «K rangos, N folios» + una línea por rango
 // Devuelve null si no hay folios válidos.
 function armarResumen(form) {
     const numero = function (o) {
@@ -133,6 +136,23 @@ function armarResumen(form) {
                 li.textContent = o.textContent;
                 ul.appendChild(li);
             });
+        cuerpo.appendChild(ul);
+    }
+
+    if (form.hasAttribute('data-confirm-factura')) {
+        const r = typeof form.facturaResumen === 'function' ? form.facturaResumen() : null;
+        if (!r || !r.lineas.length) return null;
+        const k = r.lineas.length;
+        cuerpo.appendChild(parrafo('fw-semibold mb-1 mt-2', (k === 1 ? '1 rango' : k + ' rangos')
+            + ', ' + (r.total === 1 ? '1 folio' : r.total + ' folios') + ':'));
+        const ul = document.createElement('ul');
+        ul.className = 'list-unstyled text-start small border rounded p-2 mb-0 overflow-auto';
+        ul.style.maxHeight = '40vh';
+        r.lineas.forEach(function (linea) {
+            const li = document.createElement('li');
+            li.textContent = linea;
+            ul.appendChild(li);
+        });
         cuerpo.appendChild(ul);
     }
 

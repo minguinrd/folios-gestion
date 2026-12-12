@@ -11,7 +11,7 @@ from app.models.centro import Centro
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
 from app.models.recepcion_folio import RecepcionFolio
-from tests.conftest import make_folio
+from tests.conftest import make_folio, datos_recepcion
 
 
 def _centro(nombre):
@@ -107,27 +107,18 @@ class TestFiltrosFechaLatina:
 
 class TestFormulariosFechaLatina:
     def test_recepcion_create_acepta_ddmmaa(self, admin_client, tipo):
-        resp = admin_client.post('/recepcion/create', data={
-            'fecha': '28/09/2026', 'anioCert': 2026, 'tipoCert': tipo.id,
-            'folioInicial': 100, 'folioFinal': 105,
-        }, follow_redirects=True)
+        resp = admin_client.post('/recepcion/create', data=datos_recepcion('28/09/2026', (tipo.id, 2026, 100, 105)), follow_redirects=True)
         assert resp.status_code == 200
         recepcion = RecepcionFolio.query.one()
         assert recepcion.fecha == date(2026, 9, 28)
 
     def test_recepcion_create_iso_sigue_aceptandose(self, admin_client, tipo):
-        resp = admin_client.post('/recepcion/create', data={
-            'fecha': '2026-09-28', 'anioCert': 2026, 'tipoCert': tipo.id,
-            'folioInicial': 100, 'folioFinal': 105,
-        }, follow_redirects=True)
+        resp = admin_client.post('/recepcion/create', data=datos_recepcion('2026-09-28', (tipo.id, 2026, 100, 105)), follow_redirects=True)
         assert resp.status_code == 200
         assert RecepcionFolio.query.one().fecha == date(2026, 9, 28)
 
     def test_recepcion_fecha_invalida_rechazada(self, admin_client, tipo):
-        resp = admin_client.post('/recepcion/create', data={
-            'fecha': '99/99/2026', 'anioCert': 2026, 'tipoCert': tipo.id,
-            'folioInicial': 100, 'folioFinal': 105,
-        }, follow_redirects=True)
+        resp = admin_client.post('/recepcion/create', data=datos_recepcion('99/99/2026', (tipo.id, 2026, 100, 105)), follow_redirects=True)
         assert resp.status_code == 200
         assert RecepcionFolio.query.count() == 0, (
             'una fecha inválida no debe crear recepción')

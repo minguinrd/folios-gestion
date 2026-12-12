@@ -153,23 +153,31 @@ def test_entrega_sugerido_rango_y_guardado(pagina, base_url):
     expect(pagina.locator('#panel-sugeridos')).to_be_visible()
     assert 'Defunciones: sugerido 28' in pagina.locator('#lista-sugeridos').inner_text()
 
-    pagina.select_option('#tipo-select', label='Defunciones')
-    pagina.wait_for_function("document.querySelectorAll('#folio-select option').length > 100")
-    expect(pagina.locator('#usar-sugerido')).to_be_visible()
+    # «Usar sugerido» arma un renglón por tipo desde el siguiente disponible (1040 es nulo).
     pagina.click('#usar-sugerido')
-    expect(pagina.locator('#selected-count')).to_have_text('28 seleccionados')
-    expect(pagina.locator('#resumen-inicial')).to_have_text('1030')  # el más bajo disponible
+    fila = pagina.locator('#factura-items tbody[data-fila]').nth(0)
+    expect(fila.locator('[data-campo=desde]')).to_have_value('1030')
+    expect(fila.locator('[data-campo=hasta]')).to_have_value('1058')
+    expect(fila.locator('[data-campo=cantidad]')).to_have_text('28')
 
-    pagina.fill('#rango-desde', '1100')
-    pagina.fill('#rango-hasta', '1109')
-    pagina.press('#rango-hasta', 'Enter')  # aplica el rango, no envía el formulario
-    expect(pagina.locator('#selected-count')).to_have_text('10 seleccionados')
-    assert '/entregas/create' in pagina.url
+    fila.locator('[data-campo=desde]').fill('1100')
+    fila.locator('[data-campo=hasta]').fill('1109')
+    expect(fila.locator('[data-campo=mensaje]')).to_have_text('10 de 10 disponibles')
+
+    # Un folio no se cuenta dos veces: el segundo renglón avisa el cruce.
+    pagina.click('#factura-agregar')
+    fila2 = pagina.locator('#factura-items tbody[data-fila]').nth(1)
+    fila2.locator('[data-campo=desde]').fill('1105')
+    fila2.locator('[data-campo=hasta]').fill('1112')
+    expect(fila2.locator('[data-campo=mensaje]')).to_contain_text('ya en el renglón 1')
+    expect(pagina.locator('#factura-pie [data-total]')).to_have_text('13')
+    fila2.locator('[data-quitar-fila]').click()
+    expect(pagina.locator('#factura-pie [data-total]')).to_have_text('10')
 
     # flatpickr deja el input en solo lectura: la fecha se fija con su API
     pagina.evaluate("document.querySelector('#fechaEntrega')._flatpickr.setDate('20/11/2026', true, 'd/m/Y')")
     pagina.fill('#recibidoPor', 'Ana Pérez')
-    pagina.click('input[type=submit][value^="Registrar"]')
+    pagina.click('[data-factura-registrar]')
     dialogo = pagina.locator('.swal2-popup')
     expect(dialogo).to_contain_text('Centro de Salud: Hospital Central')
     expect(dialogo).to_contain_text('10 folios afectados')
@@ -183,35 +191,69 @@ def test_entrega_sugerido_rango_y_guardado(pagina, base_url):
 
 def test_devolucion_seleccion_sobre_pendientes(pagina, base_url):
     pagina.goto(f'{base_url}/devoluciones/create')
+    fila = pagina.locator('#factura-items tbody[data-fila]').nth(0)
+    expect(fila.locator('[data-campo=tipo]')).to_be_disabled()  # primero el centro
     pagina.select_option('#centro-select', label='Hospital Central')
-    pagina.select_option('#tipo-select', label='Defunciones')
-    pagina.wait_for_function("document.querySelectorAll('#folio-select option').length > 0")
-    expect(pagina.locator('#rango-controles')).to_have_count(0)  # sin selección por rango
-    casillas = pagina.locator('#folio-select-lista input[type=checkbox]')
-    for i in range(5):
-        casillas.nth(i).check()
-    expect(pagina.locator('#selected-count')).to_have_text('5 seleccionados')
-    pagina.click('input[type=submit][value^="Registrar"]')
+    fila.locator('[data-campo=tipo]').select_option(label='Defunciones')
+    fila.locator('[data-campo=desde]').fill('1018')
+    fila.locator('[data-campo=hasta]').fill('1022')
+    expect(fila.locator('[data-campo=mensaje]')).to_have_text('5 de 5 pendientes')
+    pagina.click('[data-factura-registrar]')
     expect(pagina.locator('.swal2-popup')).to_contain_text('Centro de Salud: Hospital Central')
     expect(pagina.locator('.swal2-popup')).to_contain_text('5 folios afectados')
     pagina.click('.swal2-cancel')  # cancelar no envía ni deja el botón trabado
     assert '/devoluciones/create' in pagina.url
-    assert pagina.locator('input[type=submit][value^="Registrar"]').is_enabled()
+    expect(pagina.locator('[data-factura-registrar]')).to_be_enabled()
+
+    # Otro centro: los mismos renglones se revalidan contra sus pendientes.
+    pagina.select_option('#centro-select', label='CPN Norte')
+    expect(fila.locator('[data-campo=mensaje]')).to_contain_text('Ninguno pendiente')
+    expect(pagina.locator('[data-factura-registrar]')).to_be_disabled()
+
+
+def _fila(pagina, n):
+    return pagina.locator('#factura-items tbody[data-fila]').nth(n)
 
 
 def test_recepcion_confirma_rango(pagina, base_url):
     pagina.goto(f'{base_url}/recepcion/create')
-    pagina.fill('#anioCert', '2026')
-    pagina.select_option('#tipoCert', label='Defunciones')
-    pagina.fill('#folioInicial', '9001')
-    pagina.fill('#folioFinal', '9050')
-    pagina.click('input[type=submit][value^="Registrar"]')
+    fila = _fila(pagina, 0)
+    fila.locator('[data-campo=tipo]').select_option(label='Defunciones')
+    fila.locator('[data-campo=anio]').select_option('2026')
+    fila.locator('[data-campo=desde]').fill('9001')
+    fila.locator('[data-campo=hasta]').fill('9050')
+    expect(fila.locator('[data-campo=cantidad]')).to_have_text('50')
+
+    pagina.click('#factura-agregar')
+    fila2 = _fila(pagina, 1)
+    fila2.locator('[data-campo=tipo]').select_option(label='Nacimientos Nacionales')
+    fila2.locator('[data-campo=desde]').fill('1')
+    fila2.locator('[data-campo=hasta]').fill('10')
+    expect(pagina.locator('#factura-pie [data-total]')).to_have_text('60')
+    expect(pagina.locator('#factura-pie')).to_contain_text('Nacimientos Nacionales')
+
+    pagina.click('[data-factura-registrar]')
     dialogo = pagina.locator('.swal2-popup')
-    expect(dialogo).to_contain_text('Tipo de Certificado: Defunciones')
-    expect(dialogo).to_contain_text('Año del Certificado: 2026')
-    expect(dialogo).to_contain_text('50 folios afectados: del 9001 al 9050')
+    expect(dialogo).to_contain_text('2 rangos')
+    expect(dialogo).to_contain_text('Defunciones 2026: 9001–9050 (50)')
     pagina.click('.swal2-cancel')
     assert '/recepcion/create' in pagina.url
+
+
+def test_recepcion_avisa_solape_en_vivo(pagina, base_url):
+    pagina.goto(f'{base_url}/recepcion/create')
+    fila = _fila(pagina, 0)
+    fila.locator('[data-campo=tipo]').select_option(label='Defunciones')
+    fila.locator('[data-campo=desde]').fill('1000')
+    fila.locator('[data-campo=hasta]').fill('1010')
+    expect(fila.locator('[data-campo=mensaje]')).to_contain_text('Se cruza con el rango 1000–1199')
+    expect(pagina.locator('[data-factura-registrar]')).to_be_disabled()
+    fila.locator('[data-campo=desde]').fill('5000')
+    fila.locator('[data-campo=hasta]').fill('5004')
+    expect(pagina.locator('[data-factura-registrar]')).to_be_enabled()
+    # Ceros a la izquierda (como en el talonario) valen igual.
+    fila.locator('[data-campo=desde]').fill('05000')
+    expect(fila.locator('[data-campo=cantidad]')).to_have_text('5')
 
 
 def test_marca_institucion_en_barra_superior(pagina, base_url):
