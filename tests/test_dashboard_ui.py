@@ -3,9 +3,9 @@
 
 def test_kpis_accesibles_y_responsive(auth_client):
     html = auth_client.get('/dashboard/').get_data(as_text=True)
-    assert html.count('kpi-card') >= 7, 'faltan tarjetas con clase kpi-card'
-    assert html.count('role="button"') >= 7, 'KPIs sin role=button (no accesibles)'
-    assert html.count('tabindex="0"') >= 7, 'KPIs sin tabindex (no enfocables)'
+    assert html.count('kpi-card') >= 6, 'faltan tarjetas con clase kpi-card'
+    assert html.count('role="button"') >= 6, 'KPIs sin role=button (no accesibles)'
+    assert html.count('tabindex="0"') >= 6, 'KPIs sin tabindex (no enfocables)'
     assert 'style="cursor:pointer;"' not in html, 'cursor pointer inline en KPIs'
     # Grid responsive: 2 col en móvil, 3 en md, 4 en xl
     assert 'col-6 col-md-4 col-xl' in html, 'grid de KPIs sin breakpoints'

@@ -57,6 +57,14 @@ def _kpi(html, etiqueta):
     return int(m.group(1))
 
 
+def _disponibles(html):
+    """(total, {tipo_id: cantidad}) de la sección «Folios disponibles»."""
+    total = int(re.search(r'id="disponibles-total"[^>]*>(\d+)<', html).group(1))
+    por_tipo = {int(i): int(n) for i, n in re.findall(
+        r'data-tipo-id="(\d+)".*?<div class="fs-3[^"]*">(\d+)</div>', html, re.S)}
+    return total, por_tipo
+
+
 def _pagina(client, url=''):
     resp = client.get('/dashboard/' + url)
     assert resp.status_code == 200
@@ -67,7 +75,7 @@ class TestKpis:
     def test_por_defecto_solo_el_anio_en_curso(self, auth_client, escenario):
         html = _pagina(auth_client)
         assert _kpi(html, 'Total Folios') == 5
-        assert _kpi(html, 'Disponibles') == 1
+        assert _disponibles(html)[0] == 1
 
     def test_todos_los_anios(self, auth_client, escenario):
         html = _pagina(auth_client, '?anioCert=')
@@ -82,7 +90,7 @@ class TestKpis:
         assert _kpi(html, 'Total Folios') == 3        # a1, a2, a3 del año en curso
         assert _kpi(html, 'Entregados') == 2
         assert _kpi(html, 'Devueltos') == 1
-        assert _kpi(html, 'Disponibles') == 0
+        assert _disponibles(html)[0] == 0
 
     def test_centro_y_todos_los_anios(self, auth_client, escenario):
         html = _pagina(auth_client, f"?anioCert=&centroId={escenario['a'].id}")
@@ -321,3 +329,42 @@ class TestSelectorDeMetrica:
         assert 'data-metrica="entregas"' in html and 'data-metrica="devoluciones"' in html
         assert re.search(r'data-metrica="entregas"[^>]*aria-pressed="true"', html)
         assert re.search(r'data-metrica="devoluciones"[^>]*aria-pressed="false"', html)
+
+
+class TestDisponiblesPorTipo:
+    def test_seccion_desglosa_por_tipo_y_suma_el_total(self, auth_client, escenario, tipo):
+        from app.models.tipo_certificado import TipoCertificado
+        otro = TipoCertificado(name='Nacimientos', color='#198754', activo=True)
+        db.session.add(otro)
+        db.session.flush()
+        make_folio(otro, anio=HOY, numero=500, estado='disponible', rangoId=3)
+        make_folio(otro, anio=HOY, numero=501, estado='disponible', rangoId=3)
+        make_folio(otro, anio=HOY, numero=502, estado='disponible', rangoId=3, nulo=True)
+        db.session.commit()
+        total, por_tipo = _disponibles(_pagina(auth_client))
+        assert por_tipo == {tipo.id: 1, otro.id: 2}   # el nulo no cuenta
+        assert total == sum(por_tipo.values())
+
+    def test_filtro_de_tipo_deja_solo_ese(self, auth_client, escenario, tipo):
+        _, por_tipo = _disponibles(_pagina(auth_client, f'?tipoCert={tipo.id}'))
+        assert por_tipo == {tipo.id: 1}
+
+    def test_no_queda_tarjeta_kpi_de_disponibles(self, auth_client, escenario):
+        assert 'data-kpi="disponible"' not in _pagina(auth_client)
+
+    def test_siguiente_folio_es_el_mas_bajo_no_nulo(self, auth_client, escenario, tipo):
+        make_folio(tipo, anio=HOY, numero=50, estado='disponible', rangoId=4, nulo=True)
+        make_folio(tipo, anio=HOY, numero=90, estado='disponible', rangoId=4)
+        make_folio(tipo, anio=HOY, numero=95, estado='entregado', rangoId=4)
+        db.session.commit()
+        html = _pagina(auth_client)
+        assert re.search(r'Siguiente: <span[^>]*>90</span>', html)
+
+    def test_todos_los_anios_toma_el_mas_antiguo_y_muestra_el_anio(self, auth_client, escenario, tipo):
+        make_folio(tipo, anio=ANTES, numero=700, estado='disponible', rangoId=5)
+        db.session.commit()
+        html = _pagina(auth_client, '?anioCert=')
+        assert re.search(r'Siguiente: <span[^>]*>700</span> \(%d\)' % ANTES, html)
+
+    def test_tipo_sin_disponibles(self, auth_client, escenario, tipo):
+        assert 'Sin folios disponibles' in _pagina(auth_client, f"?centroId={escenario['a'].id}")

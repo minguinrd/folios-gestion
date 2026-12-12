@@ -35,10 +35,12 @@ def test_dashboard_kpis_agregados_correctos(auth_client, app, tipo, centro, oper
 
     resp = auth_client.get('/dashboard/')
     assert resp.status_code == 200
-    numeros = [int(n) for n in re.findall(
-        r'<h3 class="fw-bold mb-0[^"]*">(\d+)</h3>', resp.get_data(as_text=True))]
-    assert len(numeros) == 7, f'KPIs encontrados: {numeros}'
-    total, digitados, escaneados, nulos, disponibles, entregados, devueltos = numeros
+    html = resp.get_data(as_text=True)
+    numeros = [int(n) for n in re.findall(r'<h3 class="fw-bold mb-0[^"]*">(\d+)</h3>', html)]
+    assert len(numeros) == 6, f'KPIs encontrados: {numeros}'
+    total, digitados, escaneados, nulos, entregados, devueltos = numeros
+    # Disponibles ya no es tarjeta: es la sección de arriba, desglosada por tipo.
+    disponibles = int(re.search(r'id="disponibles-total"[^>]*>(\d+)<', html).group(1))
     assert dict(total=total, digitados=digitados, escaneados=escaneados, nulos=nulos,
                 disponibles=disponibles, entregados=entregados, devueltos=devueltos) == esperado
 

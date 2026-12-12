@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template, jsonify, request
 from flask_login import login_required
 from app.extensions import db
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import selectinload
 from app.models.folio import Folio
 from app.models.centro import Centro
@@ -78,6 +78,26 @@ def index():
     ), DevolucionFolio, DevolucionFolio.fechaDevolucion, year, centro_id, tipo_id) \
         .order_by(DevolucionFolio.created_at.desc()).limit(5).all()
 
+    # Disponibles por tipo: todos los tipos activos (un 0 avisa de falta de stock)
+    # y los inactivos que aún tengan disponibles, para que la suma cuadre.
+    # Siguiente = el número más bajo (como lo ordena Nueva entrega), del año más
+    # antiguo si se ven todos los años: los números se repiten entre años.
+    disp, siguiente = {}, {}
+    for tid, anio, minimo, n in (
+            _folios_filtrados(year, centro_id, tipo_id)
+            .filter(Folio.estado == 'disponible', Folio.nulo == False)
+            .with_entities(Folio.tipoCert_id, Folio.anioCert,
+                           func.min(Folio.folio), func.count(Folio.id))
+            .group_by(Folio.tipoCert_id, Folio.anioCert).all()):
+        disp[tid] = disp.get(tid, 0) + n
+        siguiente[tid] = min(siguiente.get(tid, (anio, minimo)), (anio, minimo))
+    q_tipos = TipoCertificado.query.filter(
+        or_(TipoCertificado.activo == True, TipoCertificado.id.in_(list(disp))))
+    if tipo_id:
+        q_tipos = q_tipos.filter(TipoCertificado.id == tipo_id)
+    disponibles_tipo = [(t, disp.get(t.id, 0), siguiente.get(t.id))
+                        for t in q_tipos.order_by(TipoCertificado.name).all()]
+
     centros = Centro.query.filter_by(activo=True).order_by(Centro.name).all()
     centro = db.session.get(Centro, centro_id) if centro_id else None
     tipos = TipoCertificado.query.filter_by(activo=True).order_by(TipoCertificado.name).all()
@@ -91,6 +111,7 @@ def index():
         escaneados=escaneados,
         nulos=nulos,
         disponibles=disponibles,
+        disponibles_tipo=disponibles_tipo,
         entregados=entregados,
         devueltos=devueltos,
         entregas_recientes=entregas_recientes,

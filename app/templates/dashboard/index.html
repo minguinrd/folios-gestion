@@ -51,10 +51,41 @@
     ('digitado', digitados, 'Digitados', 'fa-check-circle', 'text-success'),
     ('escaneado', escaneados, 'Escaneados', 'fa-qrcode', 'text-info'),
     ('nulo', nulos, 'Nulos', 'fa-ban', 'text-danger'),
-    ('disponible', disponibles, 'Disponibles', 'fa-inbox', 'text-secondary'),
     ('entregado', entregados, 'Entregados', 'fa-paper-plane', 'text-info'),
     ('devuelto', devueltos, 'Devueltos', 'fa-undo', 'text-success'),
 ] %}
+
+<!-- Disponibles por tipo de certificado -->
+<section class="card border-0 shadow-sm mb-4" aria-labelledby="disponibles-titulo">
+    <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-semibold" id="disponibles-titulo">
+            <i class="fas fa-inbox me-2 text-secondary" aria-hidden="true"></i>Folios disponibles
+        </h6>
+        <span class="fs-4 fw-bold" id="disponibles-total" aria-label="Total disponibles: {{ disponibles }}">{{ disponibles }}</span>
+    </div>
+    <div class="card-body">
+        {% if centro_nombre %}
+        <p class="text-muted small mb-3">Con un centro elegido no hay disponibles: un folio disponible aún no se entregó a ningún centro.</p>
+        {% endif %}
+        <div class="row g-3">
+            {% for t, cantidad, siguiente in disponibles_tipo %}
+            <div class="col-6 col-md-4 col-lg-3">
+                <div class="border rounded p-3 h-100 disponible-tipo" data-tipo-id="{{ t.id }}"
+                     style="border-left: 4px solid {{ t.color or '#6c757d' }} !important;">
+                    <div class="small text-muted text-truncate" title="{{ t.name }}">{{ t.name }}</div>
+                    <div class="fs-3 fw-bold{% if not cantidad %} text-muted{% endif %}">{{ cantidad }}</div>
+                    <div class="small text-muted siguiente-folio">
+                        {% if siguiente %}Siguiente: <span class="fw-semibold text-body">{{ siguiente[1] }}</span>{% if not year %} ({{ siguiente[0] }}){% endif %}
+                        {% else %}Sin folios disponibles{% endif %}
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="col-12 text-center text-muted py-2">No hay tipos de certificado</div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
 
 <div class="row g-3 mb-4">
     {% for key, valor, etiqueta, icono, color in kpi_list %}
@@ -222,7 +253,6 @@
         digitado:   { titulo: 'Folios Digitados por Tipo',    icono: 'fa-check-circle', header: 'bg-success text-white',  spinner: 'text-success',  blanco: true,  vacio: 'No hay folios digitados' },
         escaneado:  { titulo: 'Folios Escaneados por Tipo',   icono: 'fa-qrcode',       header: 'bg-info text-dark',      spinner: 'text-info',     blanco: false, vacio: 'No hay folios escaneados' },
         nulo:       { titulo: 'Folios Nulos por Tipo',        icono: 'fa-ban',          header: 'bg-danger text-white',   spinner: 'text-danger',   blanco: true, vacio: 'No hay folios nulos' },
-        disponible: { titulo: 'Folios Disponibles por Tipo',  icono: 'fa-inbox',        header: 'bg-secondary text-white', spinner: 'text-secondary', blanco: true, vacio: 'No hay folios disponibles' },
         entregado:  { titulo: 'Folios Entregados por Tipo',   icono: 'fa-paper-plane',  header: 'bg-info text-dark',      spinner: 'text-info',     blanco: false, vacio: 'No hay folios entregados' },
         devuelto:   { titulo: 'Folios Devueltos por Tipo',    icono: 'fa-undo',         header: 'bg-success text-white',  spinner: 'text-success',  blanco: true, vacio: 'No hay folios devueltos' }
     };
