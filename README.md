@@ -322,7 +322,7 @@ curl -fsX POST -H "X-Sync-Token: $SHEET_SYNC_TOKEN" \
 | Sincronización | `/sincronizacion` | Sync folios → Google Sheets (manual + automático) |
 | Permisos | `/permisos` | Permisos granulares por usuario (admin) |
 | Marca | `/marca` | Nombre, subtítulo, logo y favicon (admin) |
-| Temas | `/temas` | Paleta de colores de toda la app: 10 temas empresariales con vista previa (admin) |
+| Temas | `/temas` | Paleta de colores de toda la app: 16 temas (empresariales y modernos) con vista previa y modo oscuro teñido (admin) |
 | Copias | `/backup` | Descarga y restauración de respaldos JSON (admin) |
 | Escaneos | `/escaneos/subir` | Subir JPG de folios escaneados y marcarlos (permiso `escaneos.subir`) |
 
