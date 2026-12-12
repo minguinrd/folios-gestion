@@ -305,6 +305,12 @@ def update_status():
         flags[key] = value
     digitado, nulo = flags['digitado'], flags['nulo']
 
+    # Comentario opcional (el diálogo de «Nulo» lo pide): queda en el detalle del folio.
+    comentario = data.get('comentario', '')
+    if not isinstance(comentario, str) or len(comentario.strip()) > 1000:
+        return jsonify({'success': False, 'message': 'El comentario debe ser texto de hasta 1000 caracteres.'}), 400
+    comentario = comentario.strip()
+
     folios = Folio.query.filter(Folio.id.in_(folio_ids)).all()
     updated = 0
     for folio in folios:
@@ -312,6 +318,11 @@ def update_status():
         folio.digitado = digitado
         folio.nulo = nulo
         log_audit(current_user.id, 'UPDATE', 'folios', folio.id, old, {'digitado': digitado, 'nulo': nulo})
+        if comentario:
+            nota = FolioComentario(folio_id=folio.id, user_id=current_user.id, texto=comentario)
+            db.session.add(nota)
+            db.session.flush()
+            log_audit(current_user.id, 'INSERT', 'folio_comentarios', nota.id, None, {'texto': comentario})
         updated += 1
 
     db.session.commit()

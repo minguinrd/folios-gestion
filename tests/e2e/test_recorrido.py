@@ -114,6 +114,25 @@ def test_folios_menu_validar_sweetalert_y_modal(pagina, base_url):
     pagina.click('.swal2-confirm')
     expect(pagina.locator('[data-marcar-folio=digitado]').first).to_have_attribute('aria-pressed', 'true')
 
+    # Marcar nulo pide un comentario opcional que queda en el detalle del folio.
+    # El folio sale del filtro Devuelto (los nulos se listan con el filtro Nulo).
+    pagina.locator('[data-marcar-folio=nulo][data-folio="1000"]').click()
+    pagina.fill('.swal2-textarea', 'Llegó roto, ilegible')
+    pagina.click('.swal2-confirm')
+    expect(pagina.locator('[data-folio="1000"]')).to_have_count(0)
+    pagina.goto(f'{base_url}/folios/?estado=nulo')
+    nulo = pagina.locator('[data-marcar-folio=nulo][data-folio="1000"]')
+    expect(nulo).to_have_attribute('aria-pressed', 'true')
+    detalle = pagina.locator('a.fw-bold', has_text='1000').first.get_attribute('href')
+    # Desmarcar no pide comentario (y deja el folio como estaba para las pruebas siguientes).
+    nulo.click()
+    expect(pagina.locator('.swal2-popup')).to_be_visible()
+    expect(pagina.locator('.swal2-textarea')).to_be_hidden()
+    pagina.click('.swal2-confirm')
+    expect(nulo).to_have_count(0)
+    pagina.goto(base_url + detalle)
+    expect(pagina.locator('#comentarios')).to_contain_text('Llegó roto, ilegible')
+
     pagina.goto(f'{base_url}/folios/?digitado=si')
     assert 'Mostrando 1–1 de 1' in pagina.content()
     assert pagina.locator('#limpiar-filtros').is_visible()

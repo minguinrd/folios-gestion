@@ -71,3 +71,32 @@ def test_botones_digitado_y_nulo_solo_en_folios_devueltos(admin_client, app, tip
     assert html.count('data-marcar-folio="nulo"') == 1
     assert f'data-id="{devuelto.id}"' in html
     assert 'data-editar-estado' not in html and 'statusModal' not in html
+
+
+def test_update_status_guarda_comentario_en_el_folio(auth_client, app, folio):
+    from app.models.audit_log import AuditLog
+    from app.models.folio_comentario import FolioComentario
+    resp = auth_client.post('/folios/update-status', json={
+        'folio_ids': [folio.id], 'digitado': False, 'nulo': True,
+        'comentario': '  Llegó roto  '})
+    assert resp.status_code == 200
+    c = FolioComentario.query.filter_by(folio_id=folio.id).one()
+    assert c.texto == 'Llegó roto'
+    assert AuditLog.query.filter_by(tabla='folio_comentarios', registro_id=c.id).count() == 1
+
+
+def test_update_status_comentario_vacio_no_crea_nada(auth_client, app, folio):
+    from app.models.folio_comentario import FolioComentario
+    resp = auth_client.post('/folios/update-status', json={
+        'folio_ids': [folio.id], 'digitado': False, 'nulo': True, 'comentario': '   '})
+    assert resp.status_code == 200
+    assert FolioComentario.query.count() == 0
+
+
+def test_update_status_comentario_invalido_devuelve_400(auth_client, app, folio):
+    from app.models.folio_comentario import FolioComentario
+    for malo in (123, 'x' * 1001):
+        resp = auth_client.post('/folios/update-status', json={
+            'folio_ids': [folio.id], 'digitado': False, 'nulo': True, 'comentario': malo})
+        assert resp.status_code == 400
+    assert FolioComentario.query.count() == 0

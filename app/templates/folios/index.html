@@ -212,9 +212,15 @@
         const campo = d.marcarFolio;
         const flags = {digitado: d.digitado === 'true', nulo: d.nulo === 'true'};
         flags[campo] = !flags[campo];
+        // Al marcar nulo se ofrece un comentario (opcional) para el detalle del folio.
+        const pideComentario = campo === 'nulo' && flags.nulo;
         Swal.fire({
             icon: 'question',
             title: (flags[campo] ? '¿Marcar' : '¿Desmarcar') + ' el folio ' + d.folio + ' como ' + campo + '?',
+            input: pideComentario ? 'textarea' : undefined,
+            inputLabel: pideComentario ? 'Comentario (opcional)' : undefined,
+            inputPlaceholder: pideComentario ? 'Motivo de la anulación…' : undefined,
+            inputAttributes: pideComentario ? {maxlength: '1000'} : undefined,
             showCancelButton: true,
             confirmButtonText: 'Confirmar',
             cancelButtonText: 'Cancelar',
@@ -226,7 +232,8 @@
             fetch('{{ url_for("folios.update_status") }}', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify(Object.assign({folio_ids: [Number(d.id)]}, flags)),
+                body: JSON.stringify(Object.assign({folio_ids: [Number(d.id)],
+                                                    comentario: pideComentario ? (r.value || '') : ''}, flags)),
             })
             .then(function (resp) {
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
