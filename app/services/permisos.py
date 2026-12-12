@@ -32,7 +32,8 @@ PERMISOS = {
     'devoluciones.gestionar': ('Crear/editar devoluciones', 'edit'),
     'devoluciones.anular': ('Anular devoluciones registradas por error', 'admin'),
     'folios.actualizar': ('Actualizar estado de folios', 'edit'),
-    'folios.transferir': ('Transferir folios entre centros', 'edit'),
+    'folios.transferir': ('Transferir folios entre centros', 'admin'),
+    'folios.perder': ('Marcar folios como perdidos y recuperarlos', 'admin'),
     'escaneos.subir': ('Subir escaneos', 'admin'),
     # Módulo cerrado por defecto: solo admin y quien tenga un grant (capturar o
     # importar). Un no-admin ve y edita únicamente lo que él capturó.

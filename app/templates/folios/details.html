@@ -15,7 +15,7 @@
         <i class="fas fa-file-alt me-2 text-primary"></i>Folio #{{ folio.folio }}
     </h4>
     <div class="d-flex gap-2">
-        {% if puede('folios.actualizar') %}
+        {% if puede('folios.perder') %}
             {% if folio.estado in ('disponible', 'entregado') %}
             <form method="POST" action="{{ url_for('folios.perder', id=folio.id) }}"
                   data-confirm data-title="¿Marcar este folio como perdido?"
@@ -37,6 +37,8 @@
                 </button>
             </form>
             {% endif %}
+        {% endif %}
+        {% if puede('folios.actualizar') %}
             {# Form solo si el estado es incoherente — mismo criterio que el
                chequeo 'estado-inconsistente' de inspecciones (su link
                "Corregir" cae en esta página). #}

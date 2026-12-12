@@ -80,9 +80,22 @@ def test_recuperar_un_no_perdido_no_hace_nada(admin_client, folio):
     assert 'Solo los folios perdidos' in resp.get_data(as_text=True)
 
 
-def test_operador_con_permiso_puede_perder(auth_client, folio):
+def test_operador_sin_grant_no_puede_perder_ni_ve_el_boton(auth_client, folio):
+    # Perdido es solo para admin y usuarios con el permiso folios.perder.
+    assert 'Marcar como perdido' not in auth_client.get(f'/folios/{folio.id}').get_data(as_text=True)
+    perder(auth_client, folio)
+    assert estado(folio) == 'disponible'
+
+
+def test_operador_con_grant_puede_perder_y_recuperar(auth_client, operador, folio):
+    from app.models.permiso_usuario import PermisoUsuario
+    db.session.add(PermisoUsuario(user_id=operador.id, permiso='folios.perder'))
+    db.session.commit()
+    assert 'Marcar como perdido' in auth_client.get(f'/folios/{folio.id}').get_data(as_text=True)
     perder(auth_client, folio)
     assert estado(folio) == 'perdido'
+    recuperar(auth_client, folio)
+    assert estado(folio) == 'disponible'
 
 
 def test_rol_lectura_no_puede_perder_ni_recuperar(client, folio):

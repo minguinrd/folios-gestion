@@ -27,6 +27,16 @@ def _post_transfer(auth_client, folio, centro_destino, motivo='Solicitud de reas
     )
 
 
+# Las transferencias son de admin o de quien tenga el grant: el operador de
+# estas pruebas lo recibe (redefine el auth_client de conftest).
+@pytest.fixture()
+def auth_client(auth_client, operador):
+    from app.models.permiso_usuario import PermisoUsuario
+    db.session.add(PermisoUsuario(user_id=operador.id, permiso='folios.transferir'))
+    db.session.commit()
+    return auth_client
+
+
 # --- transferencia ---
 
 
@@ -145,9 +155,19 @@ def test_lectura_no_puede_transferir(app, centro_destino, folio_entregado):
     assert TransferenciaFolio.query.count() == 0
 
 
-def test_permiso_transferir_es_edit(app):
-    assert puede('folios.transferir', make_user('operador', 'operador'))
+def test_permiso_transferir_es_admin(app):
+    assert puede('folios.transferir', make_user('admin2', 'admin'))
+    assert not puede('folios.transferir', make_user('operador2', 'operador'))
     assert not puede('folios.transferir', make_user('lectura', 'lectura'))
+
+
+def test_operador_sin_grant_no_puede_transferir(client, app, operador, centro_destino, folio_entregado):
+    from app.models.transferencia_folio import TransferenciaFolio
+    client.post('/auth/login', data={'username': operador.username, 'password': 'pass12345'})
+    html = client.get(f'/folios/{folio_entregado.id}').get_data(as_text=True)
+    assert 'folios/%d/transferir' % folio_entregado.id not in html
+    _post_transfer(client, folio_entregado, centro_destino)
+    assert TransferenciaFolio.query.count() == 0
 
 
 # --- seguimiento ---

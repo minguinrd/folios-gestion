@@ -341,7 +341,7 @@ def _cambiar_estado(folio, destino):
 
 
 @folios_bp.route('/<int:id>/perder', methods=['POST'])
-@permiso_requerido('folios.actualizar', hacia='blueprint')
+@permiso_requerido('folios.perder', hacia='blueprint')
 def perder(id):
     folio = get_or_404(Folio, id)
     if folio.estado not in ESTADOS_MARCABLES_PERDIDO:
@@ -355,7 +355,7 @@ def perder(id):
 
 
 @folios_bp.route('/<int:id>/recuperar', methods=['POST'])
-@permiso_requerido('folios.actualizar', hacia='blueprint')
+@permiso_requerido('folios.perder', hacia='blueprint')
 def recuperar(id):
     folio = get_or_404(Folio, id)
     if folio.estado != 'perdido':
