@@ -111,3 +111,27 @@ def test_details_muestra_form_por_incoherencia(auth_client, app, tipo,
         html = auth_client.get(f'/folios/{f.id}').get_data(as_text=True)
         assert 'name="estado"' in html, \
             f'sin form pese a incoherencia ({f.estado})'
+
+
+def test_listado_filtra_centro_y_estado_juntos(admin_client, app, tipo, centro, operador):
+    """Regresión: con centroId el join a EntregaFolio hacía que filter_by(estado=…)
+    buscara la columna en entrega_folios → 500."""
+    from datetime import date
+    from app.models.entrega_folio import EntregaFolio
+    dev = make_folio(tipo, anio=2026, numero=7300, rangoId=40, estado='devuelto')
+    ent = make_folio(tipo, anio=2026, numero=7301, rangoId=41, estado='entregado')
+    nulo = make_folio(tipo, anio=2026, numero=7302, rangoId=42, estado='devuelto')
+    nulo.nulo = True
+    for f in (dev, ent, nulo):
+        db.session.add(EntregaFolio(folio_id=f.id, fechaEntrega=date(2026, 1, 5),
+                                    centroId=centro.id, userId=operador.id))
+    db.session.commit()
+    base = f'/folios/?anioCert=2026&centroId={centro.id}&estado='
+    resp = admin_client.get(base + 'devuelto')
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert '>7300<' in html and '>7301<' not in html and '>7302<' not in html
+    resp = admin_client.get(base + 'nulo')
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert '>7302<' in html and '>7300<' not in html

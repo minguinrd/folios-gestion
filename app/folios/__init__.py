@@ -59,10 +59,11 @@ def _filtrar_folios(query):
         # Folios entregados a ese centro (misma regla que Reportes).
         query = query.join(EntregaFolio, Folio.entrega).filter(EntregaFolio.centroId == centro)
     if estado:
+        # Columnas explícitas: tras el join de centroId, filter_by apuntaría a EntregaFolio.
         if estado == 'nulo':
-            query = query.filter_by(nulo=True)
+            query = query.filter(Folio.nulo.is_(True))
         else:
-            query = query.filter_by(estado=estado, nulo=False)
+            query = query.filter(Folio.estado == estado, Folio.nulo.is_(False))
     for columna, valor in ((Folio.digitado, digitado), (Folio.escaneado, escaneado)):
         if valor == 'si':
             query = query.filter(columna.is_(True))
