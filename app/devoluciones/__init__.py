@@ -90,6 +90,14 @@ def create():
         if not foliosSeleccionados:
             flash('Seleccione al menos un folio.', 'danger')
             return redirect(url_for('devoluciones.create'))
+        # En blanco no deja registro de devolución: la fecha no aplica.
+        posteriores = ({} if form.en_blanco.data else
+                       mov.entregados_despues_de(foliosSeleccionados, form.fechaDevolucion.data))
+        if posteriores:
+            numeros = sorted(posteriores.values())
+            muestra = ', '.join(str(n) for n in numeros[:5]) + (' …' if len(numeros) > 5 else '')
+            flash(f'{mov.MSG_DEVOLUCION_ANTES_ENTREGA} (folios {muestra}).', 'danger')
+            return redirect(url_for('devoluciones.create'))
 
         try:
             if form.en_blanco.data:
@@ -179,6 +187,20 @@ def edit(id):
                 'devoluciones/_form.html', form=form, devolucion=devolucion))
 
     if form.validate_on_submit():
+        # Mismas reglas que editar la entrega, en sentido inverso: la devolución
+        # queda en el centro de la entrega y no puede ser anterior a ella.
+        entrega = devolucion.folio.entrega
+        error = None
+        if entrega is not None and form.centroId.data != entrega.centroId:
+            error = ('La devolución debe quedar en el centro de la entrega: '
+                     'no puede cambiarse el centro.')
+        elif entrega is not None and form.fechaDevolucion.data < entrega.fechaEntrega:
+            error = mov.MSG_DEVOLUCION_ANTES_ENTREGA + '.'
+        if error:
+            if quiere_json():
+                return jsonify(ok=False, error=error), 400
+            flash(error, 'danger')
+            return render_template('devoluciones/edit.html', form=form, devolucion=devolucion)
         try:
             devolucion.fechaDevolucion = form.fechaDevolucion.data
             devolucion.centroId = form.centroId.data
@@ -319,7 +341,8 @@ def importar_confirmar():
     for fid, uid, fecha, cid in items:
         mapa[fid] = (uid, fecha, cid)
     ids_validos = mov.folios_devolubles(
-        {fid: cid for fid, (uid, fecha, cid) in mapa.items()})
+        {fid: cid for fid, (uid, fecha, cid) in mapa.items()},
+        fechas={fid: fecha for fid, (uid, fecha, cid) in mapa.items()})
     if not ids_validos:
         flash('Ningún folio sigue entregado a su centro.', 'warning')
         return redirect(url_for('devoluciones.importar'))

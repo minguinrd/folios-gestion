@@ -213,10 +213,10 @@ def resolver_folios_para_importar(filas, *, estado, excluir_nulos=False):
         ).all()
         mapa = {(f.anioCert, f.tipoCert_id, f.folio): f for f in encontrados}
 
-        entregado_en = set()
+        entregado_en = {}  # (folio_id, centro_id) → fecha de la entrega
         if estado == 'entregado' and encontrados:
             entregado_en = {
-                (e.folio_id, e.centroId) for e in EntregaFolio.query.filter(
+                (e.folio_id, e.centroId): e.fechaEntrega for e in EntregaFolio.query.filter(
                     EntregaFolio.folio_id.in_([f.id for f in encontrados]),
                     EntregaFolio.centroId.in_({p[4] for p in pendientes}),
                 ).all()
@@ -242,6 +242,9 @@ def resolver_folios_para_importar(filas, *, estado, excluir_nulos=False):
             if estado == 'entregado' and (folio.id, centro_id) not in entregado_en:
                 preview[idx]['error'] = 'Ese centro no lo tiene entregado.'
                 continue
+            if estado == 'entregado' and preview[idx]['fecha'] < entregado_en[(folio.id, centro_id)]:
+                preview[idx]['error'] = MSG_DEVOLUCION_ANTES_ENTREGA + '.'
+                continue
             preview[idx]['id'] = folio.id
 
     payload = [{'id': p['id'], 'usuarioId': p['usuario_id'],
@@ -250,24 +253,43 @@ def resolver_folios_para_importar(filas, *, estado, excluir_nulos=False):
     return preview, payload
 
 
-def folios_devolubles(folios_centros):
+def folios_devolubles(folios_centros, fechas=None):
     """{folio_id: centro_id} → ids que el centro de su fila tiene entregados.
 
     Revalidación del confirm de importar de devoluciones: el centro viene por
     fila, así que el par (folio, centro) se comprueba uno a uno (el hidden es
-    editable y el estado pudo cambiar desde la vista previa).
+    editable y el estado pudo cambiar desde la vista previa). Con `fechas`
+    ({folio_id: fecha de devolución}) descarta además las previas a la entrega.
     """
     if not folios_centros:
         return []
     filas = db.session.query(
-        EntregaFolio.folio_id, EntregaFolio.centroId
+        EntregaFolio.folio_id, EntregaFolio.centroId, EntregaFolio.fechaEntrega
     ).join(Folio, Folio.id == EntregaFolio.folio_id).filter(
         EntregaFolio.folio_id.in_(folios_centros),
         EntregaFolio.centroId.in_(set(folios_centros.values())),
         Folio.estado == 'entregado',
     ).all()
-    pares = {(f, c) for f, c in filas}
-    return [fid for fid, cid in folios_centros.items() if (fid, cid) in pares]
+    entregado = {(f, c): fe for f, c, fe in filas}
+    return [fid for fid, cid in folios_centros.items() if (fid, cid) in entregado
+            and not (fechas and fechas[fid] < entregado[(fid, cid)])]
+
+
+MSG_DEVOLUCION_ANTES_ENTREGA = 'La fecha de devolución no puede ser anterior a la entrega'
+
+
+def entregados_despues_de(folio_ids, fecha):
+    """{folio_id: número} de los folios cuya entrega es posterior a `fecha`.
+
+    Una devolución previa a su entrega invierte la línea de tiempo (Inspecciones
+    la detecta como «devolución anterior a la entrega»): se rechaza al registrar.
+    """
+    if not folio_ids:
+        return {}
+    filas = db.session.query(Folio.id, Folio.folio).join(
+        EntregaFolio, EntregaFolio.folio_id == Folio.id).filter(
+        Folio.id.in_(list(folio_ids)), EntregaFolio.fechaEntrega > fecha).all()
+    return dict(filas)
 
 
 def liberar_en_blanco(*, folio_ids, actor, log_audit):

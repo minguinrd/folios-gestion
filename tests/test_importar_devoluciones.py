@@ -362,3 +362,15 @@ def test_confirm_rechaza_centro_desconocido(admin_client, folio_entregado, centr
     assert 'Centro de salud inválido.' in resp.get_data(as_text=True)
     assert DevolucionFolio.query.count() == 0
     assert db.session.get(Folio, folio_entregado.id).estado == 'entregado'
+
+
+def test_importar_fecha_anterior_a_la_entrega_es_error(admin_client, folio_entregado, centro,
+                                                      tipo, admin):
+    """Misma regla que el formulario: la devolución no puede ser previa a la entrega."""
+    resp = post_importar(admin_client, [
+        [1000, tipo.name, Y, '15/08/2026', centro.name, admin.username]])
+    assert 'anterior a la entrega' in resp.get_data(as_text=True)
+
+    confirmar(admin_client, [{'id': folio_entregado.id, 'fecha': '2026-08-15',
+                              'centroId': centro.id, 'usuarioId': admin.id}])
+    assert DevolucionFolio.query.count() == 0, 'el confirm revalida la fecha (hidden editable)'

@@ -88,3 +88,47 @@ def test_api_pendientes_del_centro_trae_numero_anio_y_tipo(auth_client, tipo, ce
     items = auth_client.get(f'/devoluciones/api/folios/{centro.id}?tipo={tipo.id}').get_json()
     assert [(i['folio'], i['anio'], i['tipo'], i['tipo_nombre']) for i in items] == [
         (2002, 2026, tipo.id, tipo.name)]
+
+
+def _devolver(client, centro, folio, fecha):
+    return client.post('/devoluciones/create', data={
+        'centroId': centro.id, 'folio_ids': [folio.id], 'fechaDevolucion': fecha,
+    }, follow_redirects=True)
+
+
+def test_devolucion_anterior_a_la_entrega_rechazada(auth_client, app, centro, folio_entregado):
+    """La entrega es del 01/09/2026: devolver el 15/08 invertía la línea de tiempo
+    (Inspecciones lo detectaba después como «devolución anterior a la entrega»)."""
+    from app.models.devolucion_folio import DevolucionFolio
+    resp = _devolver(auth_client, centro, folio_entregado, '2026-08-15')
+    assert 'anterior a la entrega' in resp.get_data(as_text=True)
+    assert DevolucionFolio.query.count() == 0
+    db.session.refresh(folio_entregado)
+    assert folio_entregado.estado == 'entregado'
+
+    _devolver(auth_client, centro, folio_entregado, '2026-09-01')  # mismo día: válido
+    assert DevolucionFolio.query.count() == 1
+
+
+def test_edit_devolucion_no_cambia_centro_ni_fecha_anterior(auth_client, app, centro,
+                                                            folio_entregado):
+    """Editar la devolución dejaba re-apuntarla a otro centro o a una fecha previa
+    a la entrega (editar la entrega ya lo impedía en sentido inverso)."""
+    from app.models.devolucion_folio import DevolucionFolio
+    _devolver(auth_client, centro, folio_entregado, '2026-09-10')
+    dev = DevolucionFolio.query.one()
+    otro = Centro(name='Otro Centro Dev', telefono='2', direccion='x', activo=True)
+    db.session.add(otro)
+    db.session.commit()
+
+    resp = auth_client.post(f'/devoluciones/{dev.id}/edit', data={
+        'folio_id': folio_entregado.id, 'fechaDevolucion': '2026-09-10', 'centroId': otro.id,
+    }, follow_redirects=True)
+    assert 'no puede cambiarse el centro' in resp.get_data(as_text=True)
+    resp = auth_client.post(f'/devoluciones/{dev.id}/edit', data={
+        'folio_id': folio_entregado.id, 'fechaDevolucion': '2026-08-20', 'centroId': centro.id,
+    }, follow_redirects=True)
+    assert 'anterior a la entrega' in resp.get_data(as_text=True)
+
+    db.session.refresh(dev)
+    assert (dev.centroId, dev.fechaDevolucion) == (centro.id, date(2026, 9, 10))
