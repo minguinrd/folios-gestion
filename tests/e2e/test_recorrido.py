@@ -90,6 +90,18 @@ def test_menu_lateral_cabe_en_la_ventana(pagina, base_url):
     assert 0 < alto <= 900, f'el menú mide {alto}px en una ventana de 900px'
 
 
+def test_ocultar_y_mostrar_menu_no_desborda(pagina, base_url):
+    # Al ocultar el menú el gráfico se ensancha; al mostrarlo, el contenedor (ítem
+    # flex sin min-width: 0) no encogía y la página quedaba 260 px fuera de pantalla.
+    pagina.goto(f'{base_url}/dashboard/')
+    expect(pagina.locator('#tendenciaChart')).to_be_visible()
+    for _ in range(2):
+        pagina.click('#toggle-sidebar')
+        pagina.wait_for_timeout(600)  # transición de 0.3 s + resize del gráfico
+    ancho = pagina.evaluate('[document.documentElement.scrollWidth, innerWidth]')
+    assert ancho[0] <= ancho[1], f'la página mide {ancho[0]}px en una ventana de {ancho[1]}px'
+
+
 
 def test_folios_menu_validar_sweetalert_y_modal(pagina, base_url):
     pagina.goto(f'{base_url}/folios/')

@@ -189,6 +189,10 @@ body {
 #page-content-wrapper {
     margin-left: var(--sidebar-width);
     transition: margin-left var(--transition-speed) ease;
+    /* Ítem flex de #wrapper: sin esto no encoge por debajo de su contenido y, al
+       volver a mostrar el menú, el canvas de Chart.js (ya ancho) lo empujaba
+       260 px fuera de la pantalla. */
+    min-width: 0;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
