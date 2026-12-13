@@ -8,7 +8,7 @@ from app.models.audit_log import AuditLog
 from app.models.marca import get_marca
 from app.services.temas import FUENTES, TAMANOS, TEMA_DEFECTO, TEMAS, fuente, tamano, tema
 
-FONDO_CLARO = '#F8FAFC'  # --bs-body-bg
+FONDO_CLARO = '#F1F5F9'  # --bs-body-bg
 TEXTO_OSCURO = '#E2E8F0'  # --bs-body-color en oscuro
 TENUE_OSCURO = '#94A3B8'  # .text-muted en oscuro
 
@@ -45,6 +45,11 @@ def test_cada_tema_cumple_contraste_aa(clave):
     ]
     for a, b, que in pares:
         assert _contraste(a, b) >= 4.5, f'{clave}: {que} {a} sobre {b} = {_contraste(a, b):.2f}'
+    # Bordes de controles (WCAG 1.4.11: 3:1 contra la superficie)
+    for a, b, que in [('#7C8AA0', '#FFFFFF', 'borde de input en claro'),
+                      ('#6B7A90', t['dark_surface'], 'borde de input sobre card en oscuro'),
+                      ('#6B7A90', t['dark_bg'], 'borde de input sobre fondo oscuro')]:
+        assert _contraste(a, b) >= 3, f'{clave}: {que} {a} sobre {b} = {_contraste(a, b):.2f}'
 
 
 def test_clave_desconocida_cae_al_defecto():

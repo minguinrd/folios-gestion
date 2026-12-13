@@ -82,12 +82,12 @@ def _oscuros(primary, sidebar_bg):
     """Superficies del modo oscuro teñidas con el tema (casi negro + un toque de color).
 
     Fondo < superficie (cards, tablas, diálogos) < borde, como el oscuro
-    original (#0F172A / #16223A / #1E293B); el menú es su propio color oscurecido.
+    original (#0F172A / #1C2640 / #324168); el menú es su propio color oscurecido.
     """
     return {
         'dark_bg': _mezcla(primary, '#0B0D10', 0.10),
-        'dark_surface': _mezcla(primary, '#13161B', 0.16),
-        'dark_border': _mezcla(primary, '#1E2229', 0.24),
+        'dark_surface': _mezcla(primary, '#1C2028', 0.18),
+        'dark_border': _mezcla(primary, '#3A414D', 0.28),
         'dark_sidebar': _mezcla(sidebar_bg, '#050608', 0.55),
     }
 

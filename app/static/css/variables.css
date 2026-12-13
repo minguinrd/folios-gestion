@@ -10,8 +10,8 @@
     /* Superficies del tema oscuro: /temas las tiñe con el color del tema
        (app/services/temas.py::_oscuros); estos son los del tema por defecto. */
     --dark-bg: #0F172A;
-    --dark-surface: #16223A;
-    --dark-border: #1E293B;
+    --dark-surface: #1C2640;
+    --dark-border: #324168;
     --dark-sidebar: #0B1220;
     --secondary: #198754;
     --accent: #F59E0B;          /* CTA / anillo de foco */
@@ -19,7 +19,8 @@
     --warning: #ffc107;
     --info: #0dcaf0;
 
-    --bg: #F8FAFC;
+    --bg: #F1F5F9;              /* slate-100: las cards blancas se despegan del fondo */
+    --input-border: #7C8AA0;    /* borde de controles: 3.5:1 sobre blanco (WCAG 1.4.11) */
     --text: #0F172A;            /* slate-900: cuerpo de texto (7:1 sobre bg) */
     --text-muted-tone: #475569; /* slate-600: mínimo para texto tenue en light */
 
@@ -47,14 +48,14 @@
     /* Bootstrap 5.3 (mismo specificity que :root de BS → gana el último) */
     --bs-primary: var(--primary);
     --bs-primary-rgb: var(--primary-rgb);
-    --bs-body-bg: #F8FAFC;
+    --bs-body-bg: #F1F5F9;
     --bs-body-color: #0F172A;
     --bs-body-font-family: 'Fira Sans', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     --bs-link-color: var(--primary);
     --bs-link-hover-color: var(--primary-dark);
     --bs-link-color-rgb: var(--primary-rgb);       /* BS 5.3 pinta <a> con el -rgb */
     --bs-link-hover-color-rgb: var(--primary-dark-rgb);
-    --bs-border-color: #E2E8F0;
+    --bs-border-color: #CBD5E1;
     --bs-emphasis-color: #0F172A;
     --bs-secondary-color: #475569;
 }
@@ -74,6 +75,18 @@
     --bs-btn-disabled-bg: var(--primary);
     --bs-btn-disabled-border-color: var(--primary);
     --bs-btn-focus-shadow-rgb: var(--primary-rgb);
+}
+
+/* Contraste de bordes: controles a ≥3:1 del fondo y cards con borde visible
+   (casi todas llevan .border-0 y solo la sombra las separaba del fondo). */
+.form-control,
+.form-select,
+.form-check-input {
+    border-color: var(--input-border);
+}
+
+.card.border-0 {
+    border: 1px solid var(--bs-border-color) !important;
 }
 
 /* Componentes que Bootstrap pinta con #0d6efd fijo: se llevan a la paleta
@@ -131,6 +144,7 @@
     /* Tenue legible sobre fondos oscuros (toasts/swal: cierre de × y botones).
        En light #475569; en dark #475569 cae a ~2.3:1 → #94A3B8 (7:1). */
     --text-muted-tone: #94A3B8;
+    --input-border: #6B7A90;    /* ≥3:1 sobre superficie oscura de todo tema */
 
     /* Sobre el sidebar más oscuro, thumb un tono más discreto */
     --scrollbar-thumb: #475569;        /* slate-600 */
