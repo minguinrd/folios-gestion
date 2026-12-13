@@ -339,6 +339,16 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.20.0 a 1.21.0:** **con migración** `0017_marca_fuente` (se aplica sola al
+arrancar; dump SQL antes, §7). Agrega `marca_config.fuente` y `tamano_fuente` (NULL =
+Fira Sans, tamaño normal: la app se ve igual hasta que un admin elija otra en
+**Temas → Fuentes**). **Antes de actualizar**, conceda `folios.transferir` y/o el
+nuevo `folios.perder` (Permisos) a los operadores que transfieran folios o los marquen
+como perdidos: desde esta versión son solo de admin. Recepción/entrega/devolución
+estilo factura, folios disponibles por tipo en el Dashboard, botones Digitado/Nulo y
+«Marcar Digitados» en Estados. Un respaldo JSON anterior se restaura sin problema.
+`flask db stamp` de una base creada con `init_db.py` apunta ahora a `0017_marca_fuente`.
+
 **De 1.19.0 a 1.20.0:** sin migración (`pull` + `up -d`). El módulo Folios se
 llama ahora **Estados** (ruta `/folios` y permisos `folios.*` iguales) y filtra por
 centro de salud; «Editar estado» ya no cambia Escaneado (solo la subida de
