@@ -368,3 +368,27 @@ def test_delete_bloqueado_si_hay_datos_defuncion(admin_client, tipo, admin):
     assert 'No se puede eliminar' in resp.get_data(as_text=True)
     assert RecepcionFolio.query.count() == 1
     assert DefuncionDato.query.count() == 1
+
+
+def test_delete_bloqueado_si_hay_nulo_o_digitado(admin_client, tipo):
+    """Un folio anulado o digitado sigue «disponible», pero borrarlo perdía la marca."""
+    crear_recepcion(admin_client, tipo.id)
+    Folio.query.filter_by(folio=101).one().nulo = True
+    db.session.commit()
+    assert 'No se puede eliminar' in eliminar(admin_client, 1).get_data(as_text=True)
+    assert Folio.query.count() == 6
+
+    f = Folio.query.filter_by(folio=101).one()
+    f.nulo, f.digitado = False, True
+    db.session.commit()
+    assert 'No se puede eliminar' in eliminar(admin_client, 1).get_data(as_text=True)
+    assert RecepcionFolio.query.count() == 1
+
+
+def test_edit_reducir_bloqueado_si_hay_nulo(admin_client, tipo, admin):
+    crear_recepcion(admin_client, tipo.id)
+    Folio.query.filter_by(folio=105).one().nulo = True
+    db.session.commit()
+    resp = editar(admin_client, 1, tipo.id, final=102, usuario_id=admin.id)
+    assert 'No se puede editar' in resp.get_data(as_text=True)
+    assert Folio.query.count() == 6

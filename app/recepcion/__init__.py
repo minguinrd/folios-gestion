@@ -341,9 +341,10 @@ def api_solape():
 def _folios_usados(folios):
     """Subconjunto de `folios` que no se pueden borrar ni reescribir.
 
-    Con entrega/devolución registrada, escaneado, comentario, transferencia
-    datos de defunción o estado != 'disponible': el estado y los registros mandan, no solo la
-    existencia de entrega. `folio_comentarios` y `transferencia_folios` tienen
+    Con entrega/devolución registrada, escaneado, nulo, digitado, comentario,
+    transferencia, datos de defunción o estado != 'disponible': el estado, las
+    marcas y los registros mandan, no solo la existencia de entrega (un nulo
+    sigue «disponible», pero borrarlo perdía la anulación). `folio_comentarios` y `transferencia_folios` tienen
     FK sin ON DELETE → borrar el folio daría IntegrityError (errno 1451 en
     MariaDB).
     """
@@ -362,7 +363,8 @@ def _folios_usados(folios):
     con_registro |= {r.folio_id for r in
                      DefuncionDato.query.filter(DefuncionDato.folio_id.in_(ids)).all()}
     return [f for f in folios
-            if f.estado != 'disponible' or f.escaneado or f.id in con_registro]
+            if f.estado != 'disponible' or f.escaneado or f.nulo or f.digitado
+            or f.id in con_registro]
 
 
 def _mensaje_usados(accion, usados):
@@ -370,8 +372,8 @@ def _mensaje_usados(accion, usados):
     n = len(numeros)
     muestra = ', '.join(str(x) for x in numeros[:5]) + (' …' if n > 5 else '')
     return (f'No se puede {accion}: {n} {plural(n, "folio")} del rango '
-            f'{plural(n, "está", "están")} en uso (entregado, devuelto o '
-            f'escaneado): {muestra}. Modifique esos folios primero.')
+            f'{plural(n, "está", "están")} en uso (entregado, devuelto, '
+            f'escaneado, nulo o digitado): {muestra}. Modifique esos folios primero.')
 
 
 @recepcion_bp.route('/<int:id>/edit', methods=['GET', 'POST'])
