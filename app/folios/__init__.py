@@ -3,7 +3,6 @@ from datetime import date
 
 from flask import Blueprint, render_template, request, jsonify, flash, redirect, url_for
 from flask_login import login_required, current_user
-from sqlalchemy import String, cast
 from sqlalchemy.orm import selectinload
 from app.decorators import permiso_requerido
 from app.extensions import db
@@ -21,7 +20,7 @@ from app.services.emparejar_folios import resolver_filas
 from app.services.escaneos import validar_carpeta
 from app.services.movimientos import choices_centros
 from app.services.permisos import puede
-from app.services.queries import anio_solicitado, anios_con_folios, get_or_404
+from app.services.queries import anio_solicitado, anios_con_folios, get_or_404, numero_contiene
 from app.utils import plural, quiere_json
 
 folios_bp = Blueprint('folios', __name__, url_prefix='/folios')
@@ -70,8 +69,7 @@ def _filtrar_folios(query):
         elif valor == 'no':
             query = query.filter(columna.is_not(True))
     if busqueda:
-        # Folio.folio es Integer: LIKE directo deprecado (SADeprecationWarning)
-        query = query.filter(cast(Folio.folio, String).like(f'%{busqueda}%'))
+        query = query.filter(numero_contiene(Folio.folio, busqueda))
     return query, dict(anio=anio, tipo=tipo, centro=centro, estado=estado, busqueda=busqueda,
                        digitado=digitado, escaneado=escaneado)
 
@@ -479,10 +477,30 @@ def cambiar_estado(id):
         return redirect(url_for('folios.details', id=folio.id))
     _cambiar_estado(folio, nuevo)
     db.session.commit()
+    aviso = _contradiccion_con_registros(folio)
     if quiere_json():
-        return jsonify(ok=True)
+        return jsonify(ok=True, **({'aviso': aviso} if aviso else {}))
     flash('Estado actualizado exitosamente.', 'success')
+    if aviso:
+        flash(aviso, 'warning')
     return redirect(url_for('folios.details', id=folio.id))
+
+
+def _contradiccion_con_registros(folio):
+    """Aviso si el estado no lo respalda su registro de entrega/devolución.
+
+    Misma regla y textos que Inspecciones (estado_inconsistente): la corrección
+    manual se permite, pero quien la hace sabe que el folio aparecerá allí.
+    """
+    if folio.estado == 'entregado' and folio.entrega is None:
+        detalle = "Estado 'entregado' sin registro de entrega"
+    elif folio.estado == 'devuelto' and folio.devolucion is None:
+        detalle = "Estado 'devuelto' sin registro de devolución"
+    elif folio.estado == 'disponible' and folio.entrega is not None:
+        detalle = "Estado 'disponible' con entrega registrada"
+    else:
+        return None
+    return detalle + ': el folio aparecerá en Inspecciones como inconsistente.'
 
 
 # --- transferencia entre centros de salud ---
@@ -550,7 +568,7 @@ def transferencias():
         query = query.filter(TransferenciaFolio.centroDestinoId == destino)
     if busqueda:
         query = (query.join(Folio, Folio.id == TransferenciaFolio.folio_id)
-                    .filter(cast(Folio.folio, String).like(f'%{busqueda}%')))
+                    .filter(numero_contiene(Folio.folio, busqueda)))
 
     page = request.args.get('page', 1, type=int)
     per_page = min(max(request.args.get('per_page', 25, type=int), 1), 200)

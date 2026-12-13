@@ -132,3 +132,24 @@ def test_edit_devolucion_no_cambia_centro_ni_fecha_anterior(auth_client, app, ce
 
     db.session.refresh(dev)
     assert (dev.centroId, dev.fechaDevolucion) == (centro.id, date(2026, 9, 10))
+
+
+def test_crear_movimiento_en_lote_audita_cada_registro_con_su_id(app, tipo, centro):
+    """Con un solo flush para todo el lote, cada auditoría sigue apuntando a su registro."""
+    folios = [make_folio(tipo, anio=2026, numero=n) for n in (9101, 9102, 9103)]
+    nulo = make_folio(tipo, anio=2026, numero=9104, nulo=True)
+    user = make_user('ope_lote', 'operador')
+    auditados = []
+    creados, omitidos = crear_movimiento(
+        modelo=EntregaFolio, fecha_field='fechaEntrega',
+        folio_ids=[f.id for f in folios] + [nulo.id, 999999], fecha=date(2026, 9, 28),
+        centro_id=centro.id, user=user,
+        estado_origen='disponible', estado_destino='entregado',
+        excluir_nulos=True, tabla_audit='entrega_folios',
+        log_audit=lambda *a, **k: auditados.append(a),
+    )
+    assert (creados, omitidos) == (3, 2)
+    entregas = {e.id: e.folio_id for e in EntregaFolio.query.all()}
+    assert sorted(entregas.values()) == sorted(f.id for f in folios)
+    assert {a[3]: a[5]['folio_id'] for a in auditados} == entregas
+    assert all(f.estado == 'entregado' for f in folios) and nulo.estado == 'disponible'

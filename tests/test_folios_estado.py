@@ -135,3 +135,24 @@ def test_listado_filtra_centro_y_estado_juntos(admin_client, app, tipo, centro, 
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert '>7302<' in html and '>7300<' not in html
+
+
+def test_cambiar_estado_avisa_si_contradice_los_registros(auth_client, app, tipo):
+    """La corrección manual se permite, pero si deja el folio en un estado sin el
+    registro que lo respalde se avisa: Inspecciones lo listará como inconsistente."""
+    folio = make_folio(tipo, numero=7100, rangoId=31)
+    db.session.commit()
+    resp = auth_client.post(f'/folios/{folio.id}/estado', data={'estado': 'entregado'},
+                            follow_redirects=True)
+    texto = resp.get_data(as_text=True)
+    assert 'Estado actualizado exitosamente.' in texto
+    assert 'sin registro de entrega' in texto
+    assert db.session.get(Folio, folio.id).estado == 'entregado'
+
+    resp = auth_client.post(f'/folios/{folio.id}/estado', data={'estado': 'disponible'},
+                            follow_redirects=True)
+    assert 'sin registro de' not in resp.get_data(as_text=True), 'disponible sin entrega es coherente'
+
+    resp = auth_client.post(f'/folios/{folio.id}/estado', data={'estado': 'devuelto'},
+                            headers={'Accept': 'application/json'})
+    assert resp.get_json()['aviso'].startswith("Estado 'devuelto' sin registro de devolución")

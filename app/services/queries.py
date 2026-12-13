@@ -87,3 +87,14 @@ def anio_solicitado(clave='anioCert'):
         return int(crudo)
     except ValueError:
         return sin_filtro
+
+
+def numero_contiene(columna, texto):
+    """Filtro «el número contiene `texto`» sobre una columna Integer.
+
+    CAST a texto (LIKE directo sobre Integer está deprecado en SQLAlchemy) y con
+    `%`/`_` escapados: sin eso, buscar «%» o «_» listaba todos los folios.
+    """
+    from sqlalchemy import String, cast
+    escapado = texto.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    return cast(columna, String).like(f'%{escapado}%', escape='\\')

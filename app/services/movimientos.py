@@ -12,7 +12,6 @@ reasignarse — el historial queda en audit_logs.
 
 from datetime import date
 
-from sqlalchemy import String, cast
 from sqlalchemy.orm import selectinload
 
 from app.extensions import db
@@ -21,7 +20,7 @@ from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.services.import_excel import COLUMNA_USUARIO, a_entero, a_fecha
-from app.services.queries import resolver_usuario_nombre
+from app.services.queries import numero_contiene, resolver_usuario_nombre
 
 
 # Tope de <option> que se piden de una vez a /entregas/api/folios-disponibles.
@@ -105,8 +104,7 @@ def folios_disponibles(q, tipo_id=None, limit=100, anio=None):
     if anio:
         query = query.filter_by(anioCert=anio)
     if q:
-        # Folio.folio es Integer: LIKE directo deprecado (SADeprecationWarning)
-        query = query.filter(cast(Folio.folio, String).like(f'%{q}%'))
+        query = query.filter(numero_contiene(Folio.folio, q))
     total = query.count()
     folios = query.options(selectinload(Folio.tipo_cert)) \
         .order_by(Folio.folio, Folio.id).limit(limit).all()
@@ -343,25 +341,27 @@ def crear_movimiento(*, modelo, fecha_field, folio_ids, fecha, centro_id, user,
     # IDs repetidos en el POST: el segundo encuentro vería el estado ya
     # mutado y contaría un "omitido" inexistente en el flash.
     folio_ids = list(dict.fromkeys(folio_ids))
-    creados = 0
+    # Un SELECT y un flush para todo el lote (antes: uno de cada por folio).
+    folios = {f.id: f for f in Folio.query.filter(Folio.id.in_(folio_ids))} if folio_ids else {}
+    registros = []
     for folio_id in folio_ids:
-        folio = db.session.get(Folio, folio_id)
+        folio = folios.get(folio_id)
         if folio is None or folio.estado != estado_origen:
             continue
         if excluir_nulos and folio.nulo:
             continue
-        registro = modelo(
+        registros.append(modelo(
             folio_id=folio_id,
             **{fecha_field: fecha},
             centroId=centro_id,
             userId=user.id,
             **(extra or {}),
-        )
+        ))
         folio.estado = estado_destino
-        db.session.add(registro)
-        db.session.flush()
+    db.session.add_all(registros)
+    db.session.flush()  # asigna los ids que la auditoría necesita
+    for registro in registros:
         log_audit((actor or user).id, 'INSERT', tabla_audit, registro.id, None,
                   registro.to_dict())
-        creados += 1
-    return creados, len(folio_ids) - creados
+    return len(registros), len(folio_ids) - len(registros)
 

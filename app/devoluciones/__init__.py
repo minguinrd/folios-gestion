@@ -3,7 +3,6 @@ from datetime import date
 
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
 from flask_login import login_required, current_user
-from sqlalchemy import String, cast
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from app.extensions import db
@@ -16,7 +15,8 @@ from app.services import import_excel
 from app.services import movimientos as mov
 from app.services.audit import log_audit
 from app.services.mensajes import REFRESQUE_INTENTE
-from app.services.queries import anio_solicitado, anios_con_folios, get_or_404, usuario_activo
+from app.services.queries import (anio_solicitado, anios_con_folios, get_or_404, numero_contiene,
+                                  usuario_activo)
 from app.utils import plural, parsear_fecha, quiere_json
 from app.decorators import permiso_requerido
 
@@ -46,9 +46,8 @@ def index():
         selectinload(DevolucionFolio.usuario),
     )
     if busqueda:
-        # Folio.folio es Integer: LIKE directo deprecado (SADeprecationWarning)
         query = query.join(DevolucionFolio.folio).filter(
-            cast(Folio.folio, String).like(f'%{busqueda}%'))
+            numero_contiene(Folio.folio, busqueda))
     if centro_id:
         # filter() con columna explícita: filter_by tras el join del filtro
         # de folio resolvería la key contra la entidad joined (Folio).

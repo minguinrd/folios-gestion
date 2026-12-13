@@ -421,6 +421,18 @@ def edit(id):
             flash(_mensaje_usados('editar', usados), 'danger')
             return redirect(url_for('recepcion.index'))
 
+        # Rechequeo bajo el lock de _next_rango_id, como create: la validación del
+        # form corrió antes y no ve otro POST concurrente (sin test posible en SQLite).
+        _next_rango_id()
+        solape = detectar_solape(anio, tipo_id, ini, fin, excluir_id=recepcion.id, bloquear=True)
+        if solape:
+            db.session.rollback()
+            mensaje = msg_solape(ini, fin, solape.folioInicial, solape.folioFinal)
+            if quiere_json():
+                return jsonify(ok=False, error=mensaje), 400
+            flash(mensaje, 'danger')
+            return redirect(url_for('recepcion.index'))
+
         datos_anteriores = recepcion.to_dict()
         try:
             conservados = set()

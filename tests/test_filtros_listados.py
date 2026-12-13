@@ -115,3 +115,14 @@ class TestDevolucionesFiltros:
     def test_sin_filtros_muestra_todo(self, auth_client, escenario):
         body = _pagina(auth_client, '/devoluciones/')
         assert '>1000<' in body and '>2000<' in body
+
+
+def test_comodines_de_like_no_traen_todo(auth_client, escenario):
+    """«%» o «_» en la búsqueda eran comodines de LIKE y listaban todos los folios."""
+    for url in ('/entregas/?busqueda=%25', '/entregas/?busqueda=_',
+                '/devoluciones/?busqueda=%25', '/folios/?busqueda=%25&anioCert=',
+                '/folios/transferencias?busqueda=%25'):
+        body = _pagina(auth_client, url)
+        assert '>1000<' not in body and '>2000<' not in body, url
+    items = auth_client.get('/entregas/api/folios-disponibles?q=%25').get_json()
+    assert items == []
