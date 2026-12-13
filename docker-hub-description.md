@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.21.1
+    image: m809/folios-gestion:1.21.2
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,21 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.21.1); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.21.2); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.21.2 (sin migración): en Nueva entrega, **«Desde» se actualiza al
+cambiar el tipo o el año** del renglón. Correcciones: los botones **Digitado/Nulo**
+ya no deshacen lo que marcó otro usuario; una **devolución** no puede ser anterior
+a su entrega ni cambiar de centro al editarla; editar o eliminar una **recepción**
+ya no borra folios nulos o digitados. Entregas y devoluciones grandes se registran
+**más rápido**, corregir el estado a mano avisa si deja el folio inconsistente y
+buscar «%» o «_» ya no lista todos los folios.
 
 Novedades de 1.21.1 (sin migración): **más contraste** entre los elementos y el
 fondo. En modo claro, fondo gris azulado suave, tarjetas con borde visible y
@@ -294,7 +302,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.21.1` — versión fija, recomendada en
+- `m809/folios-gestion:1.21.2` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 

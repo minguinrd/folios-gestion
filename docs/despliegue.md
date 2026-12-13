@@ -339,6 +339,12 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.21.1 a 1.21.2:** sin migración (`pull` + `up -d`). Correcciones y
+rendimiento: «Desde» de Nueva entrega sigue al tipo/año; Digitado/Nulo solo cambian
+su propia bandera; devoluciones sin fecha anterior a la entrega ni cambio de centro
+al editar (las ya existentes así se corrigen desde Inspecciones); recepción no borra
+folios nulos o digitados; lotes de entrega/devolución en un solo flush.
+
 **De 1.21.0 a 1.21.1:** sin migración (`pull` + `up -d`). Solo cambia el contraste
 de colores: fondo claro #F1F5F9, tarjetas con borde, bordes de campos a 3:1 y
 superficies oscuras más claras en todos los temas.
