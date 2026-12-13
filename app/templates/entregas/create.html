@@ -120,20 +120,31 @@
             },
         });
 
-        // Al elegir el tipo de un renglón sin «Desde», se propone el siguiente
-        // disponible que ningún renglón anterior haya tomado.
+        // Al elegir tipo o año se propone en «Desde» el siguiente disponible que
+        // ningún otro renglón tome; «Hasta» se corre para conservar la cantidad.
+        let propuesta = 0;
         document.querySelector('#factura-items').addEventListener('change', async function (e) {
             if (!e.target.matches('[data-campo=tipo], [data-campo=anio]')) return;
             const el = e.target.closest('tbody[data-fila]');
             const desde = el.querySelector('[data-campo=desde]');
-            const fila = tabla.filas().find(function (f) { return f.el === el; });
-            if (desde.value || !fila.tipo || !fila.anio) return;
-            const usados = new Set(tabla.resumen().ids);
-            const libre = (await cargar(fila.tipo, fila.anio)).find(function (i) { return !usados.has(i.id); });
-            if (libre && !desde.value) {
-                desde.value = libre.folio;
-                desde.dispatchEvent(new Event('input', {bubbles: true}));
+            const hasta = el.querySelector('[data-campo=hasta]');
+            const filas = tabla.filas();
+            const fila = filas.find(function (f) { return f.el === el; });
+            if (!fila.tipo || !fila.anio) return;
+            const otros = filas.filter(function (f) {
+                return f.el !== el && f.tipo === fila.tipo && f.anio === fila.anio
+                    && f.desde !== null && f.hasta !== null;
+            });
+            const yo = ++propuesta;
+            const libre = (await cargar(fila.tipo, fila.anio)).find(function (i) {
+                return !otros.some(function (f) { return i.folio >= f.desde && i.folio <= f.hasta; });
+            });
+            if (yo !== propuesta || !libre) return;  // otro cambio llegó mientras cargaba
+            if (fila.desde !== null && fila.hasta !== null && fila.hasta >= fila.desde) {
+                hasta.value = libre.folio + (fila.hasta - fila.desde);
             }
+            desde.value = libre.folio;
+            desde.dispatchEvent(new Event('input', {bubbles: true}));
         });
 
         // --- Sugerido por tipo del centro elegido (solo ayuda) ---

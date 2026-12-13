@@ -189,6 +189,20 @@ def test_centro_migas_datatables_y_objetivo_manual(pagina, base_url):
     assert '28' in fila and 'Manual' in fila, fila  # objetivo 40 − 12 pendientes
 
 
+def test_entrega_desde_sigue_al_cambiar_tipo(pagina, base_url):
+    # «Desde» se repropone en cada cambio de tipo (antes solo el primero) y
+    # «Hasta» se corre para conservar la cantidad.
+    pagina.goto(f'{base_url}/entregas/create')
+    fila = pagina.locator('#factura-items tbody[data-fila]').nth(0)
+    fila.locator('[data-campo=tipo]').select_option(label='Defunciones')
+    expect(fila.locator('[data-campo=desde]')).to_have_value('1030')
+    fila.locator('[data-campo=hasta]').fill('1039')
+    fila.locator('[data-campo=tipo]').select_option(label='Nacimientos Nacionales')
+    expect(fila.locator('[data-campo=desde]')).to_have_value('1000')
+    expect(fila.locator('[data-campo=hasta]')).to_have_value('1009')
+    expect(fila.locator('[data-campo=cantidad]')).to_have_text('10')
+
+
 def test_entrega_sugerido_rango_y_guardado(pagina, base_url):
     pagina.goto(f'{base_url}/entregas/create')
     pagina.select_option('#centroId', label='Hospital Central')
