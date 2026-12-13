@@ -249,15 +249,15 @@
 
 {% block extra_js %}
 <script nonce="{{ csp_nonce() }}">
-    // Digitado/Nulo (solo folios devueltos): cada botón alterna su bandera y
-    // reenvía la otra tal cual (update-status exige ambas). Delegado: CSP sin onclick=.
+    // Digitado/Nulo (solo folios devueltos): cada botón alterna SOLO su bandera;
+    // reenviar la otra desde una página vieja pisaba cambios ajenos. Delegado: CSP sin onclick=.
     document.addEventListener('click', function (e) {
         const b = e.target.closest('[data-marcar-folio]');
         if (!b || b.disabled) return;
         const d = b.dataset;
         const campo = d.marcarFolio;
-        const flags = {digitado: d.digitado === 'true', nulo: d.nulo === 'true'};
-        flags[campo] = !flags[campo];
+        const flags = {};
+        flags[campo] = d[campo] !== 'true';
         // Al marcar nulo se ofrece un comentario (opcional) para el detalle del folio.
         const pideComentario = campo === 'nulo' && flags.nulo;
         Swal.fire({

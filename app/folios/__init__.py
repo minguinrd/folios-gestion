@@ -296,15 +296,19 @@ def update_status():
     if len(folio_ids) > 1000:
         return jsonify({'success': False, 'message': 'Máximo 1000 folios por operación.'}), 400
 
+    # Solo se tocan las banderas enviadas: reenviar la otra desde una página
+    # vieja pisaba lo que otro usuario marcó entretanto (Digitado deshacía un Nulo).
     # 'escaneado' no se edita a mano: lo marcan la subida de escaneos y
     # «Validar Escaneados» contra la carpeta (si llega en el cuerpo, se ignora).
     flags = {}
     for key in ('digitado', 'nulo'):
-        value = data.get(key)
-        if not isinstance(value, bool):
-            return jsonify({'success': False, 'message': f"Falta o es inválido el campo '{key}'."}), 400
-        flags[key] = value
-    digitado, nulo = flags['digitado'], flags['nulo']
+        if key not in data:
+            continue
+        if not isinstance(data[key], bool):
+            return jsonify({'success': False, 'message': f"El campo '{key}' debe ser verdadero o falso."}), 400
+        flags[key] = data[key]
+    if not flags:
+        return jsonify({'success': False, 'message': "Indique 'digitado' o 'nulo'."}), 400
 
     # Comentario opcional (el diálogo de «Nulo» lo pide): queda en el detalle del folio.
     comentario = data.get('comentario', '')
@@ -315,10 +319,10 @@ def update_status():
     folios = Folio.query.filter(Folio.id.in_(folio_ids)).all()
     updated = 0
     for folio in folios:
-        old = {'digitado': folio.digitado, 'nulo': folio.nulo}
-        folio.digitado = digitado
-        folio.nulo = nulo
-        log_audit(current_user.id, 'UPDATE', 'folios', folio.id, old, {'digitado': digitado, 'nulo': nulo})
+        old = {k: getattr(folio, k) for k in flags}
+        for k, v in flags.items():
+            setattr(folio, k, v)
+        log_audit(current_user.id, 'UPDATE', 'folios', folio.id, old, flags)
         if comentario:
             nota = FolioComentario(folio_id=folio.id, user_id=current_user.id, texto=comentario)
             db.session.add(nota)

@@ -100,3 +100,31 @@ def test_update_status_comentario_invalido_devuelve_400(auth_client, app, folio)
             'folio_ids': [folio.id], 'digitado': False, 'nulo': True, 'comentario': malo})
         assert resp.status_code == 400
     assert FolioComentario.query.count() == 0
+
+
+def test_update_status_solo_cambia_la_bandera_enviada(auth_client, app, folio):
+    """Un botón con la página vieja reenviaba la otra bandera y pisaba lo que
+    otro usuario marcó entretanto (p. ej. Digitado deshacía un Nulo)."""
+    from app.extensions import db
+    from app.models.folio import Folio
+    folio.nulo = True  # lo marcó otro usuario después de cargar la página
+    db.session.commit()
+
+    resp = auth_client.post('/folios/update-status',
+                            json={'folio_ids': [folio.id], 'digitado': True})
+    assert resp.status_code == 200
+    f = db.session.get(Folio, folio.id)
+    assert f.digitado is True
+    assert f.nulo is True, 'marcar digitado no debe tocar nulo'
+
+    resp = auth_client.post('/folios/update-status',
+                            json={'folio_ids': [folio.id], 'nulo': False})
+    assert resp.status_code == 200
+    f = db.session.get(Folio, folio.id)
+    assert (f.digitado, f.nulo) == (True, False), 'desmarcar nulo no debe tocar digitado'
+
+
+def test_update_status_bandera_no_booleana_devuelve_400(auth_client, app, folio):
+    resp = auth_client.post('/folios/update-status',
+                            json={'folio_ids': [folio.id], 'digitado': True, 'nulo': 'no'})
+    assert resp.status_code == 400
