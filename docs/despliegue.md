@@ -339,6 +339,16 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.22.0 a 1.23.0:** **con migración** `0019_defuncion_p22` (se aplica sola
+al arrancar; dump SQL antes, §7). Agrega `defuncion_datos.pregunta22` (código 1–9,
+CHECK `ck_defuncion_p22`) **nullable**: lo ya capturado queda en NULL hasta que un
+admin lo edite (`/defunciones/<id>/editar`). La importación BIRMM exige ahora la
+columna `pregunta22` (plantilla nueva). La pestaña BIRMM de Google Sheets pasa a
+10 columnas y se ensancha sola. Un respaldo JSON anterior se restaura sin problema
+(la columna nueva queda en NULL). Revertir (`downgrade`) borra lo capturado en P22.
+`flask db stamp` de una base creada con `init_db.py` apunta ahora a
+`0019_defuncion_p22`.
+
 **De 1.21.2 a 1.22.0:** **con migración** `0018_defuncion_p14_vacia` (se aplica
 sola al arrancar; dump SQL antes, §7). Solo amplía el CHECK `ck_defuncion_p14` a
 1–7 (opción «Vacía» de la pregunta 14 de BIRMM); no toca datos. Nueva entrega
