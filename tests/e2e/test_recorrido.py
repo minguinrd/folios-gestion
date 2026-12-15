@@ -212,7 +212,23 @@ def test_entrega_desde_sigue_al_cambiar_tipo(pagina, base_url):
     fila.locator('[data-campo=tipo]').select_option(label='Nacimientos Nacionales')
     expect(fila.locator('[data-campo=desde]')).to_have_value('1000')
     expect(fila.locator('[data-campo=hasta]')).to_have_value('1009')
-    expect(fila.locator('[data-campo=cantidad]')).to_have_text('10')
+    expect(fila.locator('[data-campo=cantidad]')).to_have_value('10')
+
+
+def test_entrega_cantidad_calcula_hasta(pagina, base_url):
+    # «Hasta» = el N-ésimo disponible desde «Desde»: 1040 es nulo y se salta.
+    pagina.goto(f'{base_url}/entregas/create')
+    fila = pagina.locator('#factura-items tbody[data-fila]').nth(0)
+    fila.locator('[data-campo=tipo]').select_option(label='Defunciones')
+    expect(fila.locator('[data-campo=desde]')).to_have_value('1030')
+    fila.locator('[data-campo=cantidad]').fill('28')
+    expect(fila.locator('[data-campo=hasta]')).to_have_value('1058')
+    expect(fila.locator('[data-campo=mensaje]')).to_have_text('28 de 29 disponibles; no: 1040')
+    # Cantidad va antes de Desde: cambiar Desde recalcula Hasta con la misma cantidad.
+    fila.locator('[data-campo=desde]').fill('1100')
+    expect(fila.locator('[data-campo=hasta]')).to_have_value('1127')
+    encabezados = [t.strip() for t in pagina.locator('#factura-items thead th').all_text_contents()]
+    assert encabezados.index('Cantidad') < encabezados.index('Desde'), encabezados
 
 
 def test_entrega_sugerido_rango_y_guardado(pagina, base_url):
@@ -226,7 +242,7 @@ def test_entrega_sugerido_rango_y_guardado(pagina, base_url):
     fila = pagina.locator('#factura-items tbody[data-fila]').nth(0)
     expect(fila.locator('[data-campo=desde]')).to_have_value('1030')
     expect(fila.locator('[data-campo=hasta]')).to_have_value('1058')
-    expect(fila.locator('[data-campo=cantidad]')).to_have_text('28')
+    expect(fila.locator('[data-campo=cantidad]')).to_have_value('28')
 
     fila.locator('[data-campo=desde]').fill('1100')
     fila.locator('[data-campo=hasta]').fill('1109')

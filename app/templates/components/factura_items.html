@@ -1,13 +1,14 @@
 {#- Tabla de ítems estilo factura (static/js/factura_items.js): un renglón = un
-    rango Tipo · Año · Desde · Hasta · Cantidad. La validación de cada renglón la
+    rango Tipo · Año · Desde · Hasta · Cantidad (Cantidad antes de Desde si es editable). La validación de cada renglón la
     da la página (FacturaItems.iniciar({validar})).
 
     prefijo: con valor ('items') los campos llevan name items-<i>-tipoCert/…
       (recepción los envía al servidor); None = sin name (entrega/devolución
       envían la lista folio_ids que arma la página).
     filas: valores a re-pintar tras un POST con error:
-      [{'tipo', 'anio', 'desde', 'hasta', 'errores': [..]}]. Vacío = un renglón en blanco. -#}
-{% macro _fila(tipos, anios, anio_defecto, prefijo, i, f) %}
+      [{'tipo', 'anio', 'desde', 'hasta', 'errores': [..]}]. Vacío = un renglón en blanco.
+    cantidad_editable: Cantidad es un input (la página calcula «Hasta» a partir de ella). -#}
+{% macro _fila(tipos, anios, anio_defecto, prefijo, i, f, cantidad_editable=False) %}
 {%- set nombre = (prefijo ~ '-' ~ i ~ '-') if prefijo else none -%}
 <tbody class="factura-fila" data-fila>
     <tr>
@@ -29,6 +30,13 @@
                 {% endfor %}
             </select>
         </td>
+        {% if cantidad_editable %}
+        <td data-label="Cantidad" class="text-end factura-cantidad">
+            <input type="number" min="1" step="1" inputmode="numeric" autocomplete="off"
+                   class="form-control form-control-sm text-end fw-semibold" data-campo="cantidad"
+                   aria-label="Cantidad de folios (calcula «Hasta»)" title="Escriba la cantidad para calcular «Hasta»">
+        </td>
+        {% endif %}
         <td data-label="Desde">
             <input type="number" min="1" step="1" inputmode="numeric" autocomplete="off"
                    class="form-control form-control-sm" data-campo="desde" aria-label="Folio desde"
@@ -41,7 +49,9 @@
                    value="{{ f.hasta if f.hasta is not none else '' }}"
                    {% if nombre %}name="{{ nombre }}folioFinal"{% endif %}>
         </td>
+        {% if not cantidad_editable %}
         <td data-label="Cantidad" class="text-end fw-semibold factura-cantidad" data-campo="cantidad">0</td>
+        {% endif %}
         <td class="text-end">
             <button type="button" class="btn btn-sm btn-outline-danger" data-quitar-fila
                     aria-label="Quitar renglón" title="Quitar renglón">
@@ -58,7 +68,7 @@
 </tbody>
 {% endmacro %}
 
-{% macro factura_items(tipos, anios, anio_defecto, prefijo='items', filas=[]) %}
+{% macro factura_items(tipos, anios, anio_defecto, prefijo='items', filas=[], cantidad_editable=False) %}
 {%- set anios = anios if anio_defecto in anios else ([anio_defecto] + anios|list) -%}
 <div class="factura-items" data-factura{% if prefijo %} data-prefijo="{{ prefijo }}"{% endif %}>
     <div class="table-responsive-md">
@@ -68,25 +78,27 @@
                 <tr>
                     <th scope="col" style="width: 28%">Tipo</th>
                     <th scope="col" style="width: 14%">Año</th>
+                    {% if cantidad_editable %}<th scope="col" class="text-end">Cantidad</th>{% endif %}
                     <th scope="col">Desde</th>
                     <th scope="col">Hasta</th>
-                    <th scope="col" class="text-end">Cantidad</th>
+                    {% if not cantidad_editable %}<th scope="col" class="text-end">Cantidad</th>{% endif %}
                     <th scope="col"><span class="visually-hidden">Acciones</span></th>
                 </tr>
             </thead>
             {% for f in (filas or [{}]) %}
-            {{ _fila(tipos, anios, anio_defecto, prefijo, loop.index0, f) }}
+            {{ _fila(tipos, anios, anio_defecto, prefijo, loop.index0, f, cantidad_editable) }}
             {% endfor %}
             <tfoot id="factura-pie">
                 <tr class="factura-pie-total">
-                    <td colspan="4" class="text-end fw-semibold">Total</td>
+                    {#- El total va bajo la columna Cantidad, esté donde esté. -#}
+                    <td colspan="{{ 2 if cantidad_editable else 4 }}" class="text-end fw-semibold">Total</td>
                     <td class="text-end fs-5 fw-bold" data-total>0</td>
-                    <td class="small text-muted">folios</td>
+                    <td colspan="{{ 3 if cantidad_editable else 1 }}" class="small text-muted">folios</td>
                 </tr>
             </tfoot>
         </table>
     </div>
-    <template id="factura-fila">{{ _fila(tipos, anios, anio_defecto, prefijo, '__i__', {}) }}</template>
+    <template id="factura-fila">{{ _fila(tipos, anios, anio_defecto, prefijo, '__i__', {}, cantidad_editable) }}</template>
     <button type="button" class="btn btn-sm btn-outline-primary" id="factura-agregar">
         <i class="fas fa-plus me-1" aria-hidden="true"></i>Agregar renglón
     </button>

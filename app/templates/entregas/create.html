@@ -72,7 +72,7 @@
             {% for error in form.folio_ids.errors %}
                 <div class="alert alert-danger py-2" role="alert">{{ error }}</div>
             {% endfor %}
-            {{ factura_items(tipos, anios, anio_defecto, none) }}
+            {{ factura_items(tipos, anios, anio_defecto, none, cantidad_editable=True) }}
             {# Fuente de verdad del POST y de la confirmación; la llena la tabla. #}
             {{ form.folio_ids(id="folio-select", hidden=true, **{'data-sin-listbox': '', 'aria-hidden': 'true'}) }}
         </div>
@@ -122,6 +122,17 @@
 
         // Al elegir tipo o año se propone en «Desde» el siguiente disponible que
         // ningún otro renglón tome; «Hasta» se corre para conservar la cantidad.
+        // Disponibles del tipo/año del renglón `el` que ningún otro renglón toma.
+        async function libresPara(el, fila, filas) {
+            const otros = filas.filter(function (f) {
+                return f.el !== el && f.tipo === fila.tipo && f.anio === fila.anio
+                    && f.desde !== null && f.hasta !== null;
+            });
+            return (await cargar(fila.tipo, fila.anio)).filter(function (i) {
+                return !otros.some(function (f) { return i.folio >= f.desde && i.folio <= f.hasta; });
+            });
+        }
+
         let propuesta = 0;
         document.querySelector('#factura-items').addEventListener('change', async function (e) {
             if (!e.target.matches('[data-campo=tipo], [data-campo=anio]')) return;
@@ -131,20 +142,35 @@
             const filas = tabla.filas();
             const fila = filas.find(function (f) { return f.el === el; });
             if (!fila.tipo || !fila.anio) return;
-            const otros = filas.filter(function (f) {
-                return f.el !== el && f.tipo === fila.tipo && f.anio === fila.anio
-                    && f.desde !== null && f.hasta !== null;
-            });
             const yo = ++propuesta;
-            const libre = (await cargar(fila.tipo, fila.anio)).find(function (i) {
-                return !otros.some(function (f) { return i.folio >= f.desde && i.folio <= f.hasta; });
-            });
+            const libre = (await libresPara(el, fila, filas))[0];
             if (yo !== propuesta || !libre) return;  // otro cambio llegó mientras cargaba
             if (fila.desde !== null && fila.hasta !== null && fila.hasta >= fila.desde) {
                 hasta.value = libre.folio + (fila.hasta - fila.desde);
             }
             desde.value = libre.folio;
             desde.dispatchEvent(new Event('input', {bubbles: true}));
+        });
+
+        // «Cantidad» calcula «Hasta»: el N-ésimo disponible desde «Desde» (salta
+        // nulos y ya entregados, como «Usar sugerido»). Si no alcanzan, llega
+        // al último y el renglón dice cuántos hay. Cantidad va antes de Desde:
+        // cambiar Desde también recalcula Hasta.
+        let porCantidad = 0;
+        document.querySelector('#factura-items').addEventListener('input', async function (e) {
+            if (!e.target.matches('[data-campo=cantidad], [data-campo=desde]')) return;
+            const el = e.target.closest('tbody[data-fila]');
+            const n = parseInt(el.querySelector('[data-campo=cantidad]').value, 10);
+            const filas = tabla.filas();
+            const fila = filas.find(function (f) { return f.el === el; });
+            if (!fila.tipo || !fila.anio || fila.desde === null || !(n > 0)) return;
+            const yo = ++porCantidad;
+            const libres = (await libresPara(el, fila, filas))
+                .filter(function (i) { return i.folio >= fila.desde; }).slice(0, n);
+            if (yo !== porCantidad || !libres.length) return;
+            const hasta = el.querySelector('[data-campo=hasta]');
+            hasta.value = libres[libres.length - 1].folio;
+            hasta.dispatchEvent(new Event('input', {bubbles: true}));
         });
 
         // --- Sugerido por tipo del centro elegido (solo ayuda) ---

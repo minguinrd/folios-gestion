@@ -56,7 +56,12 @@
         }
 
         function pintar(fila, r) {
-            campo(fila.el, 'cantidad').textContent = r.cantidad || 0;
+            const cant = campo(fila.el, 'cantidad');
+            if (cant.tagName !== 'INPUT') {
+                cant.textContent = r.cantidad || 0;
+            } else if (cant !== document.activeElement) {
+                cant.value = r.cantidad || '';  // no pisar lo que el usuario está escribiendo
+            }
             const msg = campo(fila.el, 'mensaje');
             msg.textContent = r.mensaje || '';
             msg.className = r.ok ? 'text-success' : (fila.vacia ? 'text-muted' : 'text-danger');
@@ -83,13 +88,15 @@
                 tr.setAttribute('data-pie-tipo', '');
                 tr.className = 'small';
                 const etiqueta = document.createElement('td');
-                etiqueta.colSpan = 4;
+                etiqueta.colSpan = totalTr.cells[0].colSpan;  // alineado con la fila Total
                 etiqueta.className = 'text-end text-muted';
                 etiqueta.textContent = nombre;
                 const valor = document.createElement('td');
                 valor.className = 'text-end';
                 valor.textContent = resumen.porTipo[nombre];
-                tr.append(etiqueta, valor, document.createElement('td'));
+                const resto = document.createElement('td');
+                resto.colSpan = totalTr.cells[2].colSpan;
+                tr.append(etiqueta, valor, resto);
                 pie.insertBefore(tr, totalTr);
             });
             totalEl.textContent = resumen.total;
