@@ -48,8 +48,15 @@
                         </div>
                         <div class="col-md-5">
                             <label class="form-label fw-semibold" for="captura-folio">Número de folio</label>
-                            <input type="text" id="captura-folio" class="form-control" inputmode="numeric"
-                                   autocomplete="off" autofocus placeholder="Escriba el folio y pulse Enter">
+                            <div class="input-group">
+                                <input type="text" id="captura-folio" class="form-control" inputmode="numeric"
+                                       enterkeyhint="search" autocomplete="off" autofocus
+                                       placeholder="Escriba el folio y pulse Enter">
+                                {# El teclado numérico de iOS no tiene Enter: el botón busca en móviles. #}
+                                <button type="button" class="btn btn-outline-primary" id="captura-buscar">
+                                    <i class="fas fa-search me-1" aria-hidden="true"></i>Buscar
+                                </button>
+                            </div>
                         </div>
 
                         <div class="col-12">

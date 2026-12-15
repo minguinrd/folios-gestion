@@ -134,6 +134,7 @@
             cargar();
         }
     });
+    document.getElementById('captura-buscar').addEventListener('click', cargar);
 
     // Atajos numéricos: con el foco en la pregunta 22 eligen su opción (1–9);
     // en el resto del bloque (salvo la edad), la de la pregunta 14 (1–7).
@@ -184,8 +185,11 @@
 
     form.addEventListener('submit', function (e) {
         e.preventDefault();
+        // Sin folio cargado, enviar = buscar: la tecla «Ir» de los teclados
+        // móviles envía el formulario sin disparar keydown Enter.
         if (!inputId.value) {
-            inputFolio.focus();
+            if (inputFolio.value.trim()) cargar();
+            else inputFolio.focus();
             return;
         }
         if (!edadEnRango()) return;

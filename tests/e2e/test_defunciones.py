@@ -120,3 +120,23 @@ def test_edad_fuera_de_10_a_49_no_avanza_ni_guarda(pagina, base_url):
         expect(pagina.locator('#captura-edad')).to_be_focused()
         expect(pagina.locator('#flash-toasts')).to_contain_text('entre 10 y 49')
     pagina.wait_for_load_state('networkidle')
+
+
+def test_en_movil_se_busca_sin_tecla_enter(pagina, base_url):
+    """iOS no trae Enter en el teclado numérico y la tecla «Ir» de Android envía
+    el formulario: el botón Buscar y el envío sin folio cargado buscan."""
+    pagina.set_viewport_size({'width': 390, 'height': 844})
+    try:
+        pagina.goto(f'{base_url}/defunciones/capturar')
+        pagina.fill('#captura-folio', '1100')
+        pagina.click('#captura-buscar')
+        expect(pagina.locator('#captura-panel')).to_contain_text('Defunciones')
+        expect(pagina.locator('#captura-edad')).to_be_focused()
+
+        pagina.fill('#captura-folio', '')  # suelta el folio cargado
+        pagina.fill('#captura-folio', '1100')
+        expect(pagina.locator('#captura-edad')).to_be_disabled()
+        pagina.evaluate("document.getElementById('form-captura').requestSubmit()")
+        expect(pagina.locator('#captura-edad')).to_be_focused()
+    finally:
+        pagina.set_viewport_size({'width': 1366, 'height': 900})
