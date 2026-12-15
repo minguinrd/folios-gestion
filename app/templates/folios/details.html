@@ -247,6 +247,23 @@
         </div>
         {% endif %}
 
+        {% if hay_escaneo %}
+        <div class="card border-0 shadow-sm {{ 'mt-4' if folio.entrega or folio.devolucion else 'mb-4' }}" id="escaneo">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0 fw-semibold"><i class="fas fa-image me-2 text-primary"></i>Escaneo</h6>
+            </div>
+            <div class="card-body">
+                <a href="{{ url_for('folios.escaneo', id=folio.id) }}" target="_blank" rel="noopener"
+                   id="escaneo-miniatura" title="Abrir el escaneo en una pestaña nueva">
+                    <img src="{{ url_for('folios.escaneo', id=folio.id) }}" loading="lazy"
+                         class="img-thumbnail" style="max-height: 200px; max-width: 100%;"
+                         alt="Escaneo del folio {{ folio.folio }}">
+                </a>
+                <div class="small text-muted mt-2">Clic en la miniatura para verla completa en una pestaña nueva.</div>
+            </div>
+        </div>
+        {% endif %}
+
         {% if transferencias %}
         <div class="card border-0 shadow-sm mt-4">
             <div class="card-header bg-white border-bottom">

@@ -70,6 +70,19 @@ def ruta_escaneo(anio, tipo_id, numero):
     return _raiz() / str(anio) / str(tipo_id) / f'{numero}.jpg'
 
 
+def archivo_escaneo(folio):
+    """JPG del folio o None. Acepta el layout anterior <anio>/<numero>.jpg solo
+    si el número es inequívoco en su año (misma regla que validar_carpeta)."""
+    ruta = ruta_escaneo(folio.anioCert, folio.tipoCert_id, folio.folio)
+    if ruta.is_file():
+        return ruta
+    legado = _raiz() / str(folio.anioCert) / f'{folio.folio}.jpg'
+    if legado.is_file() and Folio.query.filter_by(
+            anioCert=folio.anioCert, folio=folio.folio).count() == 1:
+        return legado
+    return None
+
+
 def guardar_y_matchear(archivos, anio, tipo_id, user_id):
     """Guarda cada JPG en <SCANS_FOLDER>/<anio>/<tipo_id>/<numero>.jpg y marca el folio.
 

@@ -643,3 +643,50 @@ def test_reescanear_sin_carpeta_avisa_en_escaneos(admin_client, scans_dir):
                              follow_redirects=True)
     assert 'No existe la carpeta de escaneados' in resp.get_data(as_text=True)
     assert 'Subir Escaneos' in resp.get_data(as_text=True)
+
+
+def _jpg(ruta):
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_bytes(SOI + b'contenido')
+
+
+def test_detalle_muestra_miniatura_del_escaneo(auth_client, app, tipo, scans_dir):
+    folio = make_folio(tipo, anio=2026, numero=4321, escaneado=True)
+    db.session.commit()
+    _jpg(scans_dir / '2026' / str(tipo.id) / '4321.jpg')
+    html = auth_client.get(f'/folios/{folio.id}').get_data(as_text=True)
+    assert f'href="/folios/{folio.id}/escaneo" target="_blank"' in html
+    assert f'<img src="/folios/{folio.id}/escaneo"' in html
+    resp = auth_client.get(f'/folios/{folio.id}/escaneo')
+    assert resp.status_code == 200
+    assert resp.mimetype == 'image/jpeg'
+    assert resp.data.startswith(SOI)
+
+
+def test_detalle_sin_archivo_no_muestra_miniatura(auth_client, app, tipo, scans_dir):
+    # Marcado escaneado pero sin JPG en disco: ni miniatura rota ni 500.
+    folio = make_folio(tipo, anio=2026, numero=4322, escaneado=True)
+    db.session.commit()
+    assert 'escaneo-miniatura' not in auth_client.get(f'/folios/{folio.id}').get_data(as_text=True)
+    assert auth_client.get(f'/folios/{folio.id}/escaneo').status_code == 404
+
+
+def test_escaneo_legado_solo_si_es_inequivoco(auth_client, app, tipo, scans_dir):
+    from app.models.tipo_certificado import TipoCertificado
+    folio = make_folio(tipo, anio=2026, numero=4323, escaneado=True)
+    db.session.commit()
+    _jpg(scans_dir / '2026' / '4323.jpg')
+    assert auth_client.get(f'/folios/{folio.id}/escaneo').status_code == 200
+    otro = TipoCertificado(name='Nacimientos', color='#198754', activo=True)
+    db.session.add(otro)
+    db.session.flush()
+    make_folio(otro, anio=2026, numero=4323, rangoId=2)
+    db.session.commit()
+    assert auth_client.get(f'/folios/{folio.id}/escaneo').status_code == 404
+
+
+def test_escaneo_exige_sesion(client, app, tipo, scans_dir):
+    folio = make_folio(tipo, anio=2026, numero=4324, escaneado=True)
+    db.session.commit()
+    _jpg(scans_dir / '2026' / str(tipo.id) / '4324.jpg')
+    assert client.get(f'/folios/{folio.id}/escaneo').status_code in (302, 401)

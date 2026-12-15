@@ -1,7 +1,7 @@
 import json
 from datetime import date
 
-from flask import Blueprint, render_template, request, jsonify, flash, redirect, url_for
+from flask import Blueprint, abort, render_template, request, jsonify, flash, redirect, send_file, url_for
 from flask_login import login_required, current_user
 from sqlalchemy.orm import selectinload
 from app.decorators import permiso_requerido
@@ -17,7 +17,7 @@ from app.reportes import respuesta_excel, respuesta_pdf
 from app.services import import_excel
 from app.services.audit import log_audit
 from app.services.emparejar_folios import resolver_filas
-from app.services.escaneos import validar_carpeta
+from app.services.escaneos import archivo_escaneo, validar_carpeta
 from app.services.movimientos import choices_centros
 from app.services.permisos import puede
 from app.services.queries import anio_solicitado, anios_con_folios, get_or_404, numero_contiene
@@ -132,6 +132,16 @@ def details(id):
     return render_template('folios/details.html', **_contexto_detalle(folio))
 
 
+@folios_bp.route('/<int:id>/escaneo')
+@login_required
+def escaneo(id):
+    """JPG escaneado del folio (miniatura del detalle y vista completa)."""
+    ruta = archivo_escaneo(get_or_404(Folio, id))
+    if ruta is None:
+        abort(404)
+    return send_file(ruta, mimetype='image/jpeg', conditional=True)
+
+
 def _contexto_detalle(folio, form=None, form_transfer=None):
     """Datos del detalle: folio, form de comentario, form de transferencia y
     historiales (comentarios y transferencias, más recientes primero, con
@@ -160,6 +170,7 @@ def _contexto_detalle(folio, form=None, form_transfer=None):
         'form_transfer': form_transfer,
         'comentarios': comentarios,
         'transferencias': transferencias,
+        'hay_escaneo': folio.escaneado and archivo_escaneo(folio) is not None,
     }
 
 
