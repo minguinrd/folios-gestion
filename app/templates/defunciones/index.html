@@ -93,7 +93,11 @@
                         <th>Centro</th>
                         <th>Edad</th>
                         <th>Pregunta 14</th>
+                        <th>Pregunta 22</th>
                         <th>Capturado por</th>
+                        {% if current_user.is_admin() %}
+                        <th class="text-center">Acciones</th>
+                        {% endif %}
                     </tr>
                 </thead>
                 <tbody>
@@ -106,14 +110,31 @@
                         <td>{{ f.entrega.centro.name if f.entrega and f.entrega.centro else '—' }}</td>
                         <td>{{ d.edad }}</td>
                         <td>{{ d.pregunta14_texto or '—' }}</td>
+                        <td>{{ d.pregunta22_texto or '—' }}</td>
                         <td>
                             {{ d.usuario.username if d.usuario else '—' }}
                             <small class="d-block text-muted">{{ (d.updateAt|localtime).strftime('%d/%m/%Y %H:%M') if d.updateAt else '' }}</small>
                         </td>
+                        {% if current_user.is_admin() %}
+                        <td class="text-center text-nowrap">
+                            <a href="{{ url_for('defunciones.editar', folio_id=f.id, **request.args.to_dict()) }}" class="btn btn-sm btn-outline-warning" title="Editar" aria-label="Editar datos del folio {{ f.folio }}">
+                                <i class="fas fa-edit" aria-hidden="true"></i>
+                            </a>
+                            <form method="POST" action="{{ url_for('defunciones.eliminar', folio_id=f.id, **request.args.to_dict()) }}" class="d-inline"
+                                  data-confirm
+                                  data-title="¿Eliminar los datos BIRMM del folio {{ f.folio }}? El folio vuelve a quedar pendiente de captura."
+                                  data-icon="danger">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar" aria-label="Eliminar datos del folio {{ f.folio }}">
+                                    <i class="fas fa-trash" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                        </td>
+                        {% endif %}
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="7" class="text-center text-muted py-4">
+                        <td colspan="{{ 9 if current_user.is_admin() else 8 }}" class="text-center text-muted py-4">
                             <i class="fas fa-notes-medical fa-2x mb-2 d-block"></i>
                             No hay folios capturados para estos filtros
                         </td>

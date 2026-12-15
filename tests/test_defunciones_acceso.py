@@ -72,7 +72,7 @@ def url_defunciones():
 
 def test_operador_ya_no_captura_por_defecto(auth_client, escenario):
     resp = auth_client.post('/defunciones/guardar', data={
-        'folio_id': escenario['folios'][4].id, 'edad': '20', 'pregunta14': '1'})
+        'folio_id': escenario['folios'][4].id, 'edad': '20', 'pregunta14': '1', 'pregunta22': '6'})
     assert resp.status_code == 302
     assert db.session.query(DefuncionDato).filter_by(
         folio_id=escenario['folios'][4].id).first() is None
@@ -139,7 +139,7 @@ def test_export_del_admin_lleva_todo_lo_capturado(admin_client, escenario):
 def test_servicio_bloquea_sobrescribir_captura_ajena(escenario, operador):
     ajeno = escenario['folios'][3]
     with pytest.raises(CapturaError, match='otro usuario'):
-        guardar(ajeno, 20, 5, operador.id, solo_propios=True)
+        guardar(ajeno, 20, 5, 6, operador.id, solo_propios=True)
     assert ajeno.defuncion.edad == 50
 
 
@@ -151,19 +151,19 @@ def en_request(app):
 
 
 def test_servicio_permite_corregir_lo_propio_y_capturar_pendientes(escenario, operador, en_request):
-    assert guardar(escenario['folios'][1], 31, 1, operador.id, solo_propios=True) == 'UPDATE'
-    assert guardar(escenario['folios'][4], 20, 5, operador.id, solo_propios=True) == 'INSERT'
+    assert guardar(escenario['folios'][1], 31, 1, 6, operador.id, solo_propios=True) == 'UPDATE'
+    assert guardar(escenario['folios'][4], 20, 5, 6, operador.id, solo_propios=True) == 'INSERT'
 
 
 def test_servicio_sin_solo_propios_conserva_el_comportamiento_de_admin(escenario, admin, en_request):
-    assert guardar(escenario['folios'][3], 20, 5, admin.id) == 'UPDATE'
+    assert guardar(escenario['folios'][3], 20, 5, 6, admin.id) == 'UPDATE'
 
 
 def test_guardar_via_http_rechaza_folio_ajeno(client, operador, escenario):
     _conceder(operador, 'defunciones.capturar')
     _entrar(client, operador)
     resp = client.post('/defunciones/guardar', data={
-        'folio_id': escenario['folios'][3].id, 'edad': '20', 'pregunta14': '5'},
+        'folio_id': escenario['folios'][3].id, 'edad': '20', 'pregunta14': '5', 'pregunta22': '6'},
         headers={'Accept': 'application/json'})
     assert resp.status_code == 400
     assert 'otro usuario' in resp.get_json()['error']

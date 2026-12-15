@@ -1,4 +1,4 @@
-"""Reglas de captura de datos de defunción (edad y pregunta 14, 6 opciones).
+"""Reglas de captura de datos de defunción (edad, pregunta 14 y pregunta 22).
 
 Única puerta de escritura de `defuncion_datos`: la pantalla de captura y la
 importación pasan por `guardar`, que rechaza folios nulos y tipos sin
@@ -9,7 +9,8 @@ import re
 import unicodedata
 
 from app.extensions import db
-from app.models.defuncion_dato import EDAD_CAPTURA_MAX, EDAD_CAPTURA_MIN, P14_OPCIONES, DefuncionDato
+from app.models.defuncion_dato import (EDAD_CAPTURA_MAX, EDAD_CAPTURA_MIN, P14_OPCIONES,
+                                       P22_OPCIONES, DefuncionDato)
 from app.services.audit import log_audit
 
 ERROR_NULO = 'Folio nulo: no admite datos de defunción.'
@@ -51,28 +52,37 @@ def _normalizar(texto):
     return re.sub(r'\s+', ' ', texto)
 
 
-_P14_POR_TEXTO = {_normalizar(t): c for c, t in P14_OPCIONES.items()}
-
-
-def parsear_p14(valor):
-    """Código 1–7 (int o texto) o el texto de la opción (sin importar
-    mayúsculas, acentos ni un prefijo «3.») → código int. Si no, ValueError."""
+def _parsear_opcion(valor, opciones, nombre):
+    """Código (int o texto) o el texto de la opción (sin importar mayúsculas,
+    acentos ni un prefijo «3.») → código int. Si no, ValueError."""
+    error = ValueError(f'{nombre} inválida')
     if isinstance(valor, bool):
-        raise ValueError('Pregunta 14 inválida')
+        raise error
     if isinstance(valor, float) and valor.is_integer():
         valor = int(valor)
     if isinstance(valor, int):
-        if valor in P14_OPCIONES:
+        if valor in opciones:
             return valor
-        raise ValueError('Pregunta 14 inválida')
+        raise error
     if isinstance(valor, str):
         texto = _normalizar(valor)
-        if texto.isdigit() and int(texto) in P14_OPCIONES:
+        if texto.isdigit() and int(texto) in opciones:
             return int(texto)
         sin_prefijo = re.sub(r'^\d+\s*[.)-]\s*', '', texto)
-        if sin_prefijo in _P14_POR_TEXTO:
-            return _P14_POR_TEXTO[sin_prefijo]
-    raise ValueError('Pregunta 14 inválida')
+        por_texto = {_normalizar(t): c for c, t in opciones.items()}
+        if sin_prefijo in por_texto:
+            return por_texto[sin_prefijo]
+    raise error
+
+
+def parsear_p14(valor):
+    """Pregunta 14: código 1–7 o texto de la opción → código int."""
+    return _parsear_opcion(valor, P14_OPCIONES, 'Pregunta 14')
+
+
+def parsear_p22(valor):
+    """Pregunta 22: código 1–9 o texto de la opción → código int."""
+    return _parsear_opcion(valor, P22_OPCIONES, 'Pregunta 22')
 
 
 def validar_folio(folio):
@@ -95,17 +105,22 @@ def validar_autoria(folio, user_id):
         raise CapturaError(ERROR_AJENO)
 
 
-def estado_cambio(folio, edad, p14):
+def estado_cambio(folio, edad, p14, p22):
     """'Nuevo' | 'Sobrescribe' | 'Sin cambios' respecto de lo guardado."""
     dato = folio.defuncion
     if dato is None or (dato.edad is None and dato.pregunta14 is None):
         return 'Nuevo'
-    if dato.edad == edad and dato.pregunta14 == p14:
+    if (dato.edad, dato.pregunta14, dato.pregunta22) == (edad, p14, p22):
         return 'Sin cambios'
     return 'Sobrescribe'
 
 
-def guardar(folio, edad, p14, user_id, solo_propios=False):
+def _valores(folio, dato):
+    return {'folio_numero': folio.folio, 'edad': dato.edad,
+            'pregunta14': dato.pregunta14, 'pregunta22': dato.pregunta22}
+
+
+def guardar(folio, edad, p14, p22, user_id, solo_propios=False):
     """Crea/actualiza los datos del folio y audita. No hace commit.
 
     Devuelve 'INSERT' | 'UPDATE' | 'SIN_CAMBIOS' (este último no audita).
@@ -115,18 +130,26 @@ def guardar(folio, edad, p14, user_id, solo_propios=False):
     if solo_propios:
         validar_autoria(folio, user_id)
     dato = folio.defuncion
-    nuevos = {'folio_numero': folio.folio, 'edad': edad, 'pregunta14': p14}
+    nuevos = {'folio_numero': folio.folio, 'edad': edad, 'pregunta14': p14, 'pregunta22': p22}
     if dato is None:
-        dato = DefuncionDato(folio_id=folio.id, edad=edad, pregunta14=p14, user_id=user_id)
+        dato = DefuncionDato(folio_id=folio.id, edad=edad, pregunta14=p14, pregunta22=p22,
+                             user_id=user_id)
         folio.defuncion = dato
         db.session.add(dato)
         db.session.flush()
         log_audit(user_id, 'INSERT', 'defuncion_datos', dato.id, None, nuevos)
         return 'INSERT'
-    if dato.edad == edad and dato.pregunta14 == p14:
+    if (dato.edad, dato.pregunta14, dato.pregunta22) == (edad, p14, p22):
         return 'SIN_CAMBIOS'
-    anteriores = {'folio_numero': folio.folio, 'edad': dato.edad,
-                  'pregunta14': dato.pregunta14}
-    dato.edad, dato.pregunta14, dato.user_id = edad, p14, user_id
+    anteriores = _valores(folio, dato)
+    dato.edad, dato.pregunta14, dato.pregunta22, dato.user_id = edad, p14, p22, user_id
     log_audit(user_id, 'UPDATE', 'defuncion_datos', dato.id, anteriores, nuevos)
     return 'UPDATE'
+
+
+def eliminar(folio, user_id):
+    """Borra los datos BIRMM del folio y audita. No hace commit. Solo admin
+    (lo exige la ruta); el folio vuelve a quedar pendiente de captura."""
+    dato = folio.defuncion
+    log_audit(user_id, 'DELETE', 'defuncion_datos', dato.id, _valores(folio, dato), None)
+    db.session.delete(dato)

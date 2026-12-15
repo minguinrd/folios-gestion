@@ -172,6 +172,10 @@
                         <td data-p14="{{ dd.pregunta14 }}">{{ dd.pregunta14_texto or '—' }}</td>
                     </tr>
                     <tr>
+                        <td class="text-muted">Pregunta 22</td>
+                        <td data-p22="{{ dd.pregunta22 }}">{{ dd.pregunta22_texto or '—' }}</td>
+                    </tr>
+                    <tr>
                         <td class="text-muted">Capturado por</td>
                         <td>{{ dd.usuario.username if dd.usuario else '-' }}
                             <small class="text-muted">{{ (dd.updateAt|localtime).strftime('%d/%m/%Y %H:%M') if dd.updateAt else '' }}</small></td>

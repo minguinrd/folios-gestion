@@ -59,7 +59,7 @@ def test_parsear_p14_invalida(valor):
 
 def test_guardar_crea_y_audita(app, tipo_def, operador):
     folio = make_folio(tipo_def)
-    assert guardar(folio, 45, 1, operador.id) == 'INSERT'
+    assert guardar(folio, 45, 1, 6, operador.id) == 'INSERT'
     db.session.commit()
     d = DefuncionDato.query.one()
     assert (d.folio_id, d.edad, d.pregunta14, d.user_id) == (folio.id, 45, 1, operador.id)
@@ -69,9 +69,9 @@ def test_guardar_crea_y_audita(app, tipo_def, operador):
 
 def test_guardar_actualiza(app, tipo_def, operador, admin):
     folio = make_folio(tipo_def)
-    guardar(folio, 45, 1, operador.id)
+    guardar(folio, 45, 1, 6, operador.id)
     db.session.commit()
-    assert guardar(folio, 46, 5, admin.id) == 'UPDATE'
+    assert guardar(folio, 46, 5, 6, admin.id) == 'UPDATE'
     db.session.commit()
     d = DefuncionDato.query.one()
     assert (d.edad, d.pregunta14, d.user_id) == (46, 5, admin.id)
@@ -80,9 +80,9 @@ def test_guardar_actualiza(app, tipo_def, operador, admin):
 
 def test_guardar_sin_cambios_no_audita(app, tipo_def, operador):
     folio = make_folio(tipo_def)
-    guardar(folio, 45, 1, operador.id)
+    guardar(folio, 45, 1, 6, operador.id)
     db.session.commit()
-    assert guardar(folio, 45, 1, operador.id) == 'SIN_CAMBIOS'
+    assert guardar(folio, 45, 1, 6, operador.id) == 'SIN_CAMBIOS'
     db.session.commit()
     assert AuditLog.query.filter_by(tabla='defuncion_datos').count() == 1
 
@@ -90,7 +90,7 @@ def test_guardar_sin_cambios_no_audita(app, tipo_def, operador):
 def test_guardar_folio_nulo_rechaza(app, tipo_def, operador):
     folio = make_folio(tipo_def, nulo=True)
     with pytest.raises(CapturaError, match='Folio nulo'):
-        guardar(folio, 45, 1, operador.id)
+        guardar(folio, 45, 1, 6, operador.id)
     db.session.commit()
     assert DefuncionDato.query.count() == 0
 
@@ -101,23 +101,23 @@ def test_guardar_tipo_sin_captura_rechaza(app, operador):
     db.session.flush()
     folio = make_folio(t)
     with pytest.raises(CapturaError, match='no admite datos de defunción'):
-        guardar(folio, 45, 1, operador.id)
+        guardar(folio, 45, 1, 6, operador.id)
     assert DefuncionDato.query.count() == 0
 
 
 def test_estado_cambio(app, tipo_def, operador):
     folio = make_folio(tipo_def)
-    assert estado_cambio(folio, 45, 1) == 'Nuevo'
-    guardar(folio, 45, 1, operador.id)
+    assert estado_cambio(folio, 45, 1, 6) == 'Nuevo'
+    guardar(folio, 45, 1, 6, operador.id)
     db.session.commit()
-    assert estado_cambio(folio, 45, 1) == 'Sin cambios'
-    assert estado_cambio(folio, 45, 5) == 'Sobrescribe'
+    assert estado_cambio(folio, 45, 1, 6) == 'Sin cambios'
+    assert estado_cambio(folio, 45, 5, 6) == 'Sobrescribe'
 
 
 def test_auditoria_etiqueta_defuncion(app, tipo_def, operador):
     from app.services.audit import describir_logs
     folio = make_folio(tipo_def, numero=1234)
-    guardar(folio, 45, 1, operador.id)
+    guardar(folio, 45, 1, 6, operador.id)
     db.session.commit()
     log = AuditLog.query.filter_by(tabla='defuncion_datos').one()
     assert 'Folio 1234' in str(describir_logs([log]))

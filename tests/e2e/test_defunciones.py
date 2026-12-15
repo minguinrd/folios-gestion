@@ -46,6 +46,10 @@ def test_captura_por_teclado(pagina, base_url):
     pagina.keyboard.press('1')
     expect(pagina.locator('#captura-p14')).to_have_value('1')
     pagina.keyboard.press('Enter')
+    expect(pagina.locator('#captura-p22')).to_be_focused()
+    pagina.keyboard.press('8')
+    expect(pagina.locator('#captura-p22')).to_have_value('8')
+    pagina.keyboard.press('Enter')
     expect(pagina.locator('#captura-recientes')).to_contain_text('1100')
     expect(pagina.locator('#captura-folio')).to_be_focused()
     expect(pagina.locator('#captura-folio')).to_have_value('')
@@ -54,6 +58,7 @@ def test_captura_por_teclado(pagina, base_url):
     pagina.goto(f'{base_url}/defunciones/?busqueda=1100')
     fila = pagina.locator('tr[data-folio="1100"]')
     expect(fila).to_contain_text('27')
+    expect(fila).to_contain_text('Se ignora')
     expect(fila).to_contain_text('operador')
 
 

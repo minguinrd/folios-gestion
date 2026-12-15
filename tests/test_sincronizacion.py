@@ -172,7 +172,7 @@ def test_birmm_crea_pestana_solo_con_capturados(capturados, hojas):
     assert [r[1] for r in ws.values[1:]] == ['1', '2']      # el 3 (pendiente) no va
     uno = ws.values[1]
     assert uno[0] == str(capturados[1].id)
-    assert uno[5] == '45' and uno[6] == 'El Embarazo' and uno[7] == 'operador'
+    assert uno[5] == '45' and uno[6] == 'El Embarazo' and uno[7] == '' and uno[8] == 'operador'
     assert counts['birmm'] == {'agregadas': 2, 'actualizadas': 0, 'eliminadas': 0, 'total': 2}
     assert counts['total'] == 3                              # la pestaña de folios lleva todos
 
@@ -180,7 +180,7 @@ def test_birmm_crea_pestana_solo_con_capturados(capturados, hojas):
 def test_birmm_upsert_actualiza_y_borra(capturados, hojas):
     vieja = fila_birmm(capturados[1])
     vieja[5] = '30'                                          # edad corregida en la DB
-    huerfana = ['999', '999', '2020', 'X', '', '20', 'El Parto', 'x', '']
+    huerfana = ['999', '999', '2020', 'X', '', '20', 'El Parto', '', 'x', '']
     hojas[HOJA_BIRMM] = FakeWS([ENCABEZADOS_BIRMM, vieja, huerfana])
 
     from app.services.gsheets import sincronizar
@@ -189,7 +189,7 @@ def test_birmm_upsert_actualiza_y_borra(capturados, hojas):
     ws = hojas[HOJA_BIRMM]
     assert counts == {'agregadas': 1, 'actualizadas': 1, 'eliminadas': 1, 'total': 2}
     assert ws.values[1] == fila_birmm(capturados[1])
-    assert ws.batch_llamadas[0]['range'] == 'A2:I2'          # 9 columnas
+    assert ws.batch_llamadas[0]['range'] == 'A2:J2'          # 10 columnas
     assert '999' not in [r[0] for r in ws.values[1:]]
 
 
@@ -573,3 +573,20 @@ def test_worker_tick_renueva_latido(app, tmp_path):
     viejo = subprocess.run([sys.executable, 'healthcheck_worker.py', '600'],
                            env=env, capture_output=True)
     assert viejo.returncode == 1
+
+
+def test_worksheet_existente_se_ensancha_si_faltan_columnas():
+    """La pestaña BIRMM creada con 9 columnas recibe la 10.ª (Pregunta 22)."""
+    from app.services.gsheets import _worksheet
+
+    class WS:
+        col_count = 9
+        def add_cols(self, n):
+            self.col_count += n
+
+    class Hoja:
+        ws = WS()
+        def worksheet(self, nombre):
+            return self.ws
+
+    assert _worksheet(Hoja(), HOJA_BIRMM, len(ENCABEZADOS_BIRMM)).col_count == len(ENCABEZADOS_BIRMM) == 10

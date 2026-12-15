@@ -31,7 +31,8 @@ document.addEventListener('submit', function (evento) {
         title: form.getAttribute('data-title') || '¿Está seguro?',
         text: contenido ? undefined : (form.getAttribute('data-text') || undefined),
         html: contenido,
-        icon: icono,
+        // 'danger' no es ícono de SweetAlert2 (avisa en consola): solo tiñe el botón.
+        icon: icono === 'danger' ? 'warning' : icono,
         showCancelButton: true,
         confirmButtonText: 'Confirmar',
         cancelButtonText: 'Cancelar',

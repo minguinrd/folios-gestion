@@ -103,7 +103,7 @@ def test_api_folio_tipo_sin_captura_422(admin_client, tipo):
 
 def test_guardar_json_ok_crea(admin_client, folio, tipo_def):
     resp = admin_client.post('/defunciones/guardar', headers=JSON,
-                            data={'folio_id': folio.id, 'edad': '45', 'pregunta14': '1'})
+                            data={'folio_id': folio.id, 'edad': '45', 'pregunta14': '1', 'pregunta22': '6'})
     assert resp.status_code == 200
     assert resp.get_json() == {'ok': True, 'accion': 'INSERT', 'folio': folio.folio}
     d = DefuncionDato.query.one()
@@ -114,7 +114,7 @@ def test_guardar_folio_nulo_400_no_escribe(admin_client, tipo_def):
     f = make_folio(tipo_def, nulo=True)
     db.session.commit()
     resp = admin_client.post('/defunciones/guardar', headers=JSON,
-                            data={'folio_id': f.id, 'edad': '45', 'pregunta14': '1'})
+                            data={'folio_id': f.id, 'edad': '45', 'pregunta14': '1', 'pregunta22': '6'})
     assert resp.status_code == 400
     assert resp.get_json()['error'] == 'Folio nulo: no admite datos de defunción.'
     assert DefuncionDato.query.count() == 0
@@ -122,11 +122,11 @@ def test_guardar_folio_nulo_400_no_escribe(admin_client, tipo_def):
 
 def test_guardar_tipo_desactivado_400(admin_client, folio, tipo_def):
     admin_client.post('/defunciones/guardar', headers=JSON,
-                     data={'folio_id': folio.id, 'edad': '45', 'pregunta14': '1'})
+                     data={'folio_id': folio.id, 'edad': '45', 'pregunta14': '1', 'pregunta22': '6'})
     tipo_def.captura_defuncion = False
     db.session.commit()
     resp = admin_client.post('/defunciones/guardar', headers=JSON,
-                            data={'folio_id': folio.id, 'edad': '50', 'pregunta14': '5'})
+                            data={'folio_id': folio.id, 'edad': '50', 'pregunta14': '5', 'pregunta22': '6'})
     assert resp.status_code == 400
     d = DefuncionDato.query.one()
     assert (d.edad, d.pregunta14) == (45, 1)
@@ -138,7 +138,7 @@ def test_guardar_tipo_desactivado_400(admin_client, folio, tipo_def):
 ])
 def test_guardar_valores_invalidos_400(admin_client, folio, tipo_def, edad, p14, error):
     resp = admin_client.post('/defunciones/guardar', headers=JSON,
-                            data={'folio_id': folio.id, 'edad': edad, 'pregunta14': p14})
+                            data={'folio_id': folio.id, 'edad': edad, 'pregunta14': p14, 'pregunta22': '6'})
     assert resp.status_code == 400
     assert resp.get_json()['error'] == error
     assert DefuncionDato.query.count() == 0
@@ -146,13 +146,13 @@ def test_guardar_valores_invalidos_400(admin_client, folio, tipo_def, edad, p14,
 
 def test_guardar_folio_inexistente_400(admin_client, tipo_def):
     resp = admin_client.post('/defunciones/guardar', headers=JSON,
-                            data={'folio_id': '999', 'edad': '45', 'pregunta14': '1'})
+                            data={'folio_id': '999', 'edad': '45', 'pregunta14': '1', 'pregunta22': '6'})
     assert resp.status_code == 400
 
 
 def test_guardar_sin_json_redirect_flash(admin_client, folio, tipo_def):
     resp = admin_client.post('/defunciones/guardar',
-                            data={'folio_id': folio.id, 'edad': '45', 'pregunta14': '5',
+                            data={'folio_id': folio.id, 'edad': '45', 'pregunta14': '5', 'pregunta22': '6',
                                   'anio': '2026', 'tipo': str(tipo_def.id)})
     assert resp.status_code == 302
     assert '/defunciones/capturar' in resp.headers['Location']
@@ -163,7 +163,7 @@ def test_guardar_sin_json_redirect_flash(admin_client, folio, tipo_def):
 def test_guardar_requiere_permiso(client, app, folio, tipo_def):
     _login(client, make_user('lector', 'lectura'))
     client.post('/defunciones/guardar', headers=JSON,
-                data={'folio_id': folio.id, 'edad': '45', 'pregunta14': '1'})
+                data={'folio_id': folio.id, 'edad': '45', 'pregunta14': '1', 'pregunta22': '6'})
     assert DefuncionDato.query.count() == 0
 
 
@@ -172,7 +172,7 @@ def test_recientes_max_10(admin_client, tipo_def):
     db.session.commit()
     for f in folios:
         admin_client.post('/defunciones/guardar', headers=JSON,
-                         data={'folio_id': f.id, 'edad': '20', 'pregunta14': '1'})
+                         data={'folio_id': f.id, 'edad': '20', 'pregunta14': '1', 'pregunta22': '6'})
     with admin_client.session_transaction() as s:
         recientes = s['defunciones_recientes']
     assert recientes == [f.id for f in reversed(folios)][:10]

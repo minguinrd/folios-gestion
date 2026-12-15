@@ -36,7 +36,7 @@ HOJA_BIRMM = 'BIRMM'
 # Columnas del listado/exports de BIRMM (COLUMNAS_DEFUNCION) precedidas del id.
 ENCABEZADOS_BIRMM = [
     'ID', 'Folio', 'Año', 'Tipo Certificado', 'Centro', 'Edad',
-    'Pregunta 14', 'Capturado por', 'Actualizado',
+    'Pregunta 14', 'Pregunta 22', 'Capturado por', 'Actualizado',
 ]
 
 LOCK_NAME = 'gsheet_sync'
@@ -159,9 +159,13 @@ def _worksheet(sh, nombre, columnas):
     """Pestaña `nombre` de la hoja; la crea si no existe."""
     import gspread
     try:
-        return sh.worksheet(nombre)
+        ws = sh.worksheet(nombre)
     except gspread.WorksheetNotFound:
         return sh.add_worksheet(title=nombre, rows=1000, cols=columnas)
+    # Pestaña creada antes de sumar columnas (p. ej. Pregunta 22): ensancharla.
+    if ws.col_count < columnas:
+        ws.add_cols(columnas - ws.col_count)
+    return ws
 
 
 def _fila_vacia(row):

@@ -1,4 +1,4 @@
-// Captura rápida de datos de defunción: folio → Enter → edad / P14 → guardar
+// Captura rápida de datos de defunción: folio → Enter → edad / P14 / P22 → guardar
 // y siguiente. El servidor es el único gate (nulo, tipo, rangos); este JS
 // solo guía el teclado. Todo el texto dinámico se arma con textContent.
 (function () {
@@ -17,6 +17,7 @@
     const datos = document.getElementById('captura-datos');
     const inputEdad = document.getElementById('captura-edad');
     const selP14 = document.getElementById('captura-p14');
+    const selP22 = document.getElementById('captura-p22');
     const recientes = document.getElementById('captura-recientes');
     let urlActual = '';
     let guardando = false; // evita enviar dos veces el mismo folio
@@ -31,6 +32,7 @@
         inputId.value = '';
         inputEdad.value = '';
         selP14.value = '';
+        selP22.value = '';
         datos.disabled = true;
         panel.classList.add('d-none');
         bloqueo.classList.add('d-none');
@@ -89,6 +91,7 @@
                 urlActual = f.url;
                 if (f.edad !== null) inputEdad.value = f.edad;
                 if (f.pregunta14 !== null) selP14.value = String(f.pregunta14);
+                if (f.pregunta22 !== null) selP22.value = String(f.pregunta22);
                 datos.disabled = false;
                 inputEdad.focus();
                 inputEdad.select();
@@ -132,12 +135,14 @@
         }
     });
 
-    // Atajos 1–7 para la pregunta 14 mientras el foco no está en la edad.
+    // Atajos numéricos: con el foco en la pregunta 22 eligen su opción (1–9);
+    // en el resto del bloque (salvo la edad), la de la pregunta 14 (1–7).
     datos.addEventListener('keydown', function (e) {
         if (e.target === inputEdad || e.ctrlKey || e.metaKey || e.altKey) return;
-        if (/^[1-7]$/.test(e.key)) {
+        const sel = e.target === selP22 ? selP22 : selP14;
+        if (/^[1-9]$/.test(e.key) && sel.querySelector('option[value="' + e.key + '"]')) {
             e.preventDefault();
-            selP14.value = e.key;
+            sel.value = e.key;
         }
     });
 
@@ -162,8 +167,15 @@
         }
     });
 
-    // Enter sobre la pregunta 14 guarda (el select no envía el formulario solo).
+    // Enter sobre la pregunta 14 pasa a la 22; sobre la 22 guarda (el select
+    // no envía el formulario solo).
     selP14.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            selP22.focus();
+        }
+    });
+    selP22.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') {
             e.preventDefault();
             form.requestSubmit();
@@ -177,9 +189,10 @@
             return;
         }
         if (!edadEnRango()) return;
-        if (inputEdad.value === '' || selP14.value === '') {
-            toast('Complete la edad y la pregunta 14.', 'warning');
-            (inputEdad.value === '' ? inputEdad : selP14).focus();
+        const falta = [inputEdad, selP14, selP22].find(function (c) { return c.value === ''; });
+        if (falta) {
+            toast('Complete la edad, la pregunta 14 y la pregunta 22.', 'warning');
+            falta.focus();
             return;
         }
         if (guardando) return; // doble Enter / doble clic: un solo envío

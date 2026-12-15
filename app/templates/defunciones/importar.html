@@ -25,17 +25,29 @@
             <div class="card-body p-4">
                 <p class="text-muted mb-3">
                     Columnas en la fila 1: <code>folio</code>, <code>edad</code>,
-                    <code>pregunta14</code>, <code>anio</code>, <code>tipo</code>
+                    <code>pregunta14</code>, <code>pregunta22</code>, <code>anio</code>, <code>tipo</code>
                     (<code>anio</code> y <code>tipo</code> pueden omitirse juntas).
                     Una fila por folio (máx. 5000 filas). Edad en años ({{ edad_min }}–{{ edad_max }});
-                    pregunta 14: el número <code>1</code> a <code>6</code> de la opción
-                    (o su texto exacto):
+                    preguntas 14 y 22: el número de la opción (o su texto exacto).
                 </p>
-                <ol class="text-muted small">
-                    {% for codigo, texto in p14_opciones.items() %}
-                    <li value="{{ codigo }}">{{ texto }}</li>
-                    {% endfor %}
-                </ol>
+                <div class="row">
+                    <div class="col-md-6">
+                        <p class="small fw-semibold mb-1">Pregunta 14</p>
+                        <ol class="text-muted small">
+                            {% for codigo, texto in p14_opciones.items() %}
+                            <li value="{{ codigo }}">{{ texto }}</li>
+                            {% endfor %}
+                        </ol>
+                    </div>
+                    <div class="col-md-6">
+                        <p class="small fw-semibold mb-1">Pregunta 22</p>
+                        <ol class="text-muted small">
+                            {% for codigo, texto in p22_opciones.items() %}
+                            <li value="{{ codigo }}">{{ texto }}</li>
+                            {% endfor %}
+                        </ol>
+                    </div>
+                </div>
                 <p class="text-muted mb-3">
                     Las filas que
                     coinciden con más de un folio, los folios nulos y los tipos sin
@@ -80,6 +92,7 @@
                                 <th>Tipo</th>
                                 <th>Edad</th>
                                 <th>Pregunta 14</th>
+                                <th>Pregunta 22</th>
                                 <th>Estado</th>
                             </tr>
                         </thead>
@@ -92,6 +105,7 @@
                                 <td>{{ p.tipo or '—' }}</td>
                                 <td>{{ p.edad if p.edad is not none else '—' }}</td>
                                 <td>{{ p.pregunta14 if p.pregunta14 is not none else '—' }}</td>
+                                <td>{{ p.pregunta22 if p.pregunta22 is not none else '—' }}</td>
                                 <td>
                                     {% if p.error %}
                                         <span class="badge bg-danger">{{ p.error }}</span>

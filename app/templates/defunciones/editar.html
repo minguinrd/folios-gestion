@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% from 'components/migas.html' import migas %}
+{% block title %}Editar BIRMM{% endblock %}
+{% block migas %}{{ migas([('BIRMM', volver), ('Editar folio ' ~ folio.folio, none)]) }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0">
+        <i class="fas fa-edit me-2 text-warning"></i>Editar BIRMM · Folio {{ folio.folio }}
+    </h4>
+    <a href="{{ volver }}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i>Volver
+    </a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <p class="text-muted small mb-3">
+                    <strong>Año:</strong> {{ folio.anioCert }} ·
+                    <strong>Tipo:</strong> {{ folio.tipo_cert.name }} ·
+                    <strong>Centro:</strong> {{ folio.entrega.centro.name if folio.entrega and folio.entrega.centro else '—' }} ·
+                    <strong>Capturado por:</strong> {{ folio.defuncion.usuario.username if folio.defuncion.usuario else '—' }}
+                </p>
+                <form method="POST" data-loading>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold" for="editar-edad">Edad ({{ edad_min }} a {{ edad_max }})</label>
+                            <input type="number" id="editar-edad" name="edad" class="form-control"
+                                   min="{{ edad_min }}" max="{{ edad_max }}" step="1" required value="{{ valores.edad if valores.edad is not none else '' }}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold" for="editar-p14">Pregunta 14</label>
+                            <select id="editar-p14" name="pregunta14" class="form-select" required>
+                                <option value="">Seleccione</option>
+                                {% for codigo, texto in p14_opciones.items() %}
+                                <option value="{{ codigo }}" {% if valores.pregunta14|string == codigo|string %}selected{% endif %}>{{ codigo }}. {{ texto }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold" for="editar-p22">Pregunta 22</label>
+                            <select id="editar-p22" name="pregunta22" class="form-select" required>
+                                <option value="">Seleccione</option>
+                                {% for codigo, texto in p22_opciones.items() %}
+                                <option value="{{ codigo }}" {% if valores.pregunta22|string == codigo|string %}selected{% endif %}>{{ codigo }}. {{ texto }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{{ volver }}" class="btn btn-outline-secondary">Cancelar</a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1" aria-hidden="true"></i>Guardar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

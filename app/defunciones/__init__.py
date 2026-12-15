@@ -1,7 +1,7 @@
-"""Datos de defunción: edad y pregunta 14 de folios de tipos habilitados.
+"""Datos de defunción (BIRMM): edad, pregunta 14 y pregunta 22 de folios de tipos habilitados.
 
 Captura rápida (folio → Enter → edad/P14 → guardar y siguiente), importación
-Excel y listado exportable. Toda escritura pasa por
+Excel, listado exportable y edición/eliminación por admin. Toda escritura pasa por
 `app/services/defunciones.py::guardar` (bloquea folios nulos y tipos sin
 `captura_defuncion`).
 """
@@ -13,21 +13,22 @@ from flask import (Blueprint, flash, jsonify, redirect, render_template, request
                    session, url_for)
 from flask_login import current_user, login_required
 
-from app.decorators import permiso_requerido
+from app.decorators import admin_required, permiso_requerido
 from app.defunciones.forms import ImportarDefuncionForm
 from app.extensions import db, login_manager
 from sqlalchemy.orm import selectinload
 
 from app.models.centro import Centro
 from app.models.defuncion_dato import (EDAD_CAPTURA_MAX, EDAD_CAPTURA_MIN, P14_OPCIONES,
-                                        DefuncionDato)
+                                        P22_OPCIONES, DefuncionDato)
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.services import import_excel
-from app.services.defunciones import (CapturaError, capturado_por_otro, estado_cambio,
-                                      guardar as guardar_datos, parsear_edad, parsear_p14,
-                                      validar_autoria, validar_folio)
+from app.services.defunciones import (CapturaError, capturado_por_otro, eliminar as eliminar_datos,
+                                      estado_cambio, guardar as guardar_datos, parsear_edad,
+                                      parsear_p14, parsear_p22, validar_autoria, validar_folio)
+from app.services.queries import get_or_404
 from app.services.emparejar_folios import ERROR_AMBIGUO, resolver_filas
 from app.services.permisos import puede
 from app.services.queries import anio_solicitado, anios_con_folios
@@ -60,9 +61,9 @@ def _exigir_acceso():
 
 MAX_RECIENTES = 10
 # Reglas que muestran las pantallas de captura e importación.
-_REGLAS_CAPTURA = {'p14_opciones': P14_OPCIONES, 'edad_min': EDAD_CAPTURA_MIN,
+_REGLAS_CAPTURA = {'p14_opciones': P14_OPCIONES, 'p22_opciones': P22_OPCIONES, 'edad_min': EDAD_CAPTURA_MIN,
                    'edad_max': EDAD_CAPTURA_MAX}
-HEADERS_DEFUNCION = ['folio', 'edad', 'pregunta14']
+HEADERS_DEFUNCION = ['folio', 'edad', 'pregunta14', 'pregunta22']
 HEADERS_DEFUNCION_OPCIONALES = ['anio', 'tipo']
 MAX_PREVIA_MOSTRAR = 200
 _SESION_RECIENTES = 'defunciones_recientes'
@@ -106,7 +107,7 @@ def _folio_json(folio):
     dato = folio.defuncion
     ajeno = solo_propios() and capturado_por_otro(folio, current_user.id)
     if ajeno:
-        dato = None  # ni edad ni P14 de lo que capturó otro usuario
+        dato = None  # ni edad ni preguntas de lo que capturó otro usuario
     data = {
         'id': folio.id,
         'folio': folio.folio,
@@ -117,6 +118,7 @@ def _folio_json(folio):
         'nulo': bool(folio.nulo),
         'edad': dato.edad if dato else None,
         'pregunta14': dato.pregunta14 if dato else None,
+        'pregunta22': dato.pregunta22 if dato else None,
         'url': url_for('folios.details', id=folio.id),
     }
     try:
@@ -134,7 +136,7 @@ def _recordar(folio_id):
 
 
 COLUMNAS_DEFUNCION = ['Folio', 'Año', 'Tipo', 'Centro', 'Edad',
-                      'Pregunta 14', 'Capturado por', 'Actualizado']
+                      'Pregunta 14', 'Pregunta 22', 'Capturado por', 'Actualizado']
 _CARGA_DEFUNCION = (selectinload(Folio.defuncion).selectinload(DefuncionDato.usuario),)
 
 
@@ -160,6 +162,7 @@ def fila_defuncion(f):
         f.entrega.centro.name if f.entrega and f.entrega.centro else '',
         d.edad,
         d.pregunta14_texto or '',
+        d.pregunta22_texto or '',
         d.usuario.username if d.usuario else '',
         actualizado.strftime('%d/%m/%Y %H:%M') if actualizado else '',
     ]
@@ -287,7 +290,8 @@ def guardar():
     try:
         edad = parsear_edad(request.form.get('edad', ''))
         p14 = parsear_p14(request.form.get('pregunta14', ''))
-        accion = guardar_datos(folio, edad, p14, current_user.id,
+        p22 = parsear_p22(request.form.get('pregunta22', ''))
+        accion = guardar_datos(folio, edad, p14, p22, current_user.id,
                                solo_propios=solo_propios())
     except ValueError as e:  # incluye CapturaError
         return _fallo(str(e))
@@ -297,6 +301,54 @@ def guardar():
         return jsonify({'ok': True, 'accion': accion, 'folio': folio.folio})
     flash(f'Folio {folio.folio}: datos guardados.', 'success')
     return redirect(volver)
+
+
+# ------------------------------------------- edición y eliminación (admin)
+
+
+def _folio_capturado(folio_id):
+    folio = get_or_404(Folio, folio_id)
+    if folio.defuncion is None or folio.defuncion.edad is None:
+        flash('El folio no tiene datos BIRMM capturados.', 'warning')
+        return None
+    return folio
+
+
+@defunciones_bp.route('/<int:folio_id>/editar', methods=['GET', 'POST'])
+@admin_required
+def editar(folio_id):
+    folio = _folio_capturado(folio_id)
+    if folio is None:
+        return redirect(_volver_listado())
+    dato = folio.defuncion
+    valores = {'edad': dato.edad, 'pregunta14': dato.pregunta14, 'pregunta22': dato.pregunta22}
+    if request.method == 'POST':
+        valores = {k: request.form.get(k, '') for k in valores}
+        try:
+            accion = guardar_datos(folio, parsear_edad(valores['edad']),
+                                   parsear_p14(valores['pregunta14']),
+                                   parsear_p22(valores['pregunta22']), current_user.id)
+        except ValueError as e:  # incluye CapturaError (folio nulo o tipo sin captura)
+            db.session.rollback()
+            flash(str(e), 'danger')
+        else:
+            db.session.commit()
+            flash(f'Folio {folio.folio}: datos actualizados.' if accion != 'SIN_CAMBIOS'
+                  else f'Folio {folio.folio}: sin cambios.', 'success')
+            return redirect(_volver_listado())
+    return render_template('defunciones/editar.html', folio=folio, valores=valores,
+                           volver=_volver_listado(), **_REGLAS_CAPTURA)
+
+
+@defunciones_bp.route('/<int:folio_id>/eliminar', methods=['POST'])
+@admin_required
+def eliminar(folio_id):
+    folio = _folio_capturado(folio_id)
+    if folio is not None:
+        eliminar_datos(folio, current_user.id)
+        db.session.commit()
+        flash(f'Folio {folio.folio}: datos BIRMM eliminados.', 'success')
+    return redirect(_volver_listado())
 
 
 # ------------------------------------------------------------- importación
@@ -310,7 +362,7 @@ def _preview_importacion(filas):
         fila = r['fila']
         item = {'n': r['n'], 'folio': r['folio'], 'anio': r['anio'], 'tipo': r['tipo'],
                 'edad': fila.get('edad'), 'pregunta14': fila.get('pregunta14'),
-                'resultado': None, 'error': r['error']}
+                'pregunta22': fila.get('pregunta22'), 'resultado': None, 'error': r['error']}
         preview.append(item)
         folio = r['obj']
         if folio is None:
@@ -318,6 +370,7 @@ def _preview_importacion(filas):
         try:
             edad = parsear_edad(fila.get('edad'))
             p14 = parsear_p14(fila.get('pregunta14'))
+            p22 = parsear_p22(fila.get('pregunta22'))
         except ValueError as e:
             item['error'] = str(e)
             continue
@@ -331,14 +384,15 @@ def _preview_importacion(filas):
             item['error'] = 'Capturado por otro usuario'
             continue
         item['edad'], item['pregunta14'] = edad, P14_OPCIONES[p14]
-        item['resultado'] = estado_cambio(folio, edad, p14)
+        item['pregunta22'] = P22_OPCIONES[p22]
+        item['resultado'] = estado_cambio(folio, edad, p14, p22)
         if item['resultado'] != 'Sin cambios':
-            payload.append({'id': folio.id, 'edad': edad, 'p14': p14})
+            payload.append({'id': folio.id, 'edad': edad, 'p14': p14, 'p22': p22})
     return preview, payload
 
 
 def _parsear_payload(raw):
-    """Hidden payload → lista de (id, edad, p14) validada, o None si es inválido.
+    """Hidden payload → lista de (id, edad, p14, p22) validada, o None si es inválido.
 
     El hidden es editable: se revalida todo (forma, tipos estrictos, rangos,
     ids únicos). Lo que dependa de la DB (nulo, tipo) lo decide `guardar`.
@@ -352,12 +406,13 @@ def _parsear_payload(raw):
         return None
     items, ids = [], set()
     for d in datos:
-        if not isinstance(d, dict) or set(d) != {'id', 'edad', 'p14'}:
+        if not isinstance(d, dict) or set(d) != {'id', 'edad', 'p14', 'p22'}:
             return None
-        fid, edad, p14 = d['id'], d['edad'], d['p14']
+        fid, edad, p14, p22 = d['id'], d['edad'], d['p14'], d['p22']
         if not isinstance(fid, int) or isinstance(fid, bool) or fid <= 0 or fid in ids:
             return None
         if isinstance(p14, bool) or p14 not in P14_OPCIONES \
+                or isinstance(p22, bool) or p22 not in P22_OPCIONES \
                 or not isinstance(edad, int) or isinstance(edad, bool):
             return None
         try:
@@ -365,7 +420,7 @@ def _parsear_payload(raw):
         except ValueError:
             return None
         ids.add(fid)
-        items.append((fid, edad, p14))
+        items.append((fid, edad, p14, p22))
     return items
 
 
@@ -375,7 +430,7 @@ def plantilla():
     tipos = tipos_con_captura()
     return import_excel.respuesta_plantilla(
         'plantilla_defunciones.xlsx', HEADERS_DEFUNCION + HEADERS_DEFUNCION_OPCIONALES,
-        [1000, 45, 5, date.today().year, tipos[0].name if tipos else ''])
+        [1000, 45, 5, 6, date.today().year, tipos[0].name if tipos else ''])
 
 
 @defunciones_bp.route('/importar', methods=['GET', 'POST'])
@@ -409,15 +464,15 @@ def importar_confirmar():
         flash('Datos de importación inválidos. Repita la operación.', 'danger')
         return redirect(url_for('defunciones.importar'))
 
-    folios = {f.id: f for f in Folio.query.filter(Folio.id.in_([i for i, _, _ in items])).all()}
+    folios = {f.id: f for f in Folio.query.filter(Folio.id.in_([i[0] for i in items])).all()}
     guardados = omitidos = 0
-    for fid, edad, p14 in items:
+    for fid, edad, p14, p22 in items:
         folio = folios.get(fid)
         if folio is None:
             omitidos += 1
             continue
         try:
-            accion = guardar_datos(folio, edad, p14, current_user.id,
+            accion = guardar_datos(folio, edad, p14, p22, current_user.id,
                                    solo_propios=solo_propios())
         except CapturaError:
             omitidos += 1

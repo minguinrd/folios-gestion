@@ -11,7 +11,7 @@ from app.models.tipo_certificado import TipoCertificado
 from tests.conftest import make_folio
 
 COLUMNAS = ['Folio', 'Año', 'Tipo', 'Centro', 'Edad',
-            'Pregunta 14', 'Capturado por', 'Actualizado']
+            'Pregunta 14', 'Pregunta 22', 'Capturado por', 'Actualizado']
 
 
 @pytest.fixture()
@@ -79,7 +79,7 @@ def test_export_excel_columnas_y_valores(admin_client, datos):
     filas = list(ws.values)
     assert list(filas[0]) == COLUMNAS
     uno = filas[1]
-    assert uno[0] == 1 and uno[4] == 45 and uno[5] == 'El Embarazo' and uno[6] == 'operador'
+    assert uno[0] == 1 and uno[4] == 45 and uno[5] == 'El Embarazo' and not uno[6] and uno[7] == 'operador'
     assert len(filas) == 3  # el pendiente no se exporta
 
 
