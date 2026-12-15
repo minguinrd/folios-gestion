@@ -90,10 +90,9 @@
             {% endfor %}
             <tfoot id="factura-pie">
                 <tr class="factura-pie-total">
-                    {#- El total va bajo la columna Cantidad, esté donde esté. -#}
-                    <td colspan="{{ 2 if cantidad_editable else 4 }}" class="text-end fw-semibold">Total</td>
+                    <td colspan="4" class="text-end fw-semibold">Total</td>
                     <td class="text-end fs-5 fw-bold" data-total>0</td>
-                    <td colspan="{{ 3 if cantidad_editable else 1 }}" class="small text-muted">folios</td>
+                    <td class="small text-muted">folios</td>
                 </tr>
             </tfoot>
         </table>
