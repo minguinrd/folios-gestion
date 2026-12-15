@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.21.2
+    image: m809/folios-gestion:1.22.0
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,21 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.21.2); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.22.0); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.22.0 (**con migración 0018**, automática al arrancar; haga un
+dump SQL antes): en Nueva entrega, la **Cantidad** de cada renglón va antes de
+«Desde» y se puede escribir: **calcula «Hasta»** con los folios disponibles
+(salta nulos y ya entregados). En Estados, el detalle de un folio escaneado
+muestra una **miniatura del escaneo**; un clic la abre completa en otra pestaña.
+**BIRMM**: la pregunta 14 suma la opción 7, «Vacía». Corrección: ocultar y
+mostrar el menú lateral ya no deja la página fuera de pantalla.
 
 Novedades de 1.21.2 (sin migración): en Nueva entrega, **«Desde» se actualiza al
 cambiar el tipo o el año** del renglón. Correcciones: los botones **Digitado/Nulo**
@@ -302,7 +310,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.21.2` — versión fija, recomendada en
+- `m809/folios-gestion:1.22.0` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 

@@ -339,6 +339,15 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.21.2 a 1.22.0:** **con migración** `0018_defuncion_p14_vacia` (se aplica
+sola al arrancar; dump SQL antes, §7). Solo amplía el CHECK `ck_defuncion_p14` a
+1–7 (opción «Vacía» de la pregunta 14 de BIRMM); no toca datos. Nueva entrega
+calcula «Hasta» desde la Cantidad, el detalle del folio muestra la miniatura del
+escaneo (`/folios/<id>/escaneo`, lee `SCANS_FOLDER`) y el menú lateral ya no deja
+la página fuera de pantalla. Un respaldo JSON anterior se restaura sin problema.
+`flask db stamp` de una base creada con `init_db.py` apunta ahora a
+`0018_defuncion_p14_vacia`.
+
 **De 1.21.1 a 1.21.2:** sin migración (`pull` + `up -d`). Correcciones y
 rendimiento: «Desde» de Nueva entrega sigue al tipo/año; Digitado/Nulo solo cambian
 su propia bandera; devoluciones sin fecha anterior a la entrega ni cambio de centro
