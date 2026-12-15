@@ -139,7 +139,7 @@ _CARGA_DEFUNCION = (selectinload(Folio.defuncion).selectinload(DefuncionDato.usu
 
 
 def _opcion_p14(valor):
-    """Filtro GET pregunta14 (código 1–6) → int o None."""
+    """Filtro GET pregunta14 (código 1–7) → int o None."""
     try:
         return parsear_p14(valor) if valor else None
     except ValueError:

@@ -55,7 +55,7 @@ _P14_POR_TEXTO = {_normalizar(t): c for c, t in P14_OPCIONES.items()}
 
 
 def parsear_p14(valor):
-    """Código 1–6 (int o texto) o el texto de la opción (sin importar
+    """Código 1–7 (int o texto) o el texto de la opción (sin importar
     mayúsculas, acentos ni un prefijo «3.») → código int. Si no, ValueError."""
     if isinstance(valor, bool):
         raise ValueError('Pregunta 14 inválida')

@@ -16,6 +16,7 @@ P14_OPCIONES = {
     4: 'Los 43 días a 11 meses después del parto o aborto',
     5: 'No estuvo embarazada durante los 11 meses previos a la muerte',
     6: 'Ignorado',
+    7: 'Vacía',
 }
 
 
@@ -38,7 +39,7 @@ class DefuncionDato(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     folio_id = db.Column(db.Integer, db.ForeignKey('folios.id'), nullable=False, unique=True)
     edad = db.Column(db.SmallInteger)
-    pregunta14 = db.Column(db.SmallInteger)  # código 1–6, ver P14_OPCIONES
+    pregunta14 = db.Column(db.SmallInteger)  # código 1–7, ver P14_OPCIONES
     # Último usuario que guardó (el historial completo está en audit_logs).
     user_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False, index=True)
     createAt = db.Column(db.DateTime, default=utcnow)

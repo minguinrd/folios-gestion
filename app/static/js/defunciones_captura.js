@@ -132,10 +132,10 @@
         }
     });
 
-    // Atajos 1–6 para la pregunta 14 mientras el foco no está en la edad.
+    // Atajos 1–7 para la pregunta 14 mientras el foco no está en la edad.
     datos.addEventListener('keydown', function (e) {
         if (e.target === inputEdad || e.ctrlKey || e.metaKey || e.altKey) return;
-        if (/^[1-6]$/.test(e.key)) {
+        if (/^[1-7]$/.test(e.key)) {
             e.preventDefault();
             selP14.value = e.key;
         }

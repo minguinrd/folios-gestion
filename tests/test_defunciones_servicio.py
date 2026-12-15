@@ -51,7 +51,7 @@ def test_parsear_p14_ok(valor, esperado):
     assert parsear_p14(valor) == esperado
 
 
-@pytest.mark.parametrize('valor', ['quizás', None, '', 0, 7, '0', '7', True, False, 'Sí', 'No', 2.5, 'Puerperio'])
+@pytest.mark.parametrize('valor', ['quizás', None, '', 0, 8, '0', '8', True, False, 'Sí', 'No', 2.5, 'Puerperio'])
 def test_parsear_p14_invalida(valor):
     with pytest.raises(ValueError, match='Pregunta 14 inválida'):
         parsear_p14(valor)
