@@ -8,7 +8,7 @@
     filas: valores a re-pintar tras un POST con error:
       [{'tipo', 'anio', 'desde', 'hasta', 'errores': [..]}]. Vacío = un renglón en blanco.
     cantidad_editable: Cantidad es un input (la página calcula «Hasta» a partir de ella). -#}
-{% macro _fila(tipos, anios, anio_defecto, prefijo, i, f, cantidad_editable=False) %}
+{% macro _fila(tipos, anios, anio_defecto, prefijo, i, f, cantidad_editable=False, anio_digitable=False) %}
 {%- set nombre = (prefijo ~ '-' ~ i ~ '-') if prefijo else none -%}
 <tbody class="factura-fila" data-fila>
     <tr>
@@ -23,12 +23,19 @@
         </td>
         <td data-label="Año">
             {%- set anio = (f.anio or anio_defecto)|string -%}
+            {% if anio_digitable %}
+            {#- Recepción: se escribe (p. ej. folios del próximo año, aún sin datos). -#}
+            <input type="number" min="2000" max="2100" step="1" inputmode="numeric" autocomplete="off"
+                   class="form-control form-control-sm" data-campo="anio" aria-label="Año del folio"
+                   value="{{ anio }}" {% if nombre %}name="{{ nombre }}anioCert"{% endif %}>
+            {% else %}
             <select class="form-select form-select-sm" data-campo="anio" aria-label="Año del folio"
                     {% if nombre %}name="{{ nombre }}anioCert"{% endif %}>
                 {% for a in anios %}
                 <option value="{{ a }}"{% if a|string == anio %} selected{% endif %}>{{ a }}</option>
                 {% endfor %}
             </select>
+            {% endif %}
         </td>
         {% if cantidad_editable %}
         <td data-label="Cantidad" class="text-end factura-cantidad">
@@ -68,7 +75,7 @@
 </tbody>
 {% endmacro %}
 
-{% macro factura_items(tipos, anios, anio_defecto, prefijo='items', filas=[], cantidad_editable=False) %}
+{% macro factura_items(tipos, anios, anio_defecto, prefijo='items', filas=[], cantidad_editable=False, anio_digitable=False) %}
 {%- set anios = anios if anio_defecto in anios else ([anio_defecto] + anios|list) -%}
 <div class="factura-items" data-factura{% if prefijo %} data-prefijo="{{ prefijo }}"{% endif %}>
     <div class="table-responsive-md">
@@ -86,7 +93,7 @@
                 </tr>
             </thead>
             {% for f in (filas or [{}]) %}
-            {{ _fila(tipos, anios, anio_defecto, prefijo, loop.index0, f, cantidad_editable) }}
+            {{ _fila(tipos, anios, anio_defecto, prefijo, loop.index0, f, cantidad_editable, anio_digitable) }}
             {% endfor %}
             <tfoot id="factura-pie">
                 <tr class="factura-pie-total">
@@ -97,7 +104,7 @@
             </tfoot>
         </table>
     </div>
-    <template id="factura-fila">{{ _fila(tipos, anios, anio_defecto, prefijo, '__i__', {}, cantidad_editable) }}</template>
+    <template id="factura-fila">{{ _fila(tipos, anios, anio_defecto, prefijo, '__i__', {}, cantidad_editable, anio_digitable) }}</template>
     <button type="button" class="btn btn-sm btn-outline-primary" id="factura-agregar">
         <i class="fas fa-plus me-1" aria-hidden="true"></i>Agregar renglón
     </button>

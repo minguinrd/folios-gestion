@@ -50,7 +50,7 @@
             {% for error in form.items.errors if error is string %}
                 <div class="alert alert-danger py-2" role="alert">{{ error }}</div>
             {% endfor %}
-            {{ factura_items(tipos, anios, anio_defecto, 'items', filas) }}
+            {{ factura_items(tipos, anios, anio_defecto, 'items', filas, anio_digitable=True) }}
         </div>
     </div>
 
@@ -85,6 +85,9 @@
             contenedor: document.querySelector('[data-factura]'),
             maxFilas: 50,
             validar: async function (fila, ctx) {
+                if (!fila.anio || fila.anio < 2000 || fila.anio > 2100) {
+                    return {ok: false, mensaje: 'Indique un año entre 2000 y 2100.'};
+                }
                 const cantidad = fila.hasta - fila.desde + 1;
                 if (cantidad > 10000) {
                     return {ok: false, mensaje: 'Un renglón no puede superar 10000 folios (pidió ' + cantidad + ').'};

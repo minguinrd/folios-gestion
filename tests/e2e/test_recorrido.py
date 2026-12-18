@@ -311,7 +311,7 @@ def test_recepcion_confirma_rango(pagina, base_url):
     pagina.goto(f'{base_url}/recepcion/create')
     fila = _fila(pagina, 0)
     fila.locator('[data-campo=tipo]').select_option(label='Defunciones')
-    fila.locator('[data-campo=anio]').select_option('2026')
+    fila.locator('[data-campo=anio]').fill('2026')  # input digitable (folios del próximo año)
     fila.locator('[data-campo=desde]').fill('9001')
     fila.locator('[data-campo=hasta]').fill('9050')
     expect(fila.locator('[data-campo=cantidad]')).to_have_text('50')

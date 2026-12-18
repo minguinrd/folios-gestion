@@ -76,3 +76,16 @@ def test_api_solape(admin_client, tipo, admin):
 def test_api_solape_exige_permiso(auth_client, tipo):
     assert auth_client.get(f'/recepcion/api/solape?tipo={tipo.id}&anio=2026&desde=1&hasta=2') \
         .status_code in (302, 403)
+
+
+def test_anio_se_digita_y_acepta_el_proximo_anio(admin_client, tipo):
+    """El año es un input numérico (no un select de años con folios):
+    se pueden recibir folios del próximo año, que aún no tiene datos."""
+    html = admin_client.get('/recepcion/create').get_data(as_text=True)
+    assert 'type="number" min="2000" max="2100"' in html
+    assert 'name="items-0-anioCert"' in html
+
+    proximo = date.today().year + 1
+    admin_client.post('/recepcion/create', data=datos_recepcion(
+        HOY, (tipo.id, proximo, 1, 5)))
+    assert {f.anioCert for f in Folio.query.all()} == {proximo}
