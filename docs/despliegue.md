@@ -339,6 +339,16 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.23.0 a 1.24.0:** **con migración** `0020_devuelto_vacio` (se aplica sola
+al arrancar; dump SQL antes, §7). Amplía el CHECK `ck_folios_estado` con
+`devuelto_vacio` y crea `devolucion_vacia_folios` (historial de entregas cuyos
+folios volvieron en blanco). Los folios liberados en blanco con versiones
+anteriores siguen en `disponible` y sin historial (aquellas versiones lo borraban).
+Un respaldo JSON anterior se restaura sin problema (la tabla nueva queda vacía).
+Revertir (`downgrade`) pasa los `devuelto_vacio` a `disponible` y borra el
+historial. `flask db stamp` de una base creada con `init_db.py` apunta ahora a
+`0020_devuelto_vacio`.
+
 **De 1.22.0 a 1.23.0:** **con migración** `0019_defuncion_p22` (se aplica sola
 al arrancar; dump SQL antes, §7). Agrega `defuncion_datos.pregunta22` (código 1–9,
 CHECK `ck_defuncion_p22`) **nullable**: lo ya capturado queda en NULL hasta que un

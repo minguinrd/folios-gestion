@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.23.0
+    image: m809/folios-gestion:1.24.0
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,20 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.23.0); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.24.0); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.24.0 (**con migración 0020**, automática al arrancar; haga un
+dump SQL antes): en **Devoluciones**, los folios devueltos **en blanco** quedan en
+el estado nuevo **«Devuelto vacío»**: se pueden entregar a otro centro y cuentan
+como disponibles, y la entrega anterior ya no se pierde: queda como movimiento en
+el detalle del folio (centro, fechas y quién recibió). En **Nueva recepción** el
+año se escribe a mano, así se pueden registrar folios del próximo año.
 
 Novedades de 1.23.0 (**con migración 0019**, automática al arrancar; haga un
 dump SQL antes): **BIRMM** suma la **pregunta 22** (manera de la muerte, 9
@@ -318,7 +325,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.23.0` — versión fija, recomendada en
+- `m809/folios-gestion:1.24.0` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 
