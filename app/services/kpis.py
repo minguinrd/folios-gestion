@@ -6,7 +6,7 @@ tenía su propia copia y las semánticas divergieron.
 
 from sqlalchemy import and_, case, func
 
-from app.models.folio import Folio
+from app.models.folio import ESTADOS_ENTREGABLES, Folio
 
 
 def conteos_folios(query):
@@ -21,7 +21,7 @@ def conteos_folios(query):
         func.coalesce(func.sum(case((Folio.escaneado == True, 1), else_=0)), 0),
         func.coalesce(func.sum(case((Folio.nulo == True, 1), else_=0)), 0),
         func.coalesce(func.sum(case(
-            (and_(Folio.estado == 'disponible', Folio.nulo == False), 1), else_=0)), 0),
+            (and_(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo == False), 1), else_=0)), 0),
         func.coalesce(func.sum(case(
             (and_(Folio.estado == 'entregado', Folio.nulo == False), 1), else_=0)), 0),
         func.coalesce(func.sum(case(

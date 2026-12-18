@@ -3,7 +3,10 @@ from app.utils import utcnow
 
 # Únicos estados válidos de un folio (el CHECK de la DB los hace cumplir).
 # `nulo`, `digitado` y `escaneado` son banderas aparte, no estados.
-ESTADOS_FOLIO = ('disponible', 'entregado', 'devuelto', 'perdido')
+ESTADOS_FOLIO = ('disponible', 'entregado', 'devuelto', 'perdido', 'devuelto_vacio')
+# Se pueden entregar: `devuelto_vacio` volvió en blanco de un centro y cuenta
+# como disponible en KPIs, filtros y Nueva entrega.
+ESTADOS_ENTREGABLES = ('disponible', 'devuelto_vacio')
 
 
 class Folio(db.Model):

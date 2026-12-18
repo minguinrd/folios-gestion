@@ -5,9 +5,9 @@ Ambos blueprints hacen lo mismo con estados espejo: entregar pasa
 choices y consultas de API evita que un cambio llegue a uno y no al otro.
 Ningún edit cambia de folio: los estados solo los tocan la creación.
 
-Excepción: devolver en blanco (`liberar_en_blanco`) borra la entrega y
-devuelve el folio a `disponible` sin registro de devolución, para que pueda
-reasignarse — el historial queda en audit_logs.
+Excepción: devolver en blanco (`liberar_en_blanco`) mueve la entrega a
+`devolucion_vacia_folios` (historial del detalle del folio) y deja el folio
+`devuelto_vacio`, que se puede entregar otra vez como uno `disponible`.
 """
 
 from datetime import date
@@ -16,8 +16,9 @@ from sqlalchemy.orm import selectinload
 
 from app.extensions import db
 from app.models.centro import Centro
+from app.models.devolucion_vacia import DevolucionVacia
 from app.models.entrega_folio import EntregaFolio
-from app.models.folio import Folio
+from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.services.import_excel import COLUMNA_USUARIO, a_entero, a_fecha
 from app.services.queries import numero_contiene, resolver_usuario_nombre
@@ -70,7 +71,7 @@ def choices_folios_entrega(folio_ids):
         return []
     folios = Folio.query.filter(
         Folio.id.in_(folio_ids),
-        Folio.estado == 'disponible',
+        Folio.estado.in_(ESTADOS_ENTREGABLES),
         Folio.nulo.is_(False),
     ).order_by(Folio.folio, Folio.id).all()
     return [(f.id, f'Folio {f.folio}') for f in folios]
@@ -98,7 +99,7 @@ def folios_disponibles(q, tipo_id=None, limit=100, anio=None):
     `total` es el conteo sin el límite: el JS detecta con él si el select
     quedó truncado y avisa al usuario.
     """
-    query = Folio.query.filter_by(estado='disponible', nulo=False)
+    query = Folio.query.filter(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo.is_(False))
     if tipo_id:
         query = query.filter_by(tipoCert_id=tipo_id)
     if anio:
@@ -231,7 +232,7 @@ def resolver_folios_para_importar(filas, *, estado, excluir_nulos=False):
                 preview[idx]['error'] = 'Folio repetido en el archivo.'
                 continue
             vistos.add(clave)
-            if folio.estado != estado:
+            if folio.estado not in (ESTADOS_ENTREGABLES if estado == 'disponible' else (estado,)):
                 preview[idx]['error'] = f'El folio no está {estado}.'
                 continue
             if excluir_nulos and folio.nulo:
@@ -290,15 +291,16 @@ def entregados_despues_de(folio_ids, fecha):
     return dict(filas)
 
 
-def liberar_en_blanco(*, folio_ids, actor, log_audit):
-    """Devuelve al pool folios entregados que volvieron en blanco (sin llenar).
+def liberar_en_blanco(*, folio_ids, fecha, actor, log_audit):
+    """Cierra la entrega de folios que volvieron en blanco (sin llenar).
 
-    Borra la entrega —y una devolución huérfana, dejada por una corrección
-    manual de estado— y deja el folio `disponible`. Sin registro nuevo no
-    choca uq_entrega_folios_folio_id y el folio puede reasignarse a otro
-    centro; el historial queda en audit_logs (DELETE de cada registro +
-    UPDATE del estado). Devuelve (liberados, omitidos): un folio se omite si
-    ya no estaba entregado (misma semántica que crear_movimiento).
+    Copia la entrega a `devolucion_vacia_folios` (con la fecha de esta
+    devolución y quién la registra), la borra —y una devolución huérfana,
+    dejada por una corrección manual de estado— y deja el folio
+    `devuelto_vacio`. Sin la entrega vigente no choca
+    uq_entrega_folios_folio_id y el folio puede entregarse a otro centro.
+    Devuelve (liberados, omitidos): un folio se omite si ya no estaba
+    entregado (misma semántica que crear_movimiento).
     """
     folio_ids = list(dict.fromkeys(folio_ids))
     liberados = 0
@@ -308,10 +310,20 @@ def liberar_en_blanco(*, folio_ids, actor, log_audit):
             continue
         entrega = folio.entrega
         if entrega is not None:
+            historial = DevolucionVacia(
+                folio_id=folio.id, centroId=entrega.centroId,
+                fechaEntrega=entrega.fechaEntrega,
+                recibidoPor=entrega.recibidoPor,
+                entregadoPorId=entrega.userId,
+                fechaDevolucion=fecha, userId=actor.id)
+            db.session.add(historial)
             datos = entrega.to_dict()
             db.session.delete(entrega)
             log_audit(actor.id, 'DELETE', 'entrega_folios', entrega.id,
                       datos, None)
+            db.session.flush()  # id del historial para la auditoría
+            log_audit(actor.id, 'INSERT', 'devolucion_vacia_folios',
+                      historial.id, None, historial.to_dict())
         devolucion = folio.devolucion
         if devolucion is not None:
             datos = devolucion.to_dict()
@@ -319,9 +331,9 @@ def liberar_en_blanco(*, folio_ids, actor, log_audit):
             log_audit(actor.id, 'DELETE', 'devolucion_folios', devolucion.id,
                       datos, None)
         old = {'estado': folio.estado}
-        folio.estado = 'disponible'
+        folio.estado = 'devuelto_vacio'
         log_audit(actor.id, 'UPDATE', 'folios', folio.id, old,
-                  {'estado': 'disponible'})
+                  {'estado': 'devuelto_vacio'})
         liberados += 1
     return liberados, len(folio_ids) - liberados
 
@@ -331,7 +343,8 @@ def crear_movimiento(*, modelo, fecha_field, folio_ids, fecha, centro_id, user,
                      log_audit, actor=None, extra=None):
     """Registra un lote de entregas o devoluciones en una sola transacción.
 
-    Devuelve (creados, omitidos). Un folio se omite si otra operación ya cambió
+    `estado_origen`: un estado o una tupla de ellos (entregar acepta
+    ESTADOS_ENTREGABLES). Devuelve (creados, omitidos). Un folio se omite si otra operación ya cambió
     su estado entre la validación del form y este bucle; el llamador lo avisa.
 
     `user` es el responsable del registro (userId); `actor` quien ejecuta la
@@ -341,12 +354,13 @@ def crear_movimiento(*, modelo, fecha_field, folio_ids, fecha, centro_id, user,
     # IDs repetidos en el POST: el segundo encuentro vería el estado ya
     # mutado y contaría un "omitido" inexistente en el flash.
     folio_ids = list(dict.fromkeys(folio_ids))
+    origenes = (estado_origen,) if isinstance(estado_origen, str) else estado_origen
     # Un SELECT y un flush para todo el lote (antes: uno de cada por folio).
     folios = {f.id: f for f in Folio.query.filter(Folio.id.in_(folio_ids))} if folio_ids else {}
     registros = []
     for folio_id in folio_ids:
         folio = folios.get(folio_id)
-        if folio is None or folio.estado != estado_origen:
+        if folio is None or folio.estado not in origenes:
             continue
         if excluir_nulos and folio.nulo:
             continue

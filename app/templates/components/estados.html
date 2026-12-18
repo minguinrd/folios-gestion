@@ -8,6 +8,7 @@
     'entregado': ('bg-info text-dark', 'Entregado'),
     'devuelto': ('bg-success', 'Devuelto'),
     'perdido': ('bg-warning text-dark', 'Perdido'),
+    'devuelto_vacio': ('bg-light text-dark border', 'Devuelto vacío'),
 } -%}
 {%- set clase, texto = mapa.get(estado, ('bg-secondary', estado|capitalize)) -%}
 <span class="badge {{ clase }}{{ ' ' ~ extra if extra }}">{{ texto }}</span>

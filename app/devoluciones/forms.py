@@ -18,9 +18,9 @@ class DevolucionForm(FlaskForm):
     ], default=date.today)
     centroId = SelectField('Centro de Salud', coerce=coerce_id_opcional,
                            validators=[DataRequired(message='Seleccione el centro de salud.')])
-    # En modo en_blanco la fecha se ignora (no queda registro de devolución);
-    # se mantiene DataRequired para no alterar la validación del resto del form.
-    en_blanco = BooleanField('Folios en blanco (sin llenar): liberar para reasignar')
+    # En blanco: el folio queda «Devuelto vacío» (reasignable) y la entrega
+    # pasa al historial del folio con esta fecha de devolución.
+    en_blanco = BooleanField('Folios en blanco (sin llenar): devolver vacíos para reasignar')
     submit = SubmitField('Registrar Devolución')
 
 

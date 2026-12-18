@@ -11,6 +11,7 @@ from app.models.permiso_usuario import PermisoUsuario
 from app.models.marca import MarcaConfig
 from app.models.folio_comentario import FolioComentario
 from app.models.transferencia_folio import TransferenciaFolio
+from app.models.devolucion_vacia import DevolucionVacia
 from app.models.centro_objetivo import CentroObjetivo
 from app.models.defuncion_dato import DefuncionDato
 
@@ -28,6 +29,7 @@ __all__ = [
     'MarcaConfig',
     'FolioComentario',
     'TransferenciaFolio',
+    'DevolucionVacia',
     'CentroObjetivo',
     'DefuncionDato',
 ]

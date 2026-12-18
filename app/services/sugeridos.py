@@ -27,7 +27,7 @@ from app.extensions import db
 from app.models.centro_objetivo import CentroObjetivo
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
-from app.models.folio import Folio
+from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.tipo_certificado import TipoCertificado
 
 VENTANA_MESES_DEFAULT = 6
@@ -69,7 +69,7 @@ def sugerencias_centro(centro_id, hoy=None):
                 Folio.estado == 'entregado', Folio.nulo.is_(False)))
     disponibles = _por_tipo(
         db.session.query(Folio.tipoCert_id, func.count(Folio.id))
-        .filter(Folio.estado == 'disponible', Folio.nulo.is_(False)))
+        .filter(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo.is_(False)))
     manuales = {o.tipoCert_id: o.cantidad for o in
                 CentroObjetivo.query.filter_by(centroId=centro_id).all()}
 

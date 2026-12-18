@@ -66,7 +66,9 @@
                             ? '<span class="badge bg-success">Devuelto</span>'
                             : f.estado === 'perdido'
                                 ? '<span class="badge bg-warning text-dark">Perdido</span>'
-                                : '<span class="badge bg-secondary">' + escapeHtml(f.estado) + '</span>';
+                                : f.estado === 'devuelto_vacio'
+                                    ? '<span class="badge bg-light text-dark border">Devuelto vacío</span>'
+                                    : '<span class="badge bg-secondary">' + escapeHtml(f.estado) + '</span>';
             // Solo #RRGGBB válido (el form lo valida igual); igual se escapa.
             const colorSeguro = /^#[0-9A-Fa-f]{6}$/.test(String(f.tipo_color || ''))
                 ? escapeHtml(f.tipo_color) : '#6c757d';

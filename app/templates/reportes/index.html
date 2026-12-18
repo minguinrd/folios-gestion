@@ -48,6 +48,7 @@
                     <option value="">Todos</option>
                     <option value="entregado" {% if current_estado == 'entregado' %}selected{% endif %}>Entregado</option>
                     <option value="devuelto" {% if current_estado == 'devuelto' %}selected{% endif %}>Devuelto</option>
+                    <option value="devuelto_vacio" {% if current_estado == 'devuelto_vacio' %}selected{% endif %}>Devuelto vacío</option>
                     <option value="perdido" {% if current_estado == 'perdido' %}selected{% endif %}>Perdido</option>
                     <option value="nulo" {% if current_estado == 'nulo' %}selected{% endif %}>Nulo</option>
                 </select>

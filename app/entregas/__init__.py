@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload
 from app.extensions import db
 from app.models.centro import Centro
 from app.models.entrega_folio import EntregaFolio
-from app.models.folio import Folio
+from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.entregas.forms import EntregaCreateForm, EntregaEditForm, ImportarEntregaForm
 from app.services import import_excel
@@ -119,7 +119,7 @@ def create():
                 fecha=form.fechaEntrega.data,
                 centro_id=form.centroId.data,
                 user=current_user,
-                estado_origen='disponible',
+                estado_origen=ESTADOS_ENTREGABLES,
                 estado_destino='entregado',
                 excluir_nulos=True,
                 tabla_audit='entrega_folios',
@@ -251,7 +251,7 @@ def importar_confirmar():
                 centro_id=cid,
                 user=usuario_activo(uid, current_user),
                 actor=current_user,
-                estado_origen='disponible',
+                estado_origen=ESTADOS_ENTREGABLES,
                 estado_destino='entregado',
                 excluir_nulos=True,
                 tabla_audit='entrega_folios',

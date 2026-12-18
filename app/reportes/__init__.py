@@ -1,7 +1,7 @@
 from flask import (Blueprint, current_app, flash, jsonify, make_response,
                    redirect, render_template, request, url_for)
 from flask_login import login_required
-from app.models.folio import Folio
+from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.entrega_folio import EntregaFolio
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.tipo_certificado import TipoCertificado
@@ -36,7 +36,10 @@ def _build_query(anio=None, tipo_id=None, centro_id=None, estado=None):
         if estado == 'nulo':
             query = query.filter(Folio.nulo == True)
         else:
-            query = query.filter(Folio.estado == estado, Folio.nulo == False)
+            # «Disponible» incluye los devueltos vacíos (igual que los KPIs).
+            query = query.filter(Folio.estado.in_(
+                ESTADOS_ENTREGABLES if estado == 'disponible' else (estado,)),
+                Folio.nulo == False)
 
     return query
 

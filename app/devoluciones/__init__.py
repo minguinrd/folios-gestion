@@ -89,9 +89,7 @@ def create():
         if not foliosSeleccionados:
             flash('Seleccione al menos un folio.', 'danger')
             return redirect(url_for('devoluciones.create'))
-        # En blanco no deja registro de devolución: la fecha no aplica.
-        posteriores = ({} if form.en_blanco.data else
-                       mov.entregados_despues_de(foliosSeleccionados, form.fechaDevolucion.data))
+        posteriores = mov.entregados_despues_de(foliosSeleccionados, form.fechaDevolucion.data)
         if posteriores:
             numeros = sorted(posteriores.values())
             muestra = ', '.join(str(n) for n in numeros[:5]) + (' …' if len(numeros) > 5 else '')
@@ -102,6 +100,7 @@ def create():
             if form.en_blanco.data:
                 count, omitidos = mov.liberar_en_blanco(
                     folio_ids=foliosSeleccionados,
+                    fecha=form.fechaDevolucion.data,
                     actor=current_user,
                     log_audit=log_audit,
                 )
@@ -129,16 +128,16 @@ def create():
         if form.en_blanco.data:
             if omitidos:
                 flash(
-                    f'{count} {plural(count, "folio")} {plural(count, "liberado")} '
-                    f'y disponible{"s" if count != 1 else ""} para reasignar; '
+                    f'{count} {plural(count, "folio")} {plural(count, "devuelto")} '
+                    f'{plural(count, "vacío")} y disponible{"s" if count != 1 else ""} para reasignar; '
                     f'{omitidos} {plural(omitidos, "folio")} {plural(omitidos, "omitido")} '
                     'porque ya no estaban entregados. Refresque la lista.',
                     'warning',
                 )
             else:
                 flash(
-                    f'{count} {plural(count, "folio")} {plural(count, "liberado")} '
-                    f'y disponible{"s" if count != 1 else ""} para reasignar a '
+                    f'{count} {plural(count, "folio")} {plural(count, "devuelto")} '
+                    f'{plural(count, "vacío")} y disponible{"s" if count != 1 else ""} para reasignar a '
                     'otro centro de salud.',
                     'success',
                 )

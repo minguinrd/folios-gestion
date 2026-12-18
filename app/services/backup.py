@@ -40,6 +40,7 @@ TABLAS_ORDEN = (
     # ambos y se borran antes, o la restauración revienta con errno 1451.
     'folio_comentarios',
     'transferencia_folios',
+    'devolucion_vacia_folios',  # hijo de folios/centros/usuarios
     'defuncion_datos',  # hijo de folios/usuarios
     'centro_objetivos',  # hijo de centros/tipo_certificados/usuarios
     'audit_logs',

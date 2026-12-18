@@ -9,10 +9,11 @@ from app.extensions import db
 from app.folios.forms import ComentarioFolioForm, ImportarFolioForm, TransferirFolioForm
 from app.models.centro import Centro
 from app.models.entrega_folio import EntregaFolio
-from app.models.folio import Folio
+from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.folio_comentario import FolioComentario
 from app.models.tipo_certificado import TipoCertificado
 from app.models.transferencia_folio import TransferenciaFolio
+from app.models.devolucion_vacia import DevolucionVacia
 from app.reportes import respuesta_excel, respuesta_pdf
 from app.services import import_excel
 from app.services.audit import log_audit
@@ -62,7 +63,10 @@ def _filtrar_folios(query):
         if estado == 'nulo':
             query = query.filter(Folio.nulo.is_(True))
         else:
-            query = query.filter(Folio.estado == estado, Folio.nulo.is_(False))
+            # «Disponible» incluye los devueltos vacíos (igual que los KPIs).
+            query = query.filter(Folio.estado.in_(
+                ESTADOS_ENTREGABLES if estado == 'disponible' else (estado,)),
+                Folio.nulo.is_(False))
     for columna, valor in ((Folio.digitado, digitado), (Folio.escaneado, escaneado)):
         if valor == 'si':
             query = query.filter(columna.is_(True))
@@ -160,6 +164,14 @@ def _contexto_detalle(folio, form=None, form_transfer=None):
                       .order_by(TransferenciaFolio.fecha.desc(),
                                 TransferenciaFolio.id.desc())
                       .all())
+    devoluciones_vacias = (DevolucionVacia.query
+                           .filter_by(folio_id=folio.id)
+                           .options(selectinload(DevolucionVacia.centro),
+                                    selectinload(DevolucionVacia.entregado_por),
+                                    selectinload(DevolucionVacia.usuario))
+                           .order_by(DevolucionVacia.fechaDevolucion.desc(),
+                                     DevolucionVacia.id.desc())
+                           .all())
     if form_transfer is None:
         form_transfer = TransferirFolioForm()
     if folio.entrega:
@@ -170,6 +182,7 @@ def _contexto_detalle(folio, form=None, form_transfer=None):
         'form_transfer': form_transfer,
         'comentarios': comentarios,
         'transferencias': transferencias,
+        'devoluciones_vacias': devoluciones_vacias,
         'hay_escaneo': folio.escaneado and archivo_escaneo(folio) is not None,
     }
 

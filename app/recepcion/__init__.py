@@ -11,6 +11,7 @@ from sqlalchemy.orm import selectinload
 from app.extensions import db
 from app.models.recepcion_folio import RecepcionFolio
 from app.models.defuncion_dato import DefuncionDato
+from app.models.devolucion_vacia import DevolucionVacia
 from app.models.folio import Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.models.usuario import Usuario
@@ -360,6 +361,8 @@ def _folios_usados(folios):
     con_registro |= {r.folio_id for r in
                      TransferenciaFolio.query.filter(
                          TransferenciaFolio.folio_id.in_(ids)).all()}
+    con_registro |= {r.folio_id for r in
+                     DevolucionVacia.query.filter(DevolucionVacia.folio_id.in_(ids)).all()}
     con_registro |= {r.folio_id for r in
                      DefuncionDato.query.filter(DefuncionDato.folio_id.in_(ids)).all()}
     return [f for f in folios

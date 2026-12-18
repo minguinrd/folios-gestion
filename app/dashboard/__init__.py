@@ -3,7 +3,7 @@ from flask_login import login_required
 from app.extensions import db
 from sqlalchemy import func, or_
 from sqlalchemy.orm import selectinload
-from app.models.folio import Folio
+from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.centro import Centro
 from app.models.entrega_folio import EntregaFolio
 from app.models.devolucion_folio import DevolucionFolio
@@ -85,7 +85,7 @@ def index():
     disp, siguiente = {}, {}
     for tid, anio, minimo, n in (
             _folios_filtrados(year, centro_id, tipo_id)
-            .filter(Folio.estado == 'disponible', Folio.nulo == False)
+            .filter(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo == False)
             .with_entities(Folio.tipoCert_id, Folio.anioCert,
                            func.min(Folio.folio), func.count(Folio.id))
             .group_by(Folio.tipoCert_id, Folio.anioCert).all()):
@@ -254,7 +254,7 @@ def folios_por_tipo():
         'digitado': (Folio.digitado == True,),
         'escaneado': (Folio.escaneado == True,),
         'nulo': (Folio.nulo == True,),
-        'disponible': (Folio.estado == 'disponible', Folio.nulo == False),
+        'disponible': (Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo == False),
         'entregado': (Folio.estado == 'entregado', Folio.nulo == False),
         'devuelto': (Folio.estado == 'devuelto', Folio.nulo == False),
     }
