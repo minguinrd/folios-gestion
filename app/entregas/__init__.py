@@ -4,20 +4,17 @@ from datetime import date
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
 from flask_login import login_required, current_user
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import selectinload
 from app.extensions import db
 from app.models.centro import Centro
 from app.models.entrega import Entrega
 from app.models.entrega_folio import EntregaFolio
-from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.entregas.forms import EntregaCreateForm, EntregaEditForm, ImportarEntregaForm
 from app.services import import_excel
 from app.services import movimientos as mov
 from app.services.audit import log_audit
 from app.services.mensajes import REFRESQUE_INTENTE
-from app.services.queries import (anio_solicitado, anios_con_folios, get_or_404, numero_contiene,
-                                  usuario_activo)
+from app.services.queries import anio_solicitado, anios_con_folios, get_or_404
 from app.utils import plural, parsear_fecha, quiere_json
 from app.decorators import permiso_requerido
 
@@ -105,17 +102,13 @@ def create():
         try:
             count, omitidos = mov.crear_movimiento(
                 modelo=EntregaFolio,
-                fecha_field='fechaEntrega',
                 folio_ids=foliosSeleccionados,
                 fecha=form.fechaEntrega.data,
                 centro_id=form.centroId.data,
                 user=current_user,
-                estado_origen=ESTADOS_ENTREGABLES,
-                estado_destino='entregado',
-                excluir_nulos=True,
-                tabla_audit='entrega_folios',
                 log_audit=log_audit,
                 extra={'recibidoPor': form.recibidoPor.data},
+                **mov.REGISTRO[EntregaFolio],
             )
             db.session.commit()
         except IntegrityError:
@@ -124,18 +117,7 @@ def create():
                   'operación. ' + REFRESQUE_INTENTE, 'danger')
             return redirect(url_for('entregas.create'))
 
-        if omitidos:
-            flash(
-                f'{count} {plural(count, "entrega")} {plural(count, "registrada")}; '
-                f'{omitidos} {plural(omitidos, "folio")} {plural(omitidos, "omitido")} '
-                'porque ya no estaban disponibles. Refresque la lista.',
-                'warning',
-            )
-        else:
-            flash(
-                f'{count} {plural(count, "entrega")} {plural(count, "registrada")} exitosamente.',
-                'success',
-            )
+        flash(*mov.aviso_registro(EntregaFolio, int(count > 0), count, omitidos))
         return redirect(url_for('entregas.index'))
 
     tipos = TipoCertificado.query.filter_by(activo=True) \
@@ -202,73 +184,20 @@ def importar_confirmar():
         flash(error, 'danger')
         return redirect(url_for('entregas.importar'))
 
-    # El centro viene por fila en el payload (el hidden es editable):
-    # revalida cada centro contra la DB antes de cualquier registro.
-    cids = {cid for _, _, _, cid in items}
-    centros = {c.id: c for c in Centro.query.filter(Centro.id.in_(cids)).all()}
-    if any(cid not in centros or not centros[cid].activo for cid in cids):
-        flash('Centro de salud inválido.', 'danger')
-        return redirect(url_for('entregas.importar'))
-
-    # Revalida contra la DB: el estado pudo cambiar desde la vista previa.
-    # choices_folios_entrega solo devuelve los que siguen disponibles.
-    # Duplicado en el payload: gana la última fila (igual que antes).
-    mapa = {}
-    for fid, uid, fecha, cid in items:
-        mapa[fid] = (uid, fecha, cid)
-    ids_validos = [fid for fid, _ in mov.choices_folios_entrega(list(mapa))]
-    if not ids_validos:
-        flash('Ningún folio sigue disponible para entrega.', 'warning')
-        return redirect(url_for('entregas.importar'))
-
-    # Atribución, fecha y centro por folio (el Excel manda por fila): un
-    # crear_movimiento por (centro, responsable, fecha) — centros o fechas
-    # distintas en un mismo archivo respetan su fila. uid inválido/inexistente
-    # → fallback al actor (usuario_activo); audit siempre queda en el actor.
-    grupos = {}
-    for fid in ids_validos:
-        uid, fecha, cid = mapa[fid]
-        grupos.setdefault((cid, uid, fecha), []).append(fid)
-
     try:
-        count = 0
-        omitidos = 0
-        for (cid, uid, fecha), fids in grupos.items():
-            parcial, omitidos_parcial = mov.crear_movimiento(
-                modelo=EntregaFolio,
-                fecha_field='fechaEntrega',
-                folio_ids=fids,
-                fecha=fecha,
-                centro_id=cid,
-                user=usuario_activo(uid, current_user),
-                actor=current_user,
-                estado_origen=ESTADOS_ENTREGABLES,
-                estado_destino='entregado',
-                excluir_nulos=True,
-                tabla_audit='entrega_folios',
-                log_audit=log_audit,
-            )
-            count += parcial
-            omitidos += omitidos_parcial
+        encabezados, count, omitidos = mov.registrar_importacion(
+            EntregaFolio, items, actor=current_user, log_audit=log_audit)
         db.session.commit()
+    except mov.ErrorImportacion as e:  # rechaza antes de escribir nada
+        flash(str(e), e.categoria)
+        return redirect(url_for('entregas.importar'))
     except IntegrityError:
         db.session.rollback()
         flash('Registro duplicado: el folio ya tiene una entrega registrada por otra '
               'operación. ' + REFRESQUE_INTENTE, 'danger')
         return redirect(url_for('entregas.index'))
 
-    if omitidos:
-        flash(
-            f'{count} {plural(count, "entrega")} {plural(count, "registrada")}; '
-            f'{omitidos} {plural(omitidos, "folio")} {plural(omitidos, "omitido")} '
-            'porque ya no estaban disponibles. Refresque la lista.',
-            'warning',
-        )
-    else:
-        flash(
-            f'{count} {plural(count, "entrega")} {plural(count, "registrada")} exitosamente.',
-            'success',
-        )
+    flash(*mov.aviso_registro(EntregaFolio, encabezados, count, omitidos))
     return redirect(url_for('entregas.index'))
 
 
@@ -294,7 +223,6 @@ def edit(id):
     panel de Inspecciones solo manda el encabezado: los folios no se tocan)."""
     entrega = get_or_404(Entrega, id)
     registros = mov.registros_de(EntregaFolio, id)
-    datos_anteriores = entrega.to_dict() | {'rangos': mov.rangos([r.folio for r in registros])}
 
     form = EntregaEditForm()
     form.centroId.choices = mov.choices_centros(entrega.centroId)
@@ -319,42 +247,13 @@ def edit(id):
                 'entregas/_form.html', form=form, entrega=entrega, registros=registros))
 
     if form.validate_on_submit():
-        folio_ids = request.form.getlist('folio_ids', type=int) if edita_folios \
-            else [r.folio_id for r in registros]
-        # Las reglas del encabezado miran los folios que quedan en la entrega.
-        quedan = [r for r in registros if r.folio_id in set(folio_ids)]
-        devoluciones = [r.folio.devolucion for r in quedan if r.folio.devolucion]
-        cambia_centro = form.centroId.data != entrega.centroId
-        # Con folios ya devueltos, re-apuntar el centro haría divergir para
-        # siempre Reportes y Devoluciones; uno transferido ya tiene otro centro.
-        if cambia_centro and devoluciones:
-            return respuesta_error('Hay folios de esta entrega ya devueltos: '
-                                   'no puede cambiarse el centro.')
-        if cambia_centro and any(r.centroId != entrega.centroId for r in quedan):
-            return respuesta_error('Hay folios de esta entrega transferidos a otro '
-                                   'centro: no puede cambiarse el centro.')
-        if devoluciones and form.fechaEntrega.data > min(d.fechaDevolucion for d in devoluciones):
-            return respuesta_error('La fecha de entrega no puede ser posterior a una '
-                                   'devolución registrada de sus folios.')
         try:
-            entrega.fecha = form.fechaEntrega.data
-            entrega.centroId = form.centroId.data
-            entrega.recibidoPor = form.recibidoPor.data
-            for r in registros:
-                r.fechaEntrega = entrega.fecha
-                r.recibidoPor = entrega.recibidoPor
-                if cambia_centro:
-                    r.centroId = entrega.centroId
-            agregados, quitados = mov.editar_folios(
-                modelo=EntregaFolio, encabezado=entrega, folio_ids=folio_ids,
-                actor=current_user, log_audit=log_audit,
-                rangos=mov.leer_rangos(request.form.get('rangos'))) if edita_folios else (0, 0)
-            db.session.flush()
-            final = mov.registros_de(EntregaFolio, id)
-            log_audit(current_user.id, 'UPDATE', 'entregas', entrega.id, datos_anteriores,
-                      {**entrega.to_dict(), 'folios': len(final),
-                       'rangos': mov.rangos([r.folio for r in final]),
-                       'agregados': agregados, 'quitados': quitados})
+            agregados, quitados = mov.editar_encabezado(
+                EntregaFolio, entrega, fecha=form.fechaEntrega.data,
+                centro_id=form.centroId.data, recibido_por=form.recibidoPor.data,
+                folio_ids=request.form.getlist('folio_ids', type=int) if edita_folios else None,
+                rangos_pedidos=mov.leer_rangos(request.form.get('rangos')) if edita_folios else (),
+                actor=current_user, log_audit=log_audit)
             db.session.commit()
         except mov.ErrorEdicion as e:
             db.session.rollback()
@@ -374,3 +273,23 @@ def edit(id):
         return jsonify(ok=False, errores={k: v[0]
                                          for k, v in form.errors.items()}), 400
     return pagina()
+
+
+@entregas_bp.route('/<int:id>/anular', methods=['POST'])
+@login_required
+@permiso_requerido('entregas.anular', hacia='blueprint')
+def anular(id):
+    """Deshace una entrega completa registrada por error (todos sus rangos);
+    sus folios vuelven a estar disponibles. Todo o nada (mov.anular)."""
+    entrega = get_or_404(Entrega, id)
+    try:
+        count = mov.anular(EntregaFolio, entrega, actor=current_user, log_audit=log_audit)
+        db.session.commit()
+    except mov.ErrorEdicion as e:
+        db.session.rollback()
+        flash(str(e), 'danger')
+        return redirect(url_for('entregas.detalle', id=id))
+    flash(f'Entrega #{id} anulada: {count} '
+          f'{plural(count, "folio vuelve a estar disponible", "folios vuelven a estar disponibles")}.',
+          'success')
+    return redirect(url_for('entregas.index'))

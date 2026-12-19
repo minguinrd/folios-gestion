@@ -16,6 +16,18 @@
             <i class="fas fa-edit me-1" aria-hidden="true"></i>Editar
         </a>
         {% endif %}
+        {% if puede('entregas.anular') %}
+        <form method="POST" action="{{ url_for('entregas.anular', id=entrega.id) }}" class="d-inline"
+              data-confirm
+              data-title="¿Anular la entrega #{{ entrega.id }}?"
+              data-text="Se anula la entrega de sus {{ registros|length }} folio(s) a {{ entrega.centro.name }}, que vuelven a estar disponibles."
+              data-icon="danger">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-danger">
+                <i class="fas fa-ban me-1" aria-hidden="true"></i>Anular entrega
+            </button>
+        </form>
+        {% endif %}
         <a href="{{ url_for('entregas.index') }}" class="btn btn-outline-secondary">
             <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Volver
         </a>

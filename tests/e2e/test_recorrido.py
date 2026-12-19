@@ -268,7 +268,7 @@ def test_entrega_sugerido_rango_y_guardado(pagina, base_url):
     expect(dialogo.locator('li')).to_have_text(['Defunciones 2026: 1100–1109 (10 folios)'])
     pagina.click('.swal2-confirm')
     pagina.wait_for_url(re.compile(r'/entregas/$'))
-    assert '10 entregas registradas' in pagina.content()
+    assert '1 entrega registrada con 10 folios' in pagina.content()
     assert 'Ana Pérez' in pagina.content()
     assert 'Mostrando 1–' in pagina.content()
 

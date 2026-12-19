@@ -27,7 +27,9 @@ from app.models.entrega_folio import EntregaFolio
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.services.import_excel import COLUMNA_USUARIO, a_entero, a_fecha
-from app.services.queries import anios_con_folios, numero_contiene, resolver_usuario_nombre
+from app.services.queries import (anios_con_folios, numero_contiene, resolver_usuario_nombre,
+                                  usuario_activo)
+from app.utils import plural
 
 
 # Tope de <option> que se piden de una vez a /entregas/api/folios-disponibles.
@@ -55,20 +57,6 @@ def choices_centros(actual_id, placeholder=None):
     if placeholder:
         choices.insert(0, ('', placeholder))
     return choices
-
-
-def choices_folio_actual(fid):
-    """Un solo choice para editar entrega/devolución: el folio de ese registro.
-
-    El folio no se cambia desde editar; cualquier otro valor en el POST queda
-    fuera de choices y la validación lo rechaza.
-    """
-    if not fid:
-        return []
-    folio = db.session.get(Folio, fid)
-    if folio is None:
-        return []
-    return [(folio.id, f'Folio {folio.folio}')]
 
 
 def choices_folios_entrega(folio_ids):
@@ -510,6 +498,26 @@ class ErrorEdicion(Exception):
     """Cambio de folios de una entrega/devolución que no puede aplicarse."""
 
 
+def _no_reversibles(modelo, folios):
+    """Números de los folios cuyo movimiento ya no se puede deshacer (quitar o
+    anular): en una entrega, si el folio ya no está entregado o tiene
+    devolución (antes hay que anularla); en una devolución, si ya no está devuelto."""
+    if modelo is EntregaFolio:
+        return [f.folio for f in folios if f.estado != 'entregado' or f.devolucion]
+    return [f.folio for f in folios if f.estado != 'devuelto']
+
+
+def _revertir(modelo, folio):
+    """Estado del folio al deshacer su movimiento: una entrega vuelve a
+    disponible (o devuelto vacío si ya tuvo una devolución en blanco); una
+    devolución, a entregado."""
+    if modelo is EntregaFolio:
+        vacia = DevolucionVacia.query.filter_by(folio_id=folio.id).first()
+        folio.estado = 'devuelto_vacio' if vacia else 'disponible'
+    else:
+        folio.estado = 'entregado'
+
+
 def _muestra(numeros, tope=10):
     numeros = sorted(numeros)
     return ', '.join(map(str, numeros[:tope])) + (' …' if len(numeros) > tope else '')
@@ -638,14 +646,9 @@ def editar_folios(*, modelo, encabezado, folio_ids, actor, log_audit, rangos=())
     folios = {f.id: f for f in db.session.query(Folio).filter(
         Folio.id.in_(quitar | agregar)).with_for_update()} if quitar | agregar else {}
 
-    if es_entrega:
-        bloqueados = [folios[i].folio for i in quitar
-                      if folios[i].estado != 'entregado' or folios[i].devolucion]
-        motivo = ('ya fueron devueltos o cambiaron de estado: anule antes su '
-                  'devolución para quitarlos')
-    else:
-        bloqueados = [folios[i].folio for i in quitar if folios[i].estado != 'devuelto']
-        motivo = 'ya no están devueltos'
+    bloqueados = _no_reversibles(modelo, [folios[i] for i in quitar])
+    motivo = ('ya fueron devueltos o cambiaron de estado: anule antes su '
+              'devolución para quitarlos') if es_entrega else 'ya no están devueltos'
     if bloqueados:
         raise ErrorEdicion(f'No se pueden quitar {len(bloqueados)} '
                            f'{"folio" if len(bloqueados) == 1 else "folios"} que {motivo} '
@@ -672,11 +675,7 @@ def editar_folios(*, modelo, encabezado, folio_ids, actor, log_audit, rangos=())
         registro, folio = actuales[i], folios[i]
         log_audit(actor.id, 'DELETE', modelo.__tablename__, registro.id, registro.to_dict(), None)
         db.session.delete(registro)
-        if es_entrega:
-            vacia = DevolucionVacia.query.filter_by(folio_id=i).first()
-            folio.estado = 'devuelto_vacio' if vacia else 'disponible'
-        else:
-            folio.estado = 'entregado'
+        _revertir(modelo, folio)
     registros = []
     for i in agregar:
         datos = {'fechaEntrega': encabezado.fecha, 'recibidoPor': encabezado.recibidoPor} \
@@ -706,8 +705,7 @@ def contexto_editor(registros):
     # fijo: no se puede quitar (misma regla que editar_folios).
     originales = [{'id': r.folio_id, 'folio': r.folio.folio, 'anio': r.folio.anioCert,
                    'tipo_nombre': r.folio.tipo_cert.name,
-                   'fijo': bool(r.folio.estado != 'entregado' or r.folio.devolucion)
-                   if isinstance(r, EntregaFolio) else r.folio.estado != 'devuelto'}
+                   'fijo': bool(_no_reversibles(type(r), [r.folio]))}
                   for r in registros]
     return {'tipos': tipos, 'anios': anios, 'filas': filas, 'originales': originales,
             'anio_defecto': filas[0]['anio'] if filas else date.today().year}
@@ -723,3 +721,170 @@ def resumen_cambios(agregados, quitados, vuelven):
         partes.append(f'{quitados} {"quitado" if quitados == 1 else "quitados"} '
                       f'(vuelve{n} a estar {vuelven}{"" if quitados == 1 else "s"})')
     return (': ' + ' y '.join(partes)) if partes else ''
+
+
+# Cómo se registra cada movimiento (crear_movimiento): de qué estado a cuál.
+REGISTRO = {
+    EntregaFolio: dict(fecha_field='fechaEntrega', estado_origen=ESTADOS_ENTREGABLES,
+                       estado_destino='entregado', excluir_nulos=True,
+                       tabla_audit='entrega_folios'),
+    DevolucionFolio: dict(fecha_field='fechaDevolucion', estado_origen='entregado',
+                          estado_destino='devuelto', excluir_nulos=False,
+                          tabla_audit='devolucion_folios'),
+}
+
+
+def aviso_registro(modelo, encabezados, folios, omitidos):
+    """(mensaje, categoría) del flash tras registrar: cuenta entregas o
+    devoluciones (encabezados) y aparte sus folios."""
+    if modelo is EntregaFolio:
+        nombre, estado = plural(encabezados, 'entrega'), 'disponibles'
+    else:
+        nombre, estado = plural(encabezados, 'devolución', 'devoluciones'), 'entregados'
+    msg = (f'{encabezados} {nombre} {plural(encabezados, "registrada")} '
+           f'con {folios} {plural(folios, "folio")}')
+    if omitidos:
+        return (f'{msg}; {omitidos} {plural(omitidos, "folio")} {plural(omitidos, "omitido")} '
+                f'porque ya no estaban {estado}. Refresque la lista.', 'warning')
+    return msg + '.', 'success'
+
+
+class ErrorImportacion(Exception):
+    """Confirmación de importación que no registra nada (`categoria` del flash)."""
+
+    def __init__(self, mensaje, categoria='danger'):
+        super().__init__(mensaje)
+        self.categoria = categoria
+
+
+def registrar_importacion(modelo, items, *, actor, log_audit):
+    """Confirm de importar entregas/devoluciones: `items` de parsear_confirmacion
+    [(folio_id, usuario_id, fecha, centro_id)] → (encabezados, folios, omitidos).
+
+    El payload viaja en un hidden editable y el estado pudo cambiar desde la
+    vista previa: revalida centros y folios contra la DB (duplicado: gana la
+    última fila). Un encabezado por (centro, responsable, fecha), como manda el
+    Excel por fila; responsable inválido → el actor, que firma la auditoría.
+    Lanza ErrorImportacion; no hace commit.
+    """
+    cids = {cid for *_, cid in items}
+    centros = {c.id: c for c in Centro.query.filter(Centro.id.in_(cids))}
+    if any(cid not in centros or not centros[cid].activo for cid in cids):
+        raise ErrorImportacion('Centro de salud inválido.')
+    mapa = {fid: (uid, fecha, cid) for fid, uid, fecha, cid in items}
+    if modelo is EntregaFolio:
+        validos = [fid for fid, _ in choices_folios_entrega(list(mapa))]
+        vacio = 'Ningún folio sigue disponible para entrega.'
+    else:
+        validos = folios_devolubles({fid: cid for fid, (_, _, cid) in mapa.items()},
+                                    fechas={fid: f for fid, (_, f, _) in mapa.items()})
+        vacio = 'Ningún folio sigue entregado a su centro.'
+    if not validos:
+        raise ErrorImportacion(vacio, 'warning')
+    grupos = {}
+    for fid in validos:
+        uid, fecha, cid = mapa[fid]
+        grupos.setdefault((cid, uid, fecha), []).append(fid)
+    encabezados = registrados = omitidos = 0
+    for (cid, uid, fecha), fids in grupos.items():
+        creados, sin_registrar = crear_movimiento(
+            modelo=modelo, folio_ids=fids, fecha=fecha, centro_id=cid,
+            user=usuario_activo(uid, actor), actor=actor, log_audit=log_audit,
+            **REGISTRO[modelo])
+        encabezados += bool(creados)
+        registrados += creados
+        omitidos += sin_registrar
+    return encabezados, registrados, omitidos
+
+
+def editar_encabezado(modelo, encabezado, *, fecha, actor, log_audit, centro_id=None,
+                      recibido_por=None, folio_ids=None, rangos_pedidos=()):
+    """Edita una entrega/devolución completa. Todo o nada: lanza ErrorEdicion;
+    no hace commit. Devuelve (agregados, quitados).
+
+    El encabezado (fecha; en una entrega además centro y recibió) se copia a
+    TODOS sus registros por folio. Con `folio_ids` deja exactamente esos folios
+    (editar_folios); None = los folios no se tocan (Inspecciones solo corrige el
+    encabezado). El centro de una devolución no se edita: es el de la entrega.
+    """
+    es_entrega = modelo is EntregaFolio
+    registros = registros_de(modelo, encabezado.id)
+    anteriores = encabezado.to_dict() | {'rangos': rangos([r.folio for r in registros])}
+    # Las reglas del encabezado miran los folios que quedan en él.
+    ids = set(folio_ids) if folio_ids is not None else {r.folio_id for r in registros}
+    quedan = [r for r in registros if r.folio_id in ids]
+    if es_entrega:
+        devoluciones = [r.folio.devolucion for r in quedan if r.folio.devolucion]
+        cambia_centro = centro_id != encabezado.centroId
+        # Con folios ya devueltos, re-apuntar el centro haría divergir para
+        # siempre Reportes y Devoluciones; uno transferido ya tiene otro centro.
+        if cambia_centro and devoluciones:
+            raise ErrorEdicion('Hay folios de esta entrega ya devueltos: '
+                               'no puede cambiarse el centro.')
+        if cambia_centro and any(r.centroId != encabezado.centroId for r in quedan):
+            raise ErrorEdicion('Hay folios de esta entrega transferidos a otro '
+                               'centro: no puede cambiarse el centro.')
+        if devoluciones and fecha > min(d.fechaDevolucion for d in devoluciones):
+            raise ErrorEdicion('La fecha de entrega no puede ser posterior a una '
+                               'devolución registrada de sus folios.')
+        encabezado.centroId = centro_id
+        encabezado.recibidoPor = recibido_por
+    else:
+        entregas = [r.folio.entrega for r in quedan if r.folio.entrega]
+        if entregas and fecha < max(e.fechaEntrega for e in entregas):
+            raise ErrorEdicion(MSG_DEVOLUCION_ANTES_ENTREGA + ' de alguno de sus folios.')
+    encabezado.fecha = fecha
+    for r in registros:
+        if es_entrega:
+            r.fechaEntrega, r.recibidoPor = fecha, recibido_por
+            if cambia_centro:
+                r.centroId = centro_id
+        else:
+            r.fechaDevolucion = fecha
+    agregados, quitados = editar_folios(
+        modelo=modelo, encabezado=encabezado, folio_ids=folio_ids, actor=actor,
+        log_audit=log_audit, rangos=rangos_pedidos) if folio_ids is not None else (0, 0)
+    db.session.flush()
+    final = registros_de(modelo, encabezado.id)
+    log_audit(actor.id, 'UPDATE', encabezado.__tablename__, encabezado.id, anteriores,
+              {**encabezado.to_dict(), 'folios': len(final),
+               'rangos': rangos([r.folio for r in final]),
+               'agregados': agregados, 'quitados': quitados})
+    return agregados, quitados
+
+
+def anular(modelo, encabezado, *, actor, log_audit):
+    """Deshace una entrega/devolución completa registrada por error (todos sus
+    rangos): borra sus registros y el encabezado, revierte el estado de cada
+    folio (_revertir) y audita un solo DELETE con folio_ids y rangos.
+
+    Todo o nada: si algún folio ya no puede revertirse (_no_reversibles) no
+    toca ninguno y lanza ErrorEdicion con sus números. FOR UPDATE sobre los
+    folios evita la carrera con un cambio de estado concurrente (SQLite lo
+    ignora). No hace commit. Devuelve la cantidad de folios.
+    """
+    es_entrega = modelo is EntregaFolio
+    registros = registros_de(modelo, encabezado.id)
+    folios = db.session.query(Folio).filter(
+        Folio.id.in_([r.folio_id for r in registros])).with_for_update().all()
+    bloqueados = _no_reversibles(modelo, folios)
+    if bloqueados:
+        n = len(bloqueados)
+        if es_entrega:
+            motivo = plural(n, 'folio ya fue devuelto o cambió de estado',
+                            'folios ya fueron devueltos o cambiaron de estado')
+        else:
+            motivo = plural(n, 'folio ya no está devuelto', 'folios ya no están devueltos')
+        nombre = 'La entrega' if es_entrega else 'La devolución'
+        raise ErrorEdicion(f'{nombre} #{encabezado.id} no se puede anular: {n} {motivo} '
+                           f'({_muestra(bloqueados)}).'
+                           + (' Anule antes su devolución.' if es_entrega else ''))
+    anteriores = encabezado.to_dict() | {'folio_ids': [r.folio_id for r in registros],
+                                         'rangos': rangos([r.folio for r in registros])}
+    for f in folios:
+        _revertir(modelo, f)
+    for r in registros:
+        db.session.delete(r)
+    db.session.delete(encabezado)
+    log_audit(actor.id, 'DELETE', encabezado.__tablename__, encabezado.id, anteriores, None)
+    return len(registros)

@@ -4,20 +4,17 @@ from datetime import date
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
 from flask_login import login_required, current_user
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import selectinload
 from app.extensions import db
 from app.models.centro import Centro
 from app.models.devolucion import Devolucion
 from app.models.devolucion_folio import DevolucionFolio
-from app.models.folio import Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.devoluciones.forms import DevolucionForm, DevolucionEditForm, ImportarDevolucionForm
 from app.services import import_excel
 from app.services import movimientos as mov
 from app.services.audit import log_audit
 from app.services.mensajes import REFRESQUE_INTENTE
-from app.services.queries import (anio_solicitado, anios_con_folios, get_or_404, numero_contiene,
-                                  usuario_activo)
+from app.services.queries import anio_solicitado, anios_con_folios, get_or_404
 from app.utils import plural, parsear_fecha, quiere_json
 from app.decorators import permiso_requerido
 
@@ -99,16 +96,12 @@ def create():
             else:
                 count, omitidos = mov.crear_movimiento(
                     modelo=DevolucionFolio,
-                    fecha_field='fechaDevolucion',
                     folio_ids=foliosSeleccionados,
                     fecha=form.fechaDevolucion.data,
                     centro_id=form.centroId.data,
                     user=current_user,
-                    estado_origen='entregado',
-                    estado_destino='devuelto',
-                    excluir_nulos=False,
-                    tabla_audit='devolucion_folios',
                     log_audit=log_audit,
+                    **mov.REGISTRO[DevolucionFolio],
                 )
             db.session.commit()
         except IntegrityError:
@@ -133,19 +126,8 @@ def create():
                     'otro centro de salud.',
                     'success',
                 )
-        elif omitidos:
-            flash(
-                f'{count} {plural(count, "devolución", "devoluciones")} {plural(count, "registrada")}; '
-                f'{omitidos} {plural(omitidos, "folio")} {plural(omitidos, "omitido")} '
-                'porque ya no estaban entregados. Refresque la lista.',
-                'warning',
-            )
         else:
-            flash(
-                f'{count} {plural(count, "devolución", "devoluciones")} '
-                f'{plural(count, "registrada")} exitosamente.',
-                'success',
-            )
+            flash(*mov.aviso_registro(DevolucionFolio, int(count > 0), count, omitidos))
         return redirect(url_for('devoluciones.index'))
 
     tipos = TipoCertificado.query.filter_by(activo=True) \
@@ -176,7 +158,6 @@ def edit(id):
     centro no se edita: una devolución queda siempre en el centro de la entrega."""
     devolucion = get_or_404(Devolucion, id)
     registros = mov.registros_de(DevolucionFolio, id)
-    datos_anteriores = devolucion.to_dict() | {'rangos': mov.rangos([r.folio for r in registros])}
     form = DevolucionEditForm()
     edita_folios = request.method == 'POST' and request.form.get('editar_folios') == '1'
 
@@ -198,28 +179,12 @@ def edit(id):
                 registros=registros))
 
     if form.validate_on_submit():
-        folio_ids = request.form.getlist('folio_ids', type=int) if edita_folios \
-            else [r.folio_id for r in registros]
-        quedan = [r for r in registros if r.folio_id in set(folio_ids)]
-        entregas = [r.folio.entrega for r in quedan if r.folio.entrega]
-        if entregas and form.fechaDevolucion.data < max(e.fechaEntrega for e in entregas):
-            return respuesta_error(mov.MSG_DEVOLUCION_ANTES_ENTREGA
-                                   + ' de alguno de sus folios.')
         try:
-            devolucion.fecha = form.fechaDevolucion.data
-            for r in registros:
-                r.fechaDevolucion = devolucion.fecha
-            agregados, quitados = mov.editar_folios(
-                modelo=DevolucionFolio, encabezado=devolucion, folio_ids=folio_ids,
-                actor=current_user, log_audit=log_audit,
-                rangos=mov.leer_rangos(request.form.get('rangos'))) if edita_folios else (0, 0)
-            db.session.flush()
-            final = mov.registros_de(DevolucionFolio, id)
-            log_audit(current_user.id, 'UPDATE', 'devoluciones', devolucion.id,
-                      datos_anteriores,
-                      {**devolucion.to_dict(), 'folios': len(final),
-                       'rangos': mov.rangos([r.folio for r in final]),
-                       'agregados': agregados, 'quitados': quitados})
+            agregados, quitados = mov.editar_encabezado(
+                DevolucionFolio, devolucion, fecha=form.fechaDevolucion.data,
+                folio_ids=request.form.getlist('folio_ids', type=int) if edita_folios else None,
+                rangos_pedidos=mov.leer_rangos(request.form.get('rangos')) if edita_folios else (),
+                actor=current_user, log_audit=log_audit)
             db.session.commit()
         except mov.ErrorEdicion as e:
             db.session.rollback()
@@ -245,45 +210,21 @@ def edit(id):
 @login_required
 @permiso_requerido('devoluciones.anular', hacia='blueprint')
 def anular(id):
-    """Deshace una devolución completa registrada por error (todos sus rangos).
-
-    Borra sus registros y el encabezado, y regresa los folios a 'entregado'
-    (siguen en poder del centro). Todo o nada: si algún folio ya no está
-    'devuelto' (perdido, estado manual) no se toca ninguno. FOR UPDATE sobre
-    los folios evita la carrera con un cambio de estado concurrente (SQLite
-    lo ignora).
-    """
+    """Deshace una devolución completa registrada por error (todos sus rangos);
+    sus folios vuelven a 'entregado' (siguen en poder del centro). Todo o nada
+    (mov.anular)."""
     devolucion = get_or_404(Devolucion, id)
-    registros = mov.registros_de(DevolucionFolio, id)
-    folios = db.session.query(Folio).filter(
-        Folio.id.in_([r.folio_id for r in registros])).with_for_update().all()
-    movidos = sorted(f.folio for f in folios if f.estado != 'devuelto')
-    if movidos:
+    try:
+        count = mov.anular(DevolucionFolio, devolucion, actor=current_user, log_audit=log_audit)
+        db.session.commit()
+    except mov.ErrorEdicion as e:
         db.session.rollback()
-        muestra = ', '.join(map(str, movidos[:10])) + (' …' if len(movidos) > 10 else '')
-        flash(f'La devolución #{id} no se puede anular: '
-              f'{len(movidos)} {plural(len(movidos), "folio ya no está devuelto", "folios ya no están devueltos")} '
-              f'({muestra}).', 'danger')
+        flash(str(e), 'danger')
         return redirect(url_for('devoluciones.detalle', id=id))
-
-    datos_anteriores = devolucion.to_dict() | {
-        'folio_ids': [r.folio_id for r in registros],
-        'rangos': mov.rangos([r.folio for r in registros]),
-    }
-    for f in folios:
-        f.estado = 'entregado'
-    for r in registros:
-        db.session.delete(r)
-    db.session.delete(devolucion)
-    log_audit(current_user.id, 'DELETE', 'devoluciones', id,
-              datos_anteriores, None)
-    db.session.commit()
-
-    flash(f'Devolución #{id} anulada: '
-          f'{len(registros)} {plural(len(registros), "folio vuelve a estar entregado", "folios vuelven a estar entregados")}.',
+    flash(f'Devolución #{id} anulada: {count} '
+          f'{plural(count, "folio vuelve a estar entregado", "folios vuelven a estar entregados")}.',
           'success')
     return redirect(url_for('devoluciones.index'))
-
 
 @devoluciones_bp.route('/api/folios/<int:centro_id>')
 @login_required
@@ -349,75 +290,18 @@ def importar_confirmar():
         flash(error, 'danger')
         return redirect(url_for('devoluciones.importar'))
 
-    # El centro viene por fila en el payload (el hidden es editable):
-    # revalida cada centro contra la DB antes de cualquier registro.
-    cids = {cid for _, _, _, cid in items}
-    centros = {c.id: c for c in Centro.query.filter(Centro.id.in_(cids)).all()}
-    if any(cid not in centros or not centros[cid].activo for cid in cids):
-        flash('Centro de salud inválido.', 'danger')
-        return redirect(url_for('devoluciones.importar'))
-
-    # Revalida contra la DB: solo los folios que el centro de su fila tenga
-    # entregados siguen siendo elegibles; el resto se descarta (pudo cambiar
-    # el estado desde la vista previa, y el hidden es editable). Duplicado en
-    # el payload: gana la última fila.
-    mapa = {}
-    for fid, uid, fecha, cid in items:
-        mapa[fid] = (uid, fecha, cid)
-    ids_validos = mov.folios_devolubles(
-        {fid: cid for fid, (uid, fecha, cid) in mapa.items()},
-        fechas={fid: fecha for fid, (uid, fecha, cid) in mapa.items()})
-    if not ids_validos:
-        flash('Ningún folio sigue entregado a su centro.', 'warning')
-        return redirect(url_for('devoluciones.importar'))
-
-    # Atribución, fecha y centro por folio (el Excel manda por fila): un
-    # crear_movimiento por (centro, responsable, fecha) — centros o fechas
-    # distintas en un mismo archivo respetan su fila. uid inválido/inexistente
-    # → fallback al actor (usuario_activo); audit siempre queda en el actor.
-    grupos = {}
-    for fid in ids_validos:
-        uid, fecha, cid = mapa[fid]
-        grupos.setdefault((cid, uid, fecha), []).append(fid)
-
     try:
-        count = 0
-        omitidos = 0
-        for (cid, uid, fecha), fids in grupos.items():
-            parcial, omitidos_parcial = mov.crear_movimiento(
-                modelo=DevolucionFolio,
-                fecha_field='fechaDevolucion',
-                folio_ids=fids,
-                fecha=fecha,
-                centro_id=cid,
-                user=usuario_activo(uid, current_user),
-                actor=current_user,
-                estado_origen='entregado',
-                estado_destino='devuelto',
-                excluir_nulos=False,
-                tabla_audit='devolucion_folios',
-                log_audit=log_audit,
-            )
-            count += parcial
-            omitidos += omitidos_parcial
+        encabezados, count, omitidos = mov.registrar_importacion(
+            DevolucionFolio, items, actor=current_user, log_audit=log_audit)
         db.session.commit()
+    except mov.ErrorImportacion as e:  # rechaza antes de escribir nada
+        flash(str(e), e.categoria)
+        return redirect(url_for('devoluciones.importar'))
     except IntegrityError:
         db.session.rollback()
         flash('Registro duplicado: el folio ya tiene una devolución registrada por otra '
               'operación. ' + REFRESQUE_INTENTE, 'danger')
         return redirect(url_for('devoluciones.index'))
 
-    if omitidos:
-        flash(
-            f'{count} {plural(count, "devolución", "devoluciones")} {plural(count, "registrada")}; '
-            f'{omitidos} {plural(omitidos, "folio")} {plural(omitidos, "omitido")} '
-            'porque ya no estaban entregados. Refresque la lista.',
-            'warning',
-        )
-    else:
-        flash(
-            f'{count} {plural(count, "devolución", "devoluciones")} '
-            f'{plural(count, "registrada")} exitosamente.',
-            'success',
-        )
+    flash(*mov.aviso_registro(DevolucionFolio, encabezados, count, omitidos))
     return redirect(url_for('devoluciones.index'))
