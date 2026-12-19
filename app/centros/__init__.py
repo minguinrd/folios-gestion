@@ -163,6 +163,33 @@ OBJETIVO_MAX = 100000
 ENTERO_RE = re.compile(r'^[0-9]{1,6}$')
 
 
+def _aplicar_objetivo(centro_id, tipo_id, valor, fila):
+    """Deja el objetivo manual de (centro, tipo) en `valor` (None = automático:
+    borra la fila) con auditoría. Devuelve True si cambió algo. No hace commit.
+    Única vía de escritura: la usan Ajustar objetivos y la importación."""
+    if valor is None and fila is not None:
+        log_audit(current_user.id, 'DELETE', 'centro_objetivos', fila.id,
+                  fila.to_dict(), None)
+        db.session.delete(fila)
+        return True
+    if valor is not None and fila is None:
+        fila = CentroObjetivo(centroId=centro_id, tipoCert_id=tipo_id,
+                              cantidad=valor, userId=current_user.id)
+        db.session.add(fila)
+        db.session.flush()
+        log_audit(current_user.id, 'INSERT', 'centro_objetivos', fila.id,
+                  None, fila.to_dict())
+        return True
+    if valor is not None and fila.cantidad != valor:
+        antes = fila.to_dict()
+        fila.cantidad = valor
+        fila.userId = current_user.id
+        log_audit(current_user.id, 'UPDATE', 'centro_objetivos', fila.id,
+                  antes, fila.to_dict())
+        return True
+    return False
+
+
 @centros_bp.route('/<int:id>/objetivos', methods=['GET', 'POST'])
 @permiso_requerido('centros.gestionar')
 def objetivos(id):
@@ -191,29 +218,8 @@ def objetivos(id):
             return render_template('centros/objetivos.html', centro=centro,
                                    tipos=tipos, valores=request.form), 400
 
-        cambios = 0
-        for tipo in tipos:
-            fila, valor = actuales.get(tipo.id), nuevos[tipo.id]
-            if valor is None and fila is not None:
-                log_audit(current_user.id, 'DELETE', 'centro_objetivos', fila.id,
-                          fila.to_dict(), None)
-                db.session.delete(fila)
-                cambios += 1
-            elif valor is not None and fila is None:
-                fila = CentroObjetivo(centroId=id, tipoCert_id=tipo.id,
-                                      cantidad=valor, userId=current_user.id)
-                db.session.add(fila)
-                db.session.flush()
-                log_audit(current_user.id, 'INSERT', 'centro_objetivos', fila.id,
-                          None, fila.to_dict())
-                cambios += 1
-            elif valor is not None and fila.cantidad != valor:
-                antes = fila.to_dict()
-                fila.cantidad = valor
-                fila.userId = current_user.id
-                log_audit(current_user.id, 'UPDATE', 'centro_objetivos', fila.id,
-                          antes, fila.to_dict())
-                cambios += 1
+        cambios = sum(_aplicar_objetivo(id, tipo.id, nuevos[tipo.id], actuales.get(tipo.id))
+                      for tipo in tipos)
         db.session.commit()
         if cambios:
             flash(f'{cambios} {plural(cambios, "objetivo")} '
@@ -225,6 +231,142 @@ def objetivos(id):
     valores = {f'objetivo_{tid}': str(o.cantidad) for tid, o in actuales.items()}
     return render_template('centros/objetivos.html', centro=centro,
                            tipos=tipos, valores=valores)
+
+
+# --- importar existencia objetivo (centro · tipo · cantidad) ---
+
+HEADERS_OBJETIVOS = ['centro', 'tipo', 'cantidad']
+MAX_OBJETIVOS_POR_ARCHIVO = 5000
+
+
+def _validar_filas_objetivos(filas):
+    """(preview, payload) de la importación de objetivos.
+
+    Centro (activo) y tipo (activo) por nombre, sin distinguir mayúsculas.
+    Cantidad vacía = volver al cálculo automático; si no, entero 0..OBJETIVO_MAX.
+    Un par (centro, tipo) repetido en el archivo invalida la fila.
+    """
+    centros = {c.name.strip().lower(): c for c in Centro.query.filter_by(activo=True)}
+    tipos = {t.name.strip().lower(): t for t in TipoCertificado.query.filter_by(activo=True)}
+    actuales = {(o.centroId, o.tipoCert_id): o.cantidad for o in CentroObjetivo.query}
+    vistos = set()
+    preview, payload = [], []
+    for n, row in enumerate(filas, 1):
+        nombre_centro = str(row.get('centro') or '').strip()
+        nombre_tipo = str(row.get('tipo') or '').strip()
+        crudo = row.get('cantidad')
+        vacia = crudo is None or str(crudo).strip() == ''
+        cantidad = None if vacia else import_excel.a_entero(crudo)
+        centro = centros.get(nombre_centro.lower())
+        tipo = tipos.get(nombre_tipo.lower())
+
+        error = None
+        if centro is None:
+            error = (f'Centro desconocido o inactivo: {nombre_centro}.'
+                     if nombre_centro else 'Centro vacío.')
+        elif tipo is None:
+            error = (f'Tipo desconocido o inactivo: {nombre_tipo}.'
+                     if nombre_tipo else 'Tipo vacío.')
+        elif not vacia and (cantidad is None or not 0 <= cantidad <= OBJETIVO_MAX):
+            error = f'Cantidad inválida: use un entero entre 0 y {OBJETIVO_MAX} o déjela vacía.'
+        elif (centro.id, tipo.id) in vistos:
+            error = 'Centro y tipo repetidos en el archivo.'
+
+        actual = actuales.get((centro.id, tipo.id)) if centro and tipo else None
+        if error is None:
+            vistos.add((centro.id, tipo.id))
+            payload.append({'centroId': centro.id, 'tipoId': tipo.id, 'cantidad': cantidad})
+        preview.append({'n': n, 'centro': nombre_centro or '?', 'tipo': nombre_tipo or '?',
+                        'actual': actual, 'cantidad': cantidad, 'error': error,
+                        'cambia': error is None and actual != cantidad})
+    return preview, payload
+
+
+def _payload_objetivos(raw):
+    """Hidden del confirm → lista saneada de (centro_id, tipo_id, cantidad|None),
+    o None si trae datos ajenos (el hidden es editable)."""
+    try:
+        datos = json.loads(raw or '')
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(datos, list) or not datos or len(datos) > MAX_OBJETIVOS_POR_ARCHIVO:
+        return None
+    limpio = []
+    for item in datos:
+        if not isinstance(item, dict):
+            return None
+        cid, tid, cant = item.get('centroId'), item.get('tipoId'), item.get('cantidad')
+        if (type(cid) is not int or type(tid) is not int
+                or not (cant is None or (type(cant) is int and 0 <= cant <= OBJETIVO_MAX))):
+            return None
+        limpio.append((cid, tid, cant))
+    return limpio
+
+
+@centros_bp.route('/objetivos/plantilla')
+@permiso_requerido('centros.gestionar')
+def objetivos_plantilla():
+    """Plantilla prellenada: todos los centros y tipos activos con su objetivo
+    manual actual (vacío = automático), para editar y volver a subir."""
+    centros = Centro.query.filter_by(activo=True).order_by(Centro.name).all()
+    tipos = TipoCertificado.query.filter_by(activo=True).order_by(TipoCertificado.name).all()
+    actuales = {(o.centroId, o.tipoCert_id): o.cantidad for o in CentroObjetivo.query}
+    filas = [[c.name, t.name, actuales.get((c.id, t.id))] for c in centros for t in tipos]
+    if not filas:
+        filas = [['Hospital General', 'Defunciones', 50]]
+    return import_excel.respuesta_plantilla(
+        'plantilla_objetivos.xlsx', HEADERS_OBJETIVOS, *filas)
+
+
+@centros_bp.route('/objetivos/importar', methods=['GET', 'POST'])
+@permiso_requerido('centros.gestionar')
+def objetivos_importar():
+    form = ImportarCentroForm()
+    if form.validate_on_submit():
+        try:
+            filas = import_excel.leer_filas(
+                form.archivo.data, HEADERS_OBJETIVOS, MAX_OBJETIVOS_POR_ARCHIVO)
+        except import_excel.ImportExcelError as e:
+            flash(str(e), 'danger')
+            return render_template('centros/importar_objetivos.html', form=form)
+        preview, payload = _validar_filas_objetivos(filas)
+        total_validas = sum(1 for p in preview if p['error'] is None)
+        if not total_validas:
+            flash('Ninguna fila del archivo es válida.', 'danger')
+        return render_template(
+            'centros/importar_objetivos.html', form=form, preview=preview,
+            payload_json=json.dumps(payload), total_validas=total_validas,
+            total_cambios=sum(1 for p in preview if p['cambia']), max_mostrar=500)
+    return render_template('centros/importar_objetivos.html', form=form)
+
+
+@centros_bp.route('/objetivos/importar/confirmar', methods=['POST'])
+@permiso_requerido('centros.gestionar')
+def objetivos_importar_confirmar():
+    payload = _payload_objetivos(request.form.get('payload'))
+    if payload is None:
+        flash('Datos de importación inválidos. Repita la operación.', 'danger')
+        return redirect(url_for('centros.objetivos_importar'))
+    # Revalida contra la DB: centro o tipo pudieron desactivarse desde la vista previa.
+    centros = {c.id for c in Centro.query.filter_by(activo=True)}
+    tipos = {t.id for t in TipoCertificado.query.filter_by(activo=True)}
+    actuales = {(o.centroId, o.tipoCert_id): o for o in CentroObjetivo.query}
+    cambios, omitidos, vistos = 0, 0, set()
+    for cid, tid, cantidad in payload:
+        if cid not in centros or tid not in tipos or (cid, tid) in vistos:
+            omitidos += 1
+            continue
+        vistos.add((cid, tid))
+        cambios += _aplicar_objetivo(cid, tid, cantidad, actuales.get((cid, tid)))
+    db.session.commit()
+    mensaje = f'{cambios} {plural(cambios, "objetivo")} {plural(cambios, "actualizado")}.'
+    if omitidos:
+        flash(f'{mensaje} {omitidos} {plural(omitidos, "fila")} '
+              f'{plural(omitidos, "omitida")} (centro o tipo ya no activo).', 'warning')
+    else:
+        flash(mensaje if cambios else 'Sin cambios en los objetivos.',
+              'success' if cambios else 'info')
+    return redirect(url_for('centros.index'))
 
 
 @centros_bp.route('/create', methods=['GET', 'POST'])

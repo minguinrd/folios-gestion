@@ -175,8 +175,9 @@ def parsear_confirmacion(payload_raw):
     return items, None
 
 
-def respuesta_plantilla(nombre_archivo, headers, fila_ejemplo):
-    """Response .xlsx con encabezados formateados + fila de ejemplo."""
+def respuesta_plantilla(nombre_archivo, headers, fila_ejemplo, *otras_filas):
+    """Response .xlsx con encabezados formateados + fila de ejemplo (y más
+    filas si se dan, p. ej. una plantilla prellenada con los datos actuales)."""
     wb = Workbook()
     ws = wb.active
     ws.title = 'Plantilla'
@@ -189,8 +190,9 @@ def respuesta_plantilla(nombre_archivo, headers, fila_ejemplo):
         cell.font = header_font
         cell.fill = header_fill
         cell.alignment = Alignment(horizontal='center')
-    for col, valor in enumerate(fila_ejemplo, 1):
-        ws.cell(row=2, column=col, value=valor)
+    for fila, valores in enumerate((fila_ejemplo, *otras_filas), 2):
+        for col, valor in enumerate(valores, 1):
+            ws.cell(row=fila, column=col, value=valor)
     for col in ws.columns:
         max_len = max(len(str(c.value or '')) for c in col)
         ws.column_dimensions[col[0].column_letter].width = max_len + 2
