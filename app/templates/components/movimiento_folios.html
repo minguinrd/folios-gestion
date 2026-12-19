@@ -1,0 +1,28 @@
+{#- Detalle de una entrega o devolución: sus folios resumidos en rangos. -#}
+
+{% macro tabla_rangos(rangos) %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-bottom">
+        <h6 class="mb-0 fw-semibold"><i class="fas fa-list-ol me-2 text-primary" aria-hidden="true"></i>Rangos</h6>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr><th scope="col">Tipo</th><th scope="col">Año</th><th scope="col">Desde</th><th scope="col">Hasta</th><th scope="col" class="text-end">Cantidad</th></tr>
+                </thead>
+                <tbody>
+                    {% for r in rangos %}
+                    <tr><td>{{ r.tipo }}</td><td>{{ r.anio }}</td><td>{{ r.desde }}</td><td>{{ r.hasta }}</td><td class="text-end">{{ r.cantidad }}</td></tr>
+                    {% else %}
+                    <tr><td colspan="5" class="text-center text-muted py-3">Sin folios</td></tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr><td colspan="4" class="text-end fw-semibold">Total</td><td class="text-end fw-bold">{{ rangos|sum(attribute='cantidad') }}</td></tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+{% endmacro %}

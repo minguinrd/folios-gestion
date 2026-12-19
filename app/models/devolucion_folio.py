@@ -15,6 +15,10 @@ class DevolucionFolio(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     folio_id = db.Column(db.Integer, db.ForeignKey('folios.id'), nullable=False)
+    # Encabezado (una fila del listado); nullable por la misma razón que
+    # entrega_folios.entregaId.
+    devolucionId = db.Column(db.Integer, db.ForeignKey(
+        'devoluciones.id', name='fk_devolucion_folios_devolucionId'), nullable=True, index=True)
     fechaDevolucion = db.Column(db.Date, nullable=False)
     centroId = db.Column(db.Integer, db.ForeignKey('centros.id'), nullable=False)
     userId = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
@@ -28,6 +32,7 @@ class DevolucionFolio(db.Model):
         return {
             'id': self.id,
             'folio_id': self.folio_id,
+            'devolucionId': self.devolucionId,
             'folio_numero': self.folio.folio if self.folio else None,
             'fechaDevolucion': self.fechaDevolucion.isoformat() if self.fechaDevolucion else None,
             'centroId': self.centroId,

@@ -25,15 +25,11 @@ class DevolucionForm(FlaskForm):
 
 
 class DevolucionEditForm(FlaskForm):
-    folio_id = SelectField('Folio', coerce=int, validators=[
-        DataRequired(message='Seleccione un folio.'),
-    ])
+    """Encabezado de una devolución: la fecha se aplica a todos sus folios."""
     fechaDevolucion = FechaLatinaField('Fecha de Devolución', validators=[
         DataRequired(message='Seleccione una fecha.'),
         NoFutura(),
     ])
-    centroId = SelectField('Centro de Salud', coerce=int,
-                           validators=[DataRequired(message='Seleccione el centro de salud.')])
     submit = SubmitField('Guardar')
 
 

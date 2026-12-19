@@ -22,6 +22,7 @@ from decimal import Decimal
 from sqlalchemy import Date, DateTime, Boolean, Integer, LargeBinary, delete, func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.services.movimientos import agrupar_sin_encabezado
 from app.extensions import db
 
 FORMATO = 1
@@ -34,6 +35,8 @@ TABLAS_ORDEN = (
     'tipo_certificados',
     'recepcion_folios',
     'folios',
+    'entregas',      # encabezados: antes que sus registros por folio
+    'devoluciones',
     'entrega_folios',
     'devolucion_folios',
     # Hijos de folios/usuarios (FK sin ON DELETE): se insertan después de
@@ -364,6 +367,8 @@ def restaurar_backup(payload):
             if registros:
                 db.session.execute(db.metadata.tables[nombre].insert(), registros)
             insertadas[nombre] = len(registros)
+        # Respaldo anterior a 0021: registros por folio sin encabezado.
+        agrupar_sin_encabezado()
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()

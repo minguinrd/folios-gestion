@@ -11,6 +11,7 @@ from app.models.centro import Centro
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
 from app.models.recepcion_folio import RecepcionFolio
+from app.services.movimientos import agrupar_sin_encabezado
 from tests.conftest import make_folio, datos_recepcion
 
 
@@ -68,6 +69,7 @@ class TestFiltrosFechaLatina:
             DevolucionFolio(folio_id=f2.id, fechaDevolucion=date(2026, 6, 20),
                             centroId=centro.id, userId=operador.id),
         ])
+        agrupar_sin_encabezado()  # una fila por entrega/devolución, reconocida por su fecha
         db.session.commit()
 
     def test_entregas_rango_fechas_ddmmaa(self, auth_client, app, tipo, operador):
@@ -75,16 +77,16 @@ class TestFiltrosFechaLatina:
         html = auth_client.get(
             '/entregas/?desde=01/06/2026&hasta=30/06/2026'
         ).get_data(as_text=True)
-        assert '>2000<' in html
-        assert '>1000<' not in html
+        assert '15/06/2026' in html
+        assert '01/03/2026' not in html
 
     def test_devoluciones_rango_fechas_ddmmaa(self, auth_client, app, tipo, operador):
         self._escenario(tipo, operador)
         html = auth_client.get(
             '/devoluciones/?desde=01/06/2026&hasta=30/06/2026'
         ).get_data(as_text=True)
-        assert '>2000<' in html
-        assert '>1000<' not in html
+        assert '20/06/2026' in html
+        assert '10/03/2026' not in html
 
     def test_valor_filtro_ddmmaa_visible_en_input(self, auth_client, app, tipo, operador):
         self._escenario(tipo, operador)
@@ -98,8 +100,8 @@ class TestFiltrosFechaLatina:
         html = auth_client.get(
             '/entregas/?desde=2026-06-01&hasta=2026-06-30'
         ).get_data(as_text=True)
-        assert '>2000<' in html
-        assert '>1000<' not in html
+        assert '15/06/2026' in html
+        assert '01/03/2026' not in html
 
 
 # ------------------------------------------------------------ formularios

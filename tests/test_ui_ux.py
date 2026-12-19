@@ -201,7 +201,7 @@ def test_listados_principales_sin_migas(admin_client):
 
 def test_todas_las_pantallas_con_migas_renderizan(admin_client, admin, tipo, centro,
                                                   folio_entregado, operador):
-    """Humo: las 23 plantillas con migas abren sin error y muestran la ruta."""
+    """Humo: las 25 plantillas con migas abren sin error y muestran la ruta."""
     from datetime import date
     from app.models.devolucion_folio import DevolucionFolio
     from app.models.recepcion_folio import RecepcionFolio
@@ -215,19 +215,23 @@ def test_todas_las_pantallas_con_migas_renderizan(admin_client, admin, tipo, cen
     dev = DevolucionFolio(folio_id=dev_folio.id, fechaDevolucion=date(2026, 3, 1),
                           centroId=centro.id, userId=admin.id)
     db.session.add(dev)
+    db.session.flush()
+    from app.services.movimientos import agrupar_sin_encabezado
+    agrupar_sin_encabezado()  # encabezados de lo sembrado a mano (como la migración 0021)
     db.session.commit()
     urls = [
+        f'/devoluciones/{dev.devolucionId}', f'/entregas/{folio_entregado.entrega.entregaId}',
         '/centros/create', f'/centros/{centro.id}/detail', f'/centros/{centro.id}/edit',
         '/centros/importar', f'/centros/{centro.id}/objetivos',
         '/certificados/create', f'/certificados/{tipo.id}/edit',
-        '/devoluciones/create', f'/devoluciones/{dev.id}/edit', '/devoluciones/importar',
-        '/entregas/create', f'/entregas/{folio_entregado.entrega.id}/edit', '/entregas/importar',
+        '/devoluciones/create', f'/devoluciones/{dev.devolucionId}/edit', '/devoluciones/importar',
+        '/entregas/create', f'/entregas/{folio_entregado.entrega.entregaId}/edit', '/entregas/importar',
         f'/folios/{folio_entregado.id}', '/folios/importar', '/folios/transferencias',
         f'/permisos/{operador.id}', '/recepcion/create', f'/recepcion/{rec.id}/edit',
         '/recepcion/importar', '/usuarios/create', f'/usuarios/{operador.id}/edit',
         '/inspecciones/entrega-antes-recepcion',
     ]
-    assert len(urls) == 23
+    assert len(urls) == 25
     for url in urls:
         resp = admin_client.get(url)
         assert resp.status_code == 200, (url, resp.status_code)

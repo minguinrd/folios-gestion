@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from app.extensions import db
 from app.models.centro import Centro
+from app.models.entrega import Entrega
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.tipo_certificado import TipoCertificado
@@ -31,44 +32,34 @@ MAX_PREVIA_MOSTRAR = 200
 @entregas_bp.route('/')
 @login_required
 def index():
-    page = request.args.get('page', 1, type=int)
-    busqueda = request.args.get('busqueda', '').strip()[:50]
-    centro_id = request.args.get('centroId', type=int)
+    """Una fila por entrega (encabezado); clic → detalle con sus folios."""
     # parsear_fecha acepta dd/mm/aaaa (lo que envía flatpickr) o ISO;
     # inválido → None: el filtro se ignora y la lista queda completa.
+    busqueda = request.args.get('busqueda', '').strip()[:50]
+    centro_id = request.args.get('centroId', type=int)
     desde = parsear_fecha(request.args.get('desde', ''))
     hasta = parsear_fecha(request.args.get('hasta', ''))
     # Sin año explícito rige el año en curso, aunque haya búsqueda o fechas.
     anio = anio_solicitado()
-
-    query = EntregaFolio.query.options(
-        selectinload(EntregaFolio.folio),
-        selectinload(EntregaFolio.centro),
-        selectinload(EntregaFolio.usuario),
-    )
-    if busqueda:
-        query = query.join(EntregaFolio.folio).filter(
-            numero_contiene(Folio.folio, busqueda))
-    if centro_id:
-        # filter() con columna explícita: filter_by tras el join del filtro
-        # de folio resolvería la key contra la entidad joined (Folio).
-        query = query.filter(EntregaFolio.centroId == centro_id)
-    if anio:
-        query = query.filter(EntregaFolio.fechaEntrega >= date(anio, 1, 1),
-                             EntregaFolio.fechaEntrega <= date(anio, 12, 31))
-    if desde:
-        query = query.filter(EntregaFolio.fechaEntrega >= desde)
-    if hasta:
-        query = query.filter(EntregaFolio.fechaEntrega <= hasta)
-
-    pagination = query.order_by(EntregaFolio.created_at.desc()) \
-        .paginate(page=page, per_page=25, error_out=False)
+    pagination, cantidades = mov.pagina_encabezados(
+        EntregaFolio, busqueda=busqueda, centro_id=centro_id, anio=anio,
+        desde=desde, hasta=hasta, page=request.args.get('page', 1, type=int))
     centros = Centro.query.filter_by(activo=True).order_by(Centro.name).all()
     return render_template('entregas/index.html', entregas=pagination.items,
+                           cantidades=cantidades,
                            pagination=pagination, centros=centros,
                            current_busqueda=busqueda, current_centro=centro_id,
                            current_desde=desde, current_hasta=hasta,
                            anios=anios_con_folios(), current_anio=anio)
+
+
+@entregas_bp.route('/<int:id>')
+@login_required
+def detalle(id):
+    entrega = get_or_404(Entrega, id)
+    registros = mov.registros_de(EntregaFolio, id)
+    return render_template('entregas/detalle.html', entrega=entrega, registros=registros,
+                           rangos=mov.rangos([r.folio for r in registros]))
 
 
 @entregas_bp.route('/api/folios-disponibles')
@@ -285,68 +276,68 @@ def importar_confirmar():
 @login_required
 @permiso_requerido('entregas.gestionar', hacia='blueprint')
 def edit(id):
-
-    entrega = get_or_404(EntregaFolio, id)
+    """Edita el encabezado: fecha, centro y recibió de TODOS sus folios."""
+    entrega = get_or_404(Entrega, id)
     datos_anteriores = entrega.to_dict()
+    registros = mov.registros_de(EntregaFolio, id)
 
     form = EntregaEditForm()
-    # El folio de una entrega no se cambia desde editar: choices con el folio
-    # actual; cualquier otro valor en el POST queda fuera de choices.
-    form.folio_id.choices = mov.choices_folio_actual(entrega.folio_id)
     form.centroId.choices = mov.choices_centros(entrega.centroId)
 
+    def respuesta_error(error):
+        if quiere_json():
+            return jsonify(ok=False, error=error), 400
+        flash(error, 'danger')
+        return render_template('entregas/edit.html', form=form, entrega=entrega,
+                               registros=registros)
+
     if request.method == 'GET':
-        form.folio_id.data = entrega.folio_id
-        form.fechaEntrega.data = entrega.fechaEntrega
+        form.fechaEntrega.data = entrega.fecha
         form.centroId.data = entrega.centroId
         form.recibidoPor.data = entrega.recibidoPor
         if quiere_json():
             return jsonify(ok=True, campos_html=render_template(
-                'entregas/_form.html', form=form, entrega=entrega))
+                'entregas/_form.html', form=form, entrega=entrega, registros=registros))
 
     if form.validate_on_submit():
-        devolucion = entrega.folio.devolucion
-        # Con la devolución ya registrada, la entrega no puede re-apuntarse:
-        # Reportes y Devoluciones divergirían para siempre sobre qué centro
-        # tuvo el folio.
-        if devolucion is not None and form.centroId.data != devolucion.centroId:
-            if quiere_json():
-                return jsonify(ok=False, error='El folio ya fue devuelto: '
-                              'no puede cambiarse el centro de esta entrega.'
-                              ), 400
-            flash('El folio ya fue devuelto: no puede cambiarse el centro '
-                  'de esta entrega.', 'danger')
-            return render_template('entregas/edit.html', form=form, entrega=entrega)
-        if devolucion is not None and form.fechaEntrega.data > devolucion.fechaDevolucion:
-            if quiere_json():
-                return jsonify(ok=False, error='La fecha de entrega no puede '
-                              'ser posterior a la devolución registrada.'), 400
-            flash('La fecha de entrega no puede ser posterior a la '
-                  'devolución registrada.', 'danger')
-            return render_template('entregas/edit.html', form=form, entrega=entrega)
+        devoluciones = [r.folio.devolucion for r in registros if r.folio.devolucion]
+        cambia_centro = form.centroId.data != entrega.centroId
+        # Con folios ya devueltos, re-apuntar el centro haría divergir para
+        # siempre Reportes y Devoluciones; uno transferido ya tiene otro centro.
+        if cambia_centro and devoluciones:
+            return respuesta_error('Hay folios de esta entrega ya devueltos: '
+                                   'no puede cambiarse el centro.')
+        if cambia_centro and any(r.centroId != entrega.centroId for r in registros):
+            return respuesta_error('Hay folios de esta entrega transferidos a otro '
+                                   'centro: no puede cambiarse el centro.')
+        if devoluciones and form.fechaEntrega.data > min(d.fechaDevolucion for d in devoluciones):
+            return respuesta_error('La fecha de entrega no puede ser posterior a una '
+                                   'devolución registrada de sus folios.')
         try:
-            entrega.fechaEntrega = form.fechaEntrega.data
+            entrega.fecha = form.fechaEntrega.data
             entrega.centroId = form.centroId.data
             entrega.recibidoPor = form.recibidoPor.data
-
-            log_audit(current_user.id, 'UPDATE', 'entrega_folios', entrega.id, datos_anteriores, entrega.to_dict())
+            for r in registros:
+                r.fechaEntrega = entrega.fecha
+                r.recibidoPor = entrega.recibidoPor
+                if cambia_centro:
+                    r.centroId = entrega.centroId
+            db.session.flush()
+            log_audit(current_user.id, 'UPDATE', 'entregas', entrega.id, datos_anteriores,
+                      {**entrega.to_dict(), 'folios': len(registros)})
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
-            if quiere_json():
-                return jsonify(ok=False, error='Conflicto de concurrencia al '
-                              'actualizar la entrega. Refresque la lista e '
-                              'intente de nuevo.'), 400
-            flash('Conflicto de concurrencia al actualizar la entrega. '
-                  'Refresque la lista e intente de nuevo.', 'danger')
-            return render_template('entregas/edit.html', form=form, entrega=entrega)
+            return respuesta_error('Conflicto de concurrencia al actualizar la entrega. '
+                                   'Refresque la lista e intente de nuevo.')
 
         if quiere_json():
             return jsonify(ok=True)
         flash('Entrega actualizada exitosamente.', 'success')
-        return redirect(url_for('entregas.index'))
+        return redirect(url_for('entregas.detalle', id=entrega.id))
 
     if quiere_json():
         return jsonify(ok=False, errores={k: v[0]
                                          for k, v in form.errors.items()}), 400
-    return render_template('entregas/edit.html', form=form, entrega=entrega)
+    return render_template('entregas/edit.html', form=form, entrega=entrega,
+                           registros=registros)

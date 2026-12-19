@@ -7,6 +7,7 @@ from app.extensions import db
 from app.models.centro import Centro
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
+from app.services.movimientos import agrupar_sin_encabezado
 from tests.conftest import make_folio
 
 
@@ -36,6 +37,7 @@ def escenario(app, tipo, operador):
         DevolucionFolio(folio_id=f2.id, fechaDevolucion=date(2026, 6, 20),
                         centroId=centro_b.id, userId=operador.id),
     ])
+    agrupar_sin_encabezado()  # una entrega/devolución por fila del listado
     db.session.commit()
     return {'centro_a': centro_a, 'centro_b': centro_b}
 
@@ -46,15 +48,18 @@ def _pagina(client, url):
     return resp.get_data(as_text=True)
 
 
+# El listado muestra una fila por entrega/devolución (no por folio): cada fila
+# del escenario se reconoce por su fecha (entregas 01/03 y 15/06; devoluciones
+# 10/03 y 20/06). Buscar un número trae la entrega que contiene ese folio.
 class TestEntregasFiltros:
     def test_sin_filtros_muestra_todo(self, auth_client, escenario):
         body = _pagina(auth_client, '/entregas/')
-        assert '>1000<' in body and '>2000<' in body
+        assert '01/03/2026' in body and '15/06/2026' in body
 
     def test_busqueda_por_folio(self, auth_client, escenario):
         body = _pagina(auth_client, '/entregas/?busqueda=100')
-        assert '>1000<' in body
-        assert '>2000<' not in body
+        assert '01/03/2026' in body
+        assert '15/06/2026' not in body
 
     def test_busqueda_sin_resultados(self, auth_client, escenario):
         body = _pagina(auth_client, '/entregas/?busqueda=9999')
@@ -62,18 +67,18 @@ class TestEntregasFiltros:
 
     def test_filtro_por_centro(self, auth_client, escenario):
         body = _pagina(auth_client, f"/entregas/?centroId={escenario['centro_b'].id}")
-        assert '>2000<' in body
-        assert '>1000<' not in body
+        assert '15/06/2026' in body
+        assert '01/03/2026' not in body
 
     def test_filtro_rango_fechas(self, auth_client, escenario):
         body = _pagina(auth_client, '/entregas/?desde=2026-06-01&hasta=2026-06-30')
-        assert '>2000<' in body
-        assert '>1000<' not in body
+        assert '15/06/2026' in body
+        assert '01/03/2026' not in body
 
     def test_filtro_fecha_desde_excluye_anteriores(self, auth_client, escenario):
         body = _pagina(auth_client, '/entregas/?desde=2026-04-01')
-        assert '>2000<' in body
-        assert '>1000<' not in body
+        assert '15/06/2026' in body
+        assert '01/03/2026' not in body
 
     def test_filtros_combinados_sin_resultados(self, auth_client, escenario):
         # Centro A + rango que solo cubre junio + folio 2000: sin resultados.
@@ -88,33 +93,33 @@ class TestEntregasFiltros:
             auth_client,
             f"/entregas/?centroId={escenario['centro_b'].id}"
             '&hasta=2026-06-30&busqueda=2000')
-        assert '>2000<' in body
-        assert '>1000<' not in body
+        assert '15/06/2026' in body
+        assert '01/03/2026' not in body
 
     def test_fecha_invalida_se_ignora(self, auth_client, escenario):
         body = _pagina(auth_client, '/entregas/?desde=basura')
-        assert '>1000<' in body and '>2000<' in body
+        assert '01/03/2026' in body and '15/06/2026' in body
 
 
 class TestDevolucionesFiltros:
     def test_busqueda_por_folio(self, auth_client, escenario):
         body = _pagina(auth_client, '/devoluciones/?busqueda=200')
-        assert '>2000<' in body
-        assert '>1000<' not in body
+        assert '20/06/2026' in body
+        assert '10/03/2026' not in body
 
     def test_filtro_por_centro(self, auth_client, escenario):
         body = _pagina(auth_client, f"/devoluciones/?centroId={escenario['centro_a'].id}")
-        assert '>1000<' in body
-        assert '>2000<' not in body
+        assert '10/03/2026' in body
+        assert '20/06/2026' not in body
 
     def test_filtro_rango_fechas(self, auth_client, escenario):
         body = _pagina(auth_client, '/devoluciones/?desde=2026-06-01&hasta=2026-06-30')
-        assert '>2000<' in body
-        assert '>1000<' not in body
+        assert '20/06/2026' in body
+        assert '10/03/2026' not in body
 
     def test_sin_filtros_muestra_todo(self, auth_client, escenario):
         body = _pagina(auth_client, '/devoluciones/')
-        assert '>1000<' in body and '>2000<' in body
+        assert '10/03/2026' in body and '20/06/2026' in body
 
 
 def test_comodines_de_like_no_traen_todo(auth_client, escenario):
@@ -124,5 +129,6 @@ def test_comodines_de_like_no_traen_todo(auth_client, escenario):
                 '/folios/transferencias?busqueda=%25'):
         body = _pagina(auth_client, url)
         assert '>1000<' not in body and '>2000<' not in body, url
+        assert 'data-href=' not in body, url  # ninguna fila de entrega/devolución
     items = auth_client.get('/entregas/api/folios-disponibles?q=%25').get_json()
     assert items == []

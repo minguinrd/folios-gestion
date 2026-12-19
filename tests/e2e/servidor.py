@@ -65,6 +65,10 @@ def sembrar(db):
             db.session.add(DevolucionFolio(folio_id=f.id, fechaDevolucion=hoy - timedelta(days=10 + k * 5),
                                            centroId=centros[0].id, userId=admin.id))
     folios[40].nulo = True
+    db.session.flush()
+    # Encabezados (una fila por entrega/devolución), igual que tras restaurar un respaldo viejo.
+    from app.services.movimientos import agrupar_sin_encabezado
+    agrupar_sin_encabezado()
     db.session.commit()
 
 

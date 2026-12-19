@@ -578,3 +578,12 @@ document.addEventListener('DOMContentLoaded', function () {
         select.addEventListener('change', sincronizar);
     });
 });
+
+// Filas clicables (listados de Entregas/Devoluciones): <tr data-href>. La
+// primera celda lleva además un enlace real (teclado/lectores); los enlaces,
+// botones y formularios de la fila conservan su propio clic.
+document.addEventListener('click', function (e) {
+    const fila = e.target.closest('tr[data-href]');
+    if (!fila || e.target.closest('a, button, form, input, select, label')) return;
+    window.location.href = fila.dataset.href;
+});

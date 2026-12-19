@@ -33,9 +33,7 @@ class EntregaCreateForm(FlaskForm):
 
 
 class EntregaEditForm(FlaskForm):
-    folio_id = SelectField('Folio', coerce=int, validators=[
-        DataRequired(message='Seleccione un folio.'),
-    ])
+    """Encabezado de una entrega: se aplica a todos sus folios."""
     fechaEntrega = FechaLatinaField('Fecha de Entrega', validators=[
         DataRequired(message='Seleccione una fecha.'),
         NoFutura(),

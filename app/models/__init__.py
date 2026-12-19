@@ -3,7 +3,9 @@ from app.models.centro import Centro
 from app.models.tipo_certificado import TipoCertificado
 from app.models.recepcion_folio import RecepcionFolio
 from app.models.folio import Folio
+from app.models.entrega import Entrega
 from app.models.entrega_folio import EntregaFolio
+from app.models.devolucion import Devolucion
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.audit_log import AuditLog
 from app.models.sync_config import SyncConfig
@@ -21,7 +23,9 @@ __all__ = [
     'TipoCertificado',
     'RecepcionFolio',
     'Folio',
+    'Entrega',
     'EntregaFolio',
+    'Devolucion',
     'DevolucionFolio',
     'AuditLog',
     'SyncConfig',

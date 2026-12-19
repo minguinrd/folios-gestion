@@ -13,6 +13,7 @@ from app.models.usuario import Usuario
 from app.models.centro import Centro
 from app.models.tipo_certificado import TipoCertificado
 from app.models.folio import Folio
+from app.models.entrega import Entrega
 from app.models.entrega_folio import EntregaFolio
 
 
@@ -157,8 +158,12 @@ def folio(app, tipo):
 def folio_entregado(app, tipo, centro, operador):
     """Folio en estado 'entregado' con su EntregaFolio registrada."""
     folio = make_folio(tipo, estado='entregado')
+    encabezado = Entrega(fecha=date(2026, 9, 1), centroId=centro.id, userId=operador.id)
+    db.session.add(encabezado)
+    db.session.flush()
     entrega = EntregaFolio(
         folio_id=folio.id,
+        entregaId=encabezado.id,
         fechaEntrega=date(2026, 9, 1),
         centroId=centro.id,
         userId=operador.id,

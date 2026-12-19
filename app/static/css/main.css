@@ -779,3 +779,5 @@ body {
     .factura-tabla .factura-fila td.text-end { text-align: start !important; }
     .factura-tabla tfoot, .factura-tabla tfoot tr { display: table; width: 100%; }
 }
+
+tr[data-href] { cursor: pointer; }

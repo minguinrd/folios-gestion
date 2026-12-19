@@ -17,6 +17,7 @@ from app.services.inspecciones import (
     rangos_corruptos, formatear_rangos_corruptos,
     estado_inconsistente, formatear_estado_inconsistente,
 )
+from app.services.movimientos import agrupar_sin_encabezado
 from tests.conftest import make_folio, make_user
 
 
@@ -42,6 +43,8 @@ def make_cadena(tipo, centro, user, *, numero=1000, rangoId=1,
         db.session.add(DevolucionFolio(folio_id=folio.id,
                                        fechaDevolucion=fecha_dev,
                                        centroId=centro.id, userId=user.id))
+    db.session.flush()
+    agrupar_sin_encabezado()  # encabezados, como tras la migración 0021
     db.session.commit()
     return folio
 

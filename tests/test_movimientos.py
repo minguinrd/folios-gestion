@@ -121,12 +121,13 @@ def test_edit_devolucion_no_cambia_centro_ni_fecha_anterior(auth_client, app, ce
     db.session.add(otro)
     db.session.commit()
 
-    resp = auth_client.post(f'/devoluciones/{dev.id}/edit', data={
-        'folio_id': folio_entregado.id, 'fechaDevolucion': '2026-09-10', 'centroId': otro.id,
+    # Editar es por encabezado y solo cambia la fecha: el centro enviado se ignora.
+    resp = auth_client.post(f'/devoluciones/{dev.devolucionId}/edit', data={
+        'fechaDevolucion': '2026-09-10', 'centroId': otro.id,
     }, follow_redirects=True)
-    assert 'no puede cambiarse el centro' in resp.get_data(as_text=True)
-    resp = auth_client.post(f'/devoluciones/{dev.id}/edit', data={
-        'folio_id': folio_entregado.id, 'fechaDevolucion': '2026-08-20', 'centroId': centro.id,
+    assert 'exitosamente' in resp.get_data(as_text=True)
+    resp = auth_client.post(f'/devoluciones/{dev.devolucionId}/edit', data={
+        'fechaDevolucion': '2026-08-20',
     }, follow_redirects=True)
     assert 'anterior a la entrega' in resp.get_data(as_text=True)
 
@@ -151,5 +152,9 @@ def test_crear_movimiento_en_lote_audita_cada_registro_con_su_id(app, tipo, cent
     assert (creados, omitidos) == (3, 2)
     entregas = {e.id: e.folio_id for e in EntregaFolio.query.all()}
     assert sorted(entregas.values()) == sorted(f.id for f in folios)
-    assert {a[3]: a[5]['folio_id'] for a in auditados} == entregas
+    assert {a[3]: a[5]['folio_id'] for a in auditados if a[2] == 'entrega_folios'} == entregas
+    # Un solo encabezado para el lote, auditado con su cantidad de folios.
+    [encabezado] = [a for a in auditados if a[2] == 'entregas']
+    assert encabezado[5]['folios'] == 3
+    assert {e.entregaId for e in EntregaFolio.query} == {encabezado[3]}
     assert all(f.estado == 'entregado' for f in folios) and nulo.estado == 'disponible'

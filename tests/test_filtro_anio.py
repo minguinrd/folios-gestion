@@ -15,6 +15,7 @@ from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
 from app.models.recepcion_folio import RecepcionFolio
 from app.services.queries import anio_solicitado
+from app.services.movimientos import agrupar_sin_encabezado
 from tests.conftest import make_folio
 
 HOY = date.today().year
@@ -175,27 +176,33 @@ def movimientos(app, tipo, operador):
         DevolucionFolio(folio_id=nuevo.id, fechaDevolucion=date(HOY, 1, 9),
                         centroId=c.id, userId=operador.id),
     ])
+    agrupar_sin_encabezado()  # una fila del listado por entrega/devolución
     db.session.commit()
+
+
+# El listado muestra encabezados (no folios): cada fila se reconoce por su fecha.
+NUEVO = {'entregas': f'02/01/{HOY}', 'devoluciones': f'09/01/{HOY}'}
+VIEJO = {'entregas': f'01/05/{ANTES}', 'devoluciones': f'09/05/{ANTES}'}
 
 
 @pytest.mark.parametrize('ruta', ['entregas', 'devoluciones'])
 class TestMovimientos:
     def test_por_defecto_solo_el_anio_en_curso(self, auth_client, movimientos, ruta):
         html = _pagina(auth_client, f'/{ruta}/')
-        assert '222' in html and '111' not in html
+        assert NUEVO[ruta] in html and VIEJO[ruta] not in html
 
     def test_todos(self, auth_client, movimientos, ruta):
         html = _pagina(auth_client, f'/{ruta}/?anioCert=')
-        assert '222' in html and '111' in html
+        assert NUEVO[ruta] in html and VIEJO[ruta] in html
 
     def test_anio_explicito(self, auth_client, movimientos, ruta):
         html = _pagina(auth_client, f'/{ruta}/?anioCert={ANTES}')
-        assert '111' in html and '222' not in html
+        assert VIEJO[ruta] in html and NUEVO[ruta] not in html
 
     def test_buscar_numero_sigue_en_el_anio_en_curso(self, auth_client, movimientos, ruta):
         html = _pagina(auth_client, f'/{ruta}/?busqueda=111')
         assert f'<option value="{HOY}" selected>' in html
-        assert '111' in _pagina(auth_client, f'/{ruta}/?busqueda=111&anioCert=')
+        assert VIEJO[ruta] in _pagina(auth_client, f'/{ruta}/?busqueda=111&anioCert=')
 
     def test_un_rango_de_fechas_no_cambia_el_anio(self, auth_client, movimientos, ruta):
         desde = f'01/01/{ANTES}'
@@ -203,7 +210,7 @@ class TestMovimientos:
         html = _pagina(auth_client, f'/{ruta}/?desde={desde}&hasta={hasta}')
         assert f'<option value="{HOY}" selected>' in html
         html = _pagina(auth_client, f'/{ruta}/?desde={desde}&hasta={hasta}&anioCert=')
-        assert '111' in html and '222' not in html
+        assert VIEJO[ruta] in html and NUEVO[ruta] not in html
 
     def test_el_select_aparece(self, auth_client, movimientos, ruta):
         html = _pagina(auth_client, f'/{ruta}/')

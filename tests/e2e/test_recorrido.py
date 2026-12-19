@@ -427,3 +427,17 @@ def test_csp_bloquea_script_inyectado(pagina, base_url, vigia):
     assert bloqueos, 'el navegador no reportó la violación de CSP'
     for p in bloqueos:  # la violación es lo esperado aquí, no un problema
         vigia.problemas.remove(p)
+
+
+@pytest.mark.parametrize('ruta, titulo', [('entregas', 'Entrega #'), ('devoluciones', 'Devolución #')])
+def test_clic_en_la_fila_abre_el_detalle(pagina, base_url, ruta, titulo):
+    """Una fila por entrega/devolución; clic en cualquier celda → su detalle."""
+    pagina.goto(f'{base_url}/{ruta}/?anioCert=')
+    pagina.wait_for_load_state('networkidle')
+    fila = pagina.locator(f'tr[data-href^="/{ruta}/"]').first
+    destino = fila.get_attribute('data-href')
+    fila.locator('td').nth(2).click()  # una celda cualquiera, no el enlace del #
+    pagina.wait_for_url(re.compile(re.escape(destino) + '$'))
+    expect(pagina.locator('h4')).to_contain_text(titulo)
+    expect(pagina.get_by_role('heading', name='Rangos')).to_be_visible()
+    pagina.wait_for_load_state('networkidle')

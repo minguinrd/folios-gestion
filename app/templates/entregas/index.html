@@ -68,10 +68,10 @@
                 <thead class="table-light">
                     <tr>
                         <th>#</th>
-                        <th>Folio</th>
-                        <th>Centro</th>
                         <th>Fecha Entrega</th>
+                        <th>Centro</th>
                         <th>Recibido por</th>
+                        <th class="text-end">Folios</th>
                         <th>Registrado por</th>
                         {% if puede('entregas.gestionar') %}
                         <th class="text-center">Acciones</th>
@@ -80,16 +80,16 @@
                 </thead>
                 <tbody>
                     {% for e in entregas %}
-                    <tr>
-                        <td>{{ e.id }}</td>
-                        <td class="col-folio"><span class="badge bg-primary">{{ e.folio.folio }}</span></td>
+                    <tr data-href="{{ url_for('entregas.detalle', id=e.id) }}">
+                        <td><a href="{{ url_for('entregas.detalle', id=e.id) }}" class="fw-semibold text-decoration-none" aria-label="Ver entrega #{{ e.id }}">#{{ e.id }}</a></td>
+                        <td>{{ e.fecha.strftime('%d/%m/%Y') }}</td>
                         <td>{{ e.centro.name }}</td>
-                        <td>{{ e.fechaEntrega.strftime('%d/%m/%Y') }}</td>
                         <td>{{ e.recibidoPor or '—' }}</td>
+                        <td class="text-end"><span class="badge bg-primary">{{ cantidades.get(e.id, 0) }}</span></td>
                         <td>{{ e.usuario.username }}</td>
                         {% if puede('entregas.gestionar') %}
                         <td class="text-center">
-                            <a href="{{ url_for('entregas.edit', id=e.id) }}" class="btn btn-sm btn-outline-warning" title="Editar" aria-label="Editar entrega del folio {{ e.folio.folio }}">
+                            <a href="{{ url_for('entregas.edit', id=e.id) }}" class="btn btn-sm btn-outline-warning" title="Editar" aria-label="Editar entrega #{{ e.id }}">
                                 <i class="fas fa-edit" aria-hidden="true"></i>
                             </a>
                         </td>

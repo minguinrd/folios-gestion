@@ -11,12 +11,17 @@ Excepción: devolver en blanco (`liberar_en_blanco`) mueve la entrega a
 """
 
 from datetime import date
+from itertools import groupby
 
+from sqlalchemy import func, text
 from sqlalchemy.orm import selectinload
 
 from app.extensions import db
 from app.models.centro import Centro
+from app.models.devolucion import Devolucion
+from app.models.devolucion_folio import DevolucionFolio
 from app.models.devolucion_vacia import DevolucionVacia
+from app.models.entrega import Entrega
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.tipo_certificado import TipoCertificado
@@ -324,12 +329,15 @@ def liberar_en_blanco(*, folio_ids, fecha, actor, log_audit):
             db.session.flush()  # id del historial para la auditoría
             log_audit(actor.id, 'INSERT', 'devolucion_vacia_folios',
                       historial.id, None, historial.to_dict())
+            borrar_encabezado_si_vacio(entrega.encabezado, actor, log_audit)
         devolucion = folio.devolucion
         if devolucion is not None:
             datos = devolucion.to_dict()
             db.session.delete(devolucion)
             log_audit(actor.id, 'DELETE', 'devolucion_folios', devolucion.id,
                       datos, None)
+            db.session.flush()
+            borrar_encabezado_si_vacio(devolucion.encabezado, actor, log_audit)
         old = {'estado': folio.estado}
         folio.estado = 'devuelto_vacio'
         log_audit(actor.id, 'UPDATE', 'folios', folio.id, old,
@@ -350,6 +358,9 @@ def crear_movimiento(*, modelo, fecha_field, folio_ids, fecha, centro_id, user,
     `user` es el responsable del registro (userId); `actor` quien ejecuta la
     operación y aparece en audit_logs (por defecto, el mismo). `extra`:
     columnas adicionales comunes a todo el lote (p. ej. recibidoPor).
+
+    El lote queda bajo un encabezado nuevo (Entrega/Devolucion): una fila del
+    listado. Sin folios registrados no se crea encabezado.
     """
     # IDs repetidos en el POST: el segundo encuentro vería el estado ya
     # mutado y contaría un "omitido" inexistente en el flash.
@@ -372,6 +383,16 @@ def crear_movimiento(*, modelo, fecha_field, folio_ids, fecha, centro_id, user,
             **(extra or {}),
         ))
         folio.estado = estado_destino
+    if registros:
+        clase, fk = ENCABEZADOS[modelo]
+        encabezado = clase(fecha=fecha, centroId=centro_id, userId=user.id,
+                           **(extra or {}))
+        db.session.add(encabezado)
+        db.session.flush()
+        log_audit((actor or user).id, 'INSERT', clase.__tablename__, encabezado.id,
+                  None, {**encabezado.to_dict(), 'folios': len(registros)})
+        for registro in registros:
+            setattr(registro, fk, encabezado.id)
     db.session.add_all(registros)
     db.session.flush()  # asigna los ids que la auditoría necesita
     for registro in registros:
@@ -379,3 +400,106 @@ def crear_movimiento(*, modelo, fecha_field, folio_ids, fecha, centro_id, user,
                   registro.to_dict())
     return len(registros), len(folio_ids) - len(registros)
 
+
+
+# Encabezado y FK de cada tabla por folio.
+ENCABEZADOS = {EntregaFolio: (Entrega, 'entregaId'),
+               DevolucionFolio: (Devolucion, 'devolucionId')}
+
+
+def borrar_encabezado_si_vacio(encabezado, actor, log_audit):
+    """Un encabezado sin folios (todos devueltos en blanco o anulados) no tiene
+    qué mostrar: se borra con auditoría. Devuelve True si lo borró."""
+    if encabezado is None:
+        return False
+    db.session.flush()
+    db.session.expire(encabezado, ['folios'])
+    if encabezado.folios:
+        return False
+    log_audit(actor.id, 'DELETE', encabezado.__tablename__, encabezado.id,
+              encabezado.to_dict(), None)
+    db.session.delete(encabezado)
+    return True
+
+
+def agrupar_sin_encabezado():
+    """Crea encabezados para registros por folio que no tienen (respaldo
+    anterior a la migración 0021): uno por (fecha, centro, responsable[,
+    recibió]). Misma regla que el backfill de esa migración. No hace commit."""
+    grupos = (('entregas', 'entrega_folios', 'entregaId', 'fechaEntrega', ('recibidoPor',)),
+              ('devoluciones', 'devolucion_folios', 'devolucionId', 'fechaDevolucion', ()))
+    for enc, det, fk, fecha, extra in grupos:
+        cols = ['centroId', 'userId', *extra]
+        tope = db.session.execute(text(f'SELECT COALESCE(MAX(id), 0) FROM {enc}')).scalar()
+        db.session.execute(text(
+            f'INSERT INTO {enc} (fecha, {", ".join(cols)}, created_at, updated_at) '
+            f'SELECT {fecha}, {", ".join(cols)}, MIN(created_at), MAX(updated_at) '
+            f'FROM {det} WHERE {fk} IS NULL GROUP BY {fecha}, {", ".join(cols)}'))
+        iguales = ' AND '.join(
+            [f'e.fecha = {det}.{fecha}', f'e.centroId = {det}.centroId', f'e.userId = {det}.userId']
+            + [f'(e.{c} = {det}.{c} OR (e.{c} IS NULL AND {det}.{c} IS NULL))' for c in extra])
+        db.session.execute(text(
+            f'UPDATE {det} SET {fk} = (SELECT MIN(e.id) FROM {enc} e '
+            f'WHERE e.id > :tope AND {iguales}) WHERE {fk} IS NULL'), {'tope': tope})
+
+
+def rangos(folios):
+    """Folios → [{tipo, anio, desde, hasta, cantidad}] con números consecutivos
+    del mismo tipo y año juntos (detalle de entrega/devolución)."""
+    orden = sorted(folios, key=lambda f: (f.tipo_cert.name, f.anioCert, f.folio))
+    salida = []
+    for (tipo, anio), grupo in groupby(orden, key=lambda f: (f.tipo_cert.name, f.anioCert)):
+        for f in grupo:
+            ultimo = salida[-1] if salida else None
+            if ultimo and (ultimo['tipo'], ultimo['anio']) == (tipo, anio) \
+                    and f.folio == ultimo['hasta'] + 1:
+                ultimo['hasta'] = f.folio
+                ultimo['cantidad'] += 1
+            else:
+                salida.append({'tipo': tipo, 'anio': anio, 'desde': f.folio,
+                               'hasta': f.folio, 'cantidad': 1})
+    return salida
+
+
+def pagina_encabezados(modelo, *, busqueda, centro_id, anio, desde, hasta, page):
+    """Listado de Entregas/Devoluciones: una fila por encabezado.
+
+    `modelo` = EntregaFolio o DevolucionFolio. Devuelve (pagination,
+    {encabezado_id: cantidad de folios}). Buscar un número muestra los
+    encabezados que tienen algún folio que lo contenga.
+    """
+    clase, fk = ENCABEZADOS[modelo]
+    columna_fk = getattr(modelo, fk)
+    query = clase.query.options(selectinload(clase.centro), selectinload(clase.usuario))
+    if busqueda:
+        query = query.filter(clase.id.in_(
+            db.session.query(columna_fk).join(Folio, Folio.id == modelo.folio_id)
+            .filter(numero_contiene(Folio.folio, busqueda))))
+    if centro_id:
+        query = query.filter(clase.centroId == centro_id)
+    if anio:
+        query = query.filter(clase.fecha >= date(anio, 1, 1), clase.fecha <= date(anio, 12, 31))
+    if desde:
+        query = query.filter(clase.fecha >= desde)
+    if hasta:
+        query = query.filter(clase.fecha <= hasta)
+    pagination = query.order_by(clase.fecha.desc(), clase.id.desc()) \
+        .paginate(page=page, per_page=25, error_out=False)
+    ids = [e.id for e in pagination.items]
+    cantidades = dict(
+        db.session.query(columna_fk, func.count(modelo.id))
+        .filter(columna_fk.in_(ids)).group_by(columna_fk).all()) if ids else {}
+    return pagination, cantidades
+
+
+def registros_de(modelo, encabezado_id):
+    """Registros por folio de un encabezado, con folio, tipo y movimientos
+    del folio precargados, ordenados por tipo, año y número."""
+    fk = getattr(modelo, ENCABEZADOS[modelo][1])
+    registros = modelo.query.filter(fk == encabezado_id).options(
+        selectinload(modelo.folio).selectinload(Folio.tipo_cert),
+        selectinload(modelo.folio).selectinload(Folio.entrega),
+        selectinload(modelo.folio).selectinload(Folio.devolucion),
+        selectinload(modelo.centro),
+    ).all()
+    return sorted(registros, key=lambda r: (r.folio.tipo_cert.name, r.folio.anioCert, r.folio.folio))

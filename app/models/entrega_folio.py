@@ -15,6 +15,10 @@ class EntregaFolio(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     folio_id = db.Column(db.Integer, db.ForeignKey('folios.id'), nullable=False)
+    # Encabezado (una fila del listado). Nullable: un respaldo anterior a
+    # 0021 llega sin él y backup lo reconstruye (agrupar_sin_encabezado).
+    entregaId = db.Column(db.Integer, db.ForeignKey(
+        'entregas.id', name='fk_entrega_folios_entregaId'), nullable=True, index=True)
     fechaEntrega = db.Column(db.Date, nullable=False)
     centroId = db.Column(db.Integer, db.ForeignKey('centros.id'), nullable=False)
     userId = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
@@ -31,6 +35,7 @@ class EntregaFolio(db.Model):
         return {
             'id': self.id,
             'folio_id': self.folio_id,
+            'entregaId': self.entregaId,
             'folio_numero': self.folio.folio if self.folio else None,
             'fechaEntrega': self.fechaEntrega.isoformat() if self.fechaEntrega else None,
             'centroId': self.centroId,

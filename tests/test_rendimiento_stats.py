@@ -6,6 +6,9 @@ from datetime import datetime, date
 from app.extensions import db
 from app.models.entrega_folio import EntregaFolio
 from app.models.recepcion_folio import RecepcionFolio
+from app.models.devolucion_folio import DevolucionFolio
+from app.models.devolucion import Devolucion
+from app.models.entrega import Entrega
 from tests.conftest import make_folio
 
 Y = datetime.now().year
@@ -60,35 +63,35 @@ def _marcadores_visibles(text, valores):
 
 
 def test_entregas_index_paginado(auth_client, app, tipo, centro, operador):
-    numeros = list(range(12001, 12031))
-    for n in numeros:
+    # 30 entregas distintas (un encabezado cada una): el listado pagina de a 25.
+    for n in range(12001, 12031):
         folio = make_folio(tipo, anio=Y, numero=n, estado='entregado')
-        db.session.add(EntregaFolio(folio_id=folio.id, fechaEntrega=date(Y, 3, 1),
+        enc = Entrega(fecha=date(Y, 3, 1), centroId=centro.id, userId=operador.id)
+        db.session.add(enc)
+        db.session.flush()
+        db.session.add(EntregaFolio(folio_id=folio.id, entregaId=enc.id, fechaEntrega=enc.fecha,
                                     centroId=centro.id, userId=operador.id))
     db.session.commit()
 
-    text = auth_client.get('/entregas/').get_data(as_text=True)
-    visibles = _marcadores_visibles(text, [str(n) for n in numeros])
+    text = auth_client.get(f'/entregas/?anioCert={Y}').get_data(as_text=True)
     assert 'page=2' in text, 'sin paginación en entregas'
-    assert len(visibles) == 25, f'page1 muestra {len(visibles)} de 30'
+    assert text.count('data-href="/entregas/') == 25
 
 
-def test_devoluciones_index_paginado(auth_client, app, tipo, centro, operador, folio_entregado):
-    from app.models.devolucion_folio import DevolucionFolio
-    numeros = list(range(13001, 13031))
-    for n in numeros:
-        folio = make_folio(tipo, anio=Y, numero=n, estado='entregado')
-        db.session.add(EntregaFolio(folio_id=folio.id, fechaEntrega=date(Y, 3, 1),
-                                    centroId=centro.id, userId=operador.id))
-        db.session.add(DevolucionFolio(folio_id=folio.id, fechaDevolucion=date(Y, 3, 2),
-                                       centroId=centro.id, userId=operador.id))
-        folio.estado = 'devuelto'
+def test_devoluciones_index_paginado(auth_client, app, tipo, centro, operador):
+    for n in range(13001, 13031):
+        folio = make_folio(tipo, anio=Y, numero=n, estado='devuelto')
+        enc = Devolucion(fecha=date(Y, 3, 2), centroId=centro.id, userId=operador.id)
+        db.session.add(enc)
+        db.session.flush()
+        db.session.add(DevolucionFolio(folio_id=folio.id, devolucionId=enc.id,
+                                       fechaDevolucion=enc.fecha, centroId=centro.id,
+                                       userId=operador.id))
     db.session.commit()
 
-    text = auth_client.get('/devoluciones/').get_data(as_text=True)
-    visibles = _marcadores_visibles(text, [str(n) for n in numeros])
+    text = auth_client.get(f'/devoluciones/?anioCert={Y}').get_data(as_text=True)
     assert 'page=2' in text, 'sin paginación en devoluciones'
-    assert len(visibles) == 25, f'page1 muestra {len(visibles)} de 30'
+    assert text.count('data-href="/devoluciones/') == 25
 
 
 def test_recepcion_index_paginado(admin_client, app, tipo, operador):

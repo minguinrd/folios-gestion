@@ -7,9 +7,19 @@ from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.recepcion_folio import RecepcionFolio
+from app.services.movimientos import agrupar_sin_encabezado
 from tests.conftest import make_folio, make_user, datos_recepcion
 
 Y = 2026
+
+
+def _enc(registro):
+    """Id del encabezado (entrega/devolución) del registro por folio: editar
+    es por encabezado. Los registros sembrados a mano se agrupan como en 0021."""
+    agrupar_sin_encabezado()
+    db.session.commit()
+    db.session.refresh(registro)
+    return registro.entregaId if isinstance(registro, EntregaFolio) else registro.devolucionId
 
 
 # ---------------------------------------------------------------- recepción
@@ -125,12 +135,12 @@ def test_edit_entrega_rechaza_otro_folio(auth_client, app, tipo, centro, operado
     libre = make_folio(tipo, anio=Y, numero=3002)
     db.session.commit()
 
-    resp = auth_client.post(f'/entregas/{entrega.id}/edit', data={
+    # Editar es por encabezado y no tiene campo folio: un folio_id en el POST se ignora.
+    resp = auth_client.post(f'/entregas/{_enc(entrega)}/edit', data={
         'folio_id': libre.id, 'fechaEntrega': '2026-01-01', 'centroId': centro.id,
     }, follow_redirects=True)
     assert resp.status_code == 200
-    assert 'Not a valid choice.' in resp.get_data(as_text=True), (
-        'el folio de otra entrega entró en choices de edición')
+    assert 'exitosamente' in resp.get_data(as_text=True)
 
     db.session.refresh(entrega)
     assert entrega.folio_id == entregado.id, 'la entrega se reasignó dejando huérfana la devolución'
@@ -143,11 +153,11 @@ def test_edit_entrega_folio_fijo_sin_busqueda(auth_client, app, tipo, centro, op
     db.session.add(entrega)
     db.session.commit()
 
-    html = auth_client.get(f'/entregas/{entrega.id}/edit').get_data(as_text=True)
+    html = auth_client.get(f'/entregas/{_enc(entrega)}/edit').get_data(as_text=True)
     assert 'folio-search' not in html, 'quedó el campo de búsqueda de folios'
     assert 'folios-disponibles' not in html, 'el edit sigue pidiendo folios a la API'
-    assert 'readonly' in html and f'value="Folio {folio.folio}"' in html, (
-        'el folio no aparece como texto de solo lectura')
+    assert 'name="folio_id"' not in html, 'editar la entrega no cambia folios'
+    assert 'Los cambios se aplican a' in html and '1 folio de la entrega' in html
 
 
 def test_edit_entrega_no_toca_estado_del_folio(auth_client, app, tipo, centro, operador):
@@ -161,7 +171,7 @@ def test_edit_entrega_no_toca_estado_del_folio(auth_client, app, tipo, centro, o
                                    centroId=centro.id, userId=operador.id))
     db.session.commit()
 
-    resp = auth_client.post(f'/entregas/{entrega.id}/edit', data={
+    resp = auth_client.post(f'/entregas/{_enc(entrega)}/edit', data={
         'folio_id': folio.id, 'fechaEntrega': '2026-01-15', 'centroId': centro.id,
     }, follow_redirects=True)
     assert resp.status_code == 200
@@ -182,7 +192,7 @@ def test_edit_entrega_muestra_centro_desactivado(auth_client, app, tipo, centro,
     centro.activo = False
     db.session.commit()
 
-    html = auth_client.get(f'/entregas/{entrega.id}/edit').get_data(as_text=True)
+    html = auth_client.get(f'/entregas/{_enc(entrega)}/edit').get_data(as_text=True)
     assert f'value="{centro.id}"' in html, (
         'el centro desactivado no figura en el select: el navegador enviaría '
         'la primera opción activa y la entrega se reasignaría sin aviso')
@@ -242,7 +252,7 @@ def test_edit_entrega_select_acotado(auth_client, app, tipo, centro, operador):
         make_folio(tipo, anio=Y, numero=n)
     db.session.commit()
 
-    html = auth_client.get(f'/entregas/{entrega.id}/edit').get_data(as_text=True)
+    html = auth_client.get(f'/entregas/{_enc(entrega)}/edit').get_data(as_text=True)
     opciones = html.count('<option')
     assert opciones < 40, f'{opciones} options en el select de edición'
 
@@ -262,7 +272,7 @@ def test_edit_devolucion_select_acotado(auth_client, app, tipo, centro, operador
         make_folio(tipo, anio=Y, numero=n, estado='entregado')
     db.session.commit()
 
-    html = auth_client.get(f'/devoluciones/{dev.id}/edit').get_data(as_text=True)
+    html = auth_client.get(f'/devoluciones/{_enc(dev)}/edit').get_data(as_text=True)
     opciones = html.count('<option')
     assert opciones < 40, f'{opciones} options en el select de edición'
 
@@ -284,20 +294,20 @@ def test_edit_devolucion_folio_fijo_sin_fetch(auth_client, app, tipo, centro, op
     """El folio sale como texto de solo lectura: sin búsqueda ni fetch por centro."""
     folio, dev = _devolucion_con_folio(auth_client, app, tipo, centro, operador)
 
-    html = auth_client.get(f'/devoluciones/{dev.id}/edit').get_data(as_text=True)
+    html = auth_client.get(f'/devoluciones/{_enc(dev)}/edit').get_data(as_text=True)
     assert 'folio-search' not in html, 'quedó el campo de búsqueda de folios'
     assert '/devoluciones/api/folios/' not in html, (
         'el edit sigue pidiendo folios a la API por centro')
-    assert 'readonly' in html and f'value="Folio {folio.folio}"' in html, (
-        'el folio no aparece como texto de solo lectura')
+    assert 'name="folio_id"' not in html, 'editar la devolución no cambia folios'
+    assert 'La fecha se aplica a' in html and '1 folio de la devolución' in html
 
 
 def test_edit_devolucion_no_toca_estado_del_folio(auth_client, app, tipo, centro, operador):
     """Editar fecha/centro no debe reescribir el estado del folio."""
     folio, dev = _devolucion_con_folio(auth_client, app, tipo, centro, operador)
 
-    resp = auth_client.post(f'/devoluciones/{dev.id}/edit', data={
-        'folio_id': dev.folio_id, 'fechaDevolucion': '2026-03-05', 'centroId': centro.id,
+    resp = auth_client.post(f'/devoluciones/{_enc(dev)}/edit', data={
+        'fechaDevolucion': '2026-03-05',
     }, follow_redirects=True)
     assert resp.status_code == 200
     assert 'exitosamente' in resp.get_data(as_text=True), (
@@ -310,7 +320,7 @@ def test_edit_devolucion_no_toca_estado_del_folio(auth_client, app, tipo, centro
 
 
 def test_edit_devolucion_rechaza_otro_folio(auth_client, app, tipo, centro, operador):
-    """La devolución no se reasigna a otro folio: choices solo lleva el actual."""
+    """La devolución no se reasigna a otro folio ni a otro centro desde editar."""
     from app.models.centro import Centro
 
     otro = Centro(name='Centro Ajeno', activo=True)
@@ -331,13 +341,13 @@ def test_edit_devolucion_rechaza_otro_folio(auth_client, app, tipo, centro, oper
                                 centroId=otro.id, userId=operador.id))
     db.session.commit()
 
-    resp = auth_client.post(f'/devoluciones/{dev.id}/edit', data={
-        'folio_id': ajeno.id, 'fechaDevolucion': '2026-02-01', 'centroId': centro.id,
+    # Sin campo folio ni centro: folio_id/centroId en el POST se ignoran.
+    resp = auth_client.post(f'/devoluciones/{_enc(dev)}/edit', data={
+        'folio_id': ajeno.id, 'fechaDevolucion': '2026-02-01', 'centroId': otro.id,
     }, follow_redirects=True)
 
     assert resp.status_code == 200
-    html = resp.get_data(as_text=True)
-    assert 'Not a valid choice.' in html, (
-        'el otro folio entró en choices de edición')
+    assert 'exitosamente' in resp.get_data(as_text=True)
+    assert dev.centroId == centro.id, 'la devolución cambió de centro'
     db.session.refresh(dev)
     assert dev.folio_id == mia.id, 'la devolución se reasignó a un folio ajeno'

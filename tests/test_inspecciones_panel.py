@@ -13,6 +13,7 @@ from app.models.permiso_usuario import PermisoUsuario
 from app.models.recepcion_folio import RecepcionFolio
 from app.services.inspecciones import (rangos_corruptos,
                                        formatear_rangos_corruptos)
+from app.services.movimientos import agrupar_sin_encabezado
 from tests.conftest import make_folio, make_user
 from tests.test_inspecciones import make_rango, hallazgos, make_cadena
 
@@ -26,6 +27,8 @@ def _entrega(tipo, centro, operador, numero=8000, rangoId=40):
     entrega = EntregaFolio(folio_id=folio.id, fechaEntrega=date(2026, 3, 1),
                            centroId=centro.id, userId=operador.id)
     db.session.add(entrega)
+    db.session.flush()
+    agrupar_sin_encabezado()  # editar es por encabezado
     db.session.commit()
     return entrega
 
@@ -33,7 +36,7 @@ def _entrega(tipo, centro, operador, numero=8000, rangoId=40):
 def test_entregas_edit_json_get_campos(admin_client, app, tipo, centro,
                                        operador):
     entrega = _entrega(tipo, centro, operador)
-    resp = admin_client.get(f'/entregas/{entrega.id}/edit', headers=JSON)
+    resp = admin_client.get(f'/entregas/{entrega.entregaId}/edit', headers=JSON)
     data = resp.get_json()
     assert data['ok'] is True
     assert 'name="fechaEntrega"' in data['campos_html']
@@ -44,20 +47,21 @@ def test_entregas_edit_json_post_ok(admin_client, app, tipo, centro,
                                     operador):
     entrega = _entrega(tipo, centro, operador, numero=8001, rangoId=41)
     resp = admin_client.post(
-        f'/entregas/{entrega.id}/edit', headers=JSON,
+        f'/entregas/{entrega.entregaId}/edit', headers=JSON,
         data={'folio_id': entrega.folio_id, 'fechaEntrega': '05/03/2026',
               'centroId': centro.id})
     assert resp.get_json() == {'ok': True}
     assert db.session.get(EntregaFolio, entrega.id).fechaEntrega == date(2026, 3, 5)
-    assert AuditLog.query.filter_by(accion='UPDATE', tabla='entrega_folios',
-                                    registro_id=entrega.id).count() == 1
+    # Se audita el encabezado (la edición abarca todos sus folios).
+    assert AuditLog.query.filter_by(accion='UPDATE', tabla='entregas',
+                                    registro_id=entrega.entregaId).count() == 1
 
 
 def test_entregas_edit_json_post_fecha_futura(admin_client, app, tipo, centro,
                                               operador):
     entrega = _entrega(tipo, centro, operador, numero=8002, rangoId=42)
     resp = admin_client.post(
-        f'/entregas/{entrega.id}/edit', headers=JSON,
+        f'/entregas/{entrega.entregaId}/edit', headers=JSON,
         data={'folio_id': entrega.folio_id, 'fechaEntrega': '01/01/2030',
               'centroId': centro.id})
     assert resp.status_code == 400
@@ -65,8 +69,7 @@ def test_entregas_edit_json_post_fecha_futura(admin_client, app, tipo, centro,
     assert data['ok'] is False and 'fechaEntrega' in data['errores']
     assert 'posterior a hoy' in data['errores']['fechaEntrega']
     assert db.session.get(EntregaFolio, entrega.id).fechaEntrega == date(2026, 3, 1)
-    assert AuditLog.query.filter_by(tabla='entrega_folios',
-                                    registro_id=entrega.id).count() == 0
+    assert AuditLog.query.filter_by(tabla='entregas', accion='UPDATE').count() == 0
 
 
 def test_entregas_edit_json_error_negocio(admin_client, app, tipo, centro,
@@ -81,12 +84,12 @@ def test_entregas_edit_json_error_negocio(admin_client, app, tipo, centro,
     db.session.commit()
     # El folio ya fue devuelto: mover su entrega a otro centro lo rechaza.
     resp = admin_client.post(
-        f'/entregas/{entrega.id}/edit', headers=JSON,
+        f'/entregas/{entrega.entregaId}/edit', headers=JSON,
         data={'folio_id': entrega.folio_id, 'fechaEntrega': '01/03/2026',
               'centroId': otro.id})
     assert resp.status_code == 400
     data = resp.get_json()
-    assert data['ok'] is False and 'ya fue devuelto' in data['error']
+    assert data['ok'] is False and 'ya devueltos' in data['error']
     assert 'errores' not in data
     assert db.session.get(EntregaFolio, entrega.id).centroId == centro.id
 
@@ -96,7 +99,7 @@ def test_entregas_edit_post_normal_no_es_json(admin_client, app, tipo, centro,
     # Sin Accept: application/json → flujo viejo intacto (redirect al índice).
     entrega = _entrega(tipo, centro, operador, numero=8004, rangoId=44)
     resp = admin_client.post(
-        f'/entregas/{entrega.id}/edit',
+        f'/entregas/{entrega.entregaId}/edit',
         data={'folio_id': entrega.folio_id, 'fechaEntrega': '05/03/2026',
               'centroId': centro.id})
     assert resp.status_code == 302
@@ -112,6 +115,8 @@ def _devolucion(tipo, centro, operador, numero=8100, rangoId=50):
                           fechaDevolucion=date(2026, 3, 10),
                           centroId=centro.id, userId=operador.id)
     db.session.add(dev)
+    db.session.flush()
+    agrupar_sin_encabezado()  # editar es por encabezado
     db.session.commit()
     return dev
 
@@ -119,7 +124,7 @@ def _devolucion(tipo, centro, operador, numero=8100, rangoId=50):
 def test_devoluciones_edit_json_get_campos(admin_client, app, tipo, centro,
                                            operador):
     dev = _devolucion(tipo, centro, operador)
-    data = admin_client.get(f'/devoluciones/{dev.id}/edit',
+    data = admin_client.get(f'/devoluciones/{dev.devolucionId}/edit',
                             headers=JSON).get_json()
     assert data['ok'] is True
     assert 'name="fechaDevolucion"' in data['campos_html']
@@ -130,20 +135,20 @@ def test_devoluciones_edit_json_post_ok(admin_client, app, tipo, centro,
                                         operador):
     dev = _devolucion(tipo, centro, operador, numero=8101, rangoId=51)
     resp = admin_client.post(
-        f'/devoluciones/{dev.id}/edit', headers=JSON,
+        f'/devoluciones/{dev.devolucionId}/edit', headers=JSON,
         data={'folio_id': dev.folio_id, 'fechaDevolucion': '05/03/2026',
               'centroId': centro.id})
     assert resp.get_json() == {'ok': True}
     assert db.session.get(DevolucionFolio, dev.id).fechaDevolucion == date(2026, 3, 5)
-    assert AuditLog.query.filter_by(accion='UPDATE', tabla='devolucion_folios',
-                                    registro_id=dev.id).count() == 1
+    assert AuditLog.query.filter_by(accion='UPDATE', tabla='devoluciones',
+                                    registro_id=dev.devolucionId).count() == 1
 
 
 def test_devoluciones_edit_json_post_fecha_futura(admin_client, app, tipo,
                                                   centro, operador):
     dev = _devolucion(tipo, centro, operador, numero=8102, rangoId=52)
     resp = admin_client.post(
-        f'/devoluciones/{dev.id}/edit', headers=JSON,
+        f'/devoluciones/{dev.devolucionId}/edit', headers=JSON,
         data={'folio_id': dev.folio_id, 'fechaDevolucion': '01/01/2030',
               'centroId': centro.id})
     assert resp.status_code == 400
@@ -288,7 +293,7 @@ def test_detalle_link_plano_sin_permiso_de_edicion(app, client, tipo, centro,
                                                    operador):
     make_cadena(tipo, centro, operador, numero=9100, rangoId=90,
                 fecha_rec=date(2026, 3, 10), fecha_ent=date(2026, 3, 1))
-    entrega_id = db.session.query(EntregaFolio).one().id
+    entrega_id = db.session.query(EntregaFolio).one().entregaId
     lector = make_user('lector_panel', 'lectura')
     db.session.add(PermisoUsuario(user_id=lector.id,
                                   permiso='inspecciones.ver'))
@@ -306,7 +311,7 @@ def test_detalle_devolucion_antes_entrega_doble_control(admin_client, app,
                                                         operador):
     folio = make_cadena(tipo, centro, operador, numero=9200, rangoId=91,
                         fecha_ent=date(2026, 3, 10), fecha_dev=date(2026, 3, 1))
-    entrega_id = db.session.query(EntregaFolio).one().id
+    entrega_id = db.session.query(EntregaFolio).one().entregaId
     html = admin_client.get('/inspecciones/devolucion-antes-entrega') \
         .get_data(as_text=True)
     assert f'data-url="/entregas/{entrega_id}/edit"' in html, 'sin panel de entrega'
@@ -321,7 +326,7 @@ def test_detalle_doble_control_permiso_parcial(app, client, tipo, centro,
     # devoluciones.gestionar otorgado, entregas.gestionar NO: 1 panel + link plano.
     make_cadena(tipo, centro, operador, numero=9300, rangoId=92,
                 fecha_ent=date(2026, 3, 10), fecha_dev=date(2026, 3, 1))
-    entrega_id = db.session.query(EntregaFolio).one().id
+    entrega_id = db.session.query(EntregaFolio).one().entregaId
     lector = make_user('lector_doble', 'lectura')
     db.session.add(PermisoUsuario(user_id=lector.id,
                                   permiso='inspecciones.ver'))
