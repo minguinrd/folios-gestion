@@ -4,15 +4,6 @@
 
 Folios de gestión — certificate folio tracking system for Dirección Provincial de Salud Santiago 1. Spanish-language UI.
 
-## Stack
-
-- **Backend:** Flask 3 + SQLAlchemy + Flask-Login + Flask-WTF (CSRF) + Flask-Limiter
-- **DB:** MariaDB 11.4 via PyMySQL
-- **Frontend:** Jinja2 + Bootstrap 5 + jQuery + SweetAlert2
-- **PDF:** WeasyPrint (requires pango/cairo libs, see Dockerfile)
-- **Excel:** openpyxl
-- **Deploy:** Docker + Gunicorn (4 workers, 120s timeout) on port 8089 + Redis (rate limits compartidos, sin puerto expuesto)
-
 ## Commands
 
 ```bash
@@ -45,57 +36,15 @@ FLASK_APP=run.py venv/bin/flask db check                # esquema == modelos
 
 Test suite exists (`tests/`, pytest; `requirements-dev.txt` incluye `requirements.txt`). No linter, formatter, or typecheck commands exist in this repo. Python 3.11 (`.python-version`, igual que el Dockerfile): un venv de otra versión del sistema se rompe al actualizar Python (`No module named 'encodings'`) → recrearlo con `uv venv -p 3.11 venv`.
 
-Release de la imagen: `scripts/publicar_imagen.sh` (exige árbol limpio, HEAD == origin, VERSION citado en README/compose deploy/descripción Hub y tag inexistente en Hub; build + push `:<VERSION>`/`:latest` + descripción vía `scripts/dockerhub_descripcion.py [--dry-run]`). Descripciones públicas: los textos cortos de Docker Hub (≤100 caracteres) y del «About» de GitHub salen de **un solo archivo**, `scripts/descripciones.py` (cambiar ahí cuando el sistema gane/pierda un módulo). `publicar_imagen.sh` exige la entrada «Novedades de <VERSION>» en `docker-hub-description.md`, sube la descripción larga de Hub (`scripts/dockerhub_descripcion.py`) y luego actualiza GitHub (`scripts/github_descripcion.py`, vía `gh`; ambos aceptan `--dry-run`). `tests/test_scripts.py::test_la_documentacion_publica_sigue_a_VERSION` falla si se sube `VERSION` sin tocar README, compose de deploy, descripción de Hub o `docs/despliegue.md`. `tests/test_readme.py` exige que el README (la portada de GitHub, que se actualiza con cada push) liste toda migración nueva (`migrations/versions`), apunte el `flask db stamp` de `init_db` a la última revisión y documente cada blueprint con prefijo en la tabla de Módulos: una migración o módulo nuevo sin README rompe los tests. No subir la descripción de Hub antes de publicar la imagen: citaría un tag que aún no existe.
-
-Credenciales Hub: entorno (`DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN`) o, si faltan, `~/.config/folios-gestion/dockerhub.env` (fuera del repo, exige chmod 600; otra ruta con `DOCKERHUB_ENV_FILE`); nunca de `~/.docker/config.json`.
+Release: skill `release` (`.claude/skills/release/SKILL.md`: `scripts/publicar_imagen.sh`, descripciones, credenciales Hub, `pip-audit` antes de cada release). No subir la descripción de Hub antes de publicar la imagen: citaría un tag que aún no existe.
 
 Producción (`debsrv`, `~/Docker/dpss1_folios`): **el mantenedor la actualiza a mano; el agente no la toca**. Ni conectarse, ni probar el acceso por SSH, ni ejecutar nada allí. Un release termina cuando la imagen y las descripciones están publicadas y verificadas; los pasos para el servidor (respaldo, `curl` del compose, `pull` + `up -d`) se le dan al mantenedor solo si los pide.
-
-Dependencias: `venv/bin/pip-audit -r requirements.txt` (en `requirements-dev.txt`) antes de cada release — las versiones están fijadas y los CVE no llegan solos.
 
 ## Environment
 
 Requires `.env` (copy from `.env.example`). Critical vars:
 - `SECRET_KEY` — app refuses to start without it. Generate with: `python -c "import secrets; print(secrets.token_hex(32))"`
 - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
-
-## Architecture
-
-```
-app/
-  __init__.py      # create_app(), registers all blueprints, error handlers, /health endpoint
-  config.py        # Config loads .env via dotenv; DevelopmentConfig adds DEBUG=True
-  extensions.py    # db, login_manager, migrate, csrf, limiter singletons
-  models/          # SQLAlchemy models (Usuario, Centro, TipoCertificado, Folio, etc.)
-  services/        # lógica transversal: audit.py (log_audit), queries.py (get_or_404), excel.py
-  decorators.py    # edit_required (permisos de edición por ruta)
-  utils.py         # utcnow() para defaults de columnas DateTime
-  auth/            # /auth/login, /auth/logout
-  dashboard/       # /dashboard (KPIs + chart APIs)
-  recepcion/       # /recepcion — register folio ranges + PDF/Excel export
-  folios/          # /folios — list/manage individual folios
-  defunciones/     # /defunciones — edad + pregunta 14 de folios de tipos con captura (captura rápida, import, listado/exports)
-  entregas/        # /entregas — assign folios to health centers
-  devoluciones/    # /devoluciones — record returns
-  reportes/        # /reportes — PDF/Excel export
-  escaneos/        # /escaneos — subida de folios escaneados JPG
-  usuarios/        # /usuarios — user CRUD
-  centros/         # /centros — health center CRUD + list PDF/Excel export + xlsx import
-  certificados/    # /certificados — certificate type CRUD
-  auditoria/       # /auditoria — audit log
-  permisos/        # /permisos — permisos granulares por usuario (admin)
-  marca/           # /marca — marca de la app: nombre, subtítulo, logo, favicon (admin)
-  temas/           # /temas — pestañas Colores (paleta) y Fuentes (familia + tamaño del texto), admin; catálogos en services/temas.py
-  backup/          # /backup — copias de respaldo y restauración (admin)
-  inspecciones/    # /inspecciones — panel de inconsistencias (services/inspecciones.py)
-  sincronizacion/  # /sincronizacion — sync folios → Google Sheets (services/gsheets.py; pestaña de folios + pestaña «BIRMM» con lo capturado, mismo `_upsert`)
-  pwa/             # /manifest.webmanifest + /sw.js (app instalable Android/iOS)
-  main/            # `/` redirects to dashboard
-migrar_al_arrancar.py  # entrypoint Docker: flask db upgrade antes de gunicorn
-run_worker.py      # servicio compose `sync-worker` (APScheduler, tick 1 min, latido para healthcheck_worker.py)
-  templates/       # Jinja2 templates (shared across blueprints)
-  static/          # CSS/JS/images
-```
 
 ## Conventions
 
