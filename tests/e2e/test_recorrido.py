@@ -445,7 +445,7 @@ def test_clic_en_la_fila_abre_el_detalle(pagina, base_url, ruta, titulo):
 
 def test_editar_entrega_completa(pagina, base_url):
     """Editar la entrega 1100–1109: los rangos llegan precargados, un rango que
-    se cruza con otra entrega lo avisa, quitar folios advierte y la confirmación
+    se cruza con otra entrega no deja guardar (folios y centro), quitar folios advierte y la confirmación
     resume lo que cambia."""
     pagina.goto(f'{base_url}/entregas/?anioCert=&busqueda=1105')
     destino = pagina.locator('tr[data-href^="/entregas/"]').first.get_attribute('data-href')
@@ -462,7 +462,9 @@ def test_editar_entrega_completa(pagina, base_url):
     fila2 = _fila(pagina, 1)
     fila2.locator('[data-campo=desde]').fill('1027')
     fila2.locator('[data-campo=hasta]').fill('1031')
-    expect(fila2.locator('[data-campo=mensaje]')).to_contain_text('3 ya están en otra entrega (#')
+    expect(fila2.locator('[data-campo=mensaje]')).to_contain_text('3 folios se cruzan con otra entrega — #')
+    expect(fila2.locator('[data-campo=mensaje]')).to_contain_text('(Hospital Central): 1027–1029')
+    expect(pagina.locator('[data-factura-registrar]')).to_be_disabled()
     fila2.locator('[data-campo=desde]').fill('1110')
     fila2.locator('[data-campo=hasta]').fill('1111')
     expect(fila2.locator('[data-campo=mensaje]')).to_have_text('2 de 2 disponibles')

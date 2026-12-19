@@ -10,10 +10,11 @@ Excepción: devolver en blanco (`liberar_en_blanco`) mueve la entrega a
 `devuelto_vacio`, que se puede entregar otra vez como uno `disponible`.
 """
 
+import json
 from datetime import date
 from itertools import groupby
 
-from sqlalchemy import func, text
+from sqlalchemy import and_, func, or_, text
 from sqlalchemy.orm import selectinload
 
 from app.extensions import db
@@ -537,14 +538,76 @@ def candidatos_edicion(modelo, encabezado, tipo_id, anio):
                'folio': f.folio, 'anio': f.anioCert, 'tipo': f.tipoCert_id,
                'tipo_nombre': f.tipo_cert.name}
               for f in sorted(folios.values(), key=lambda f: (f.folio, f.id))]
-    ocupados = db.session.query(Folio.folio, columna_fk).join(
-        modelo, modelo.folio_id == Folio.id).filter(
-        Folio.tipoCert_id == tipo_id, Folio.anioCert == anio,
-        columna_fk != encabezado.id, columna_fk.isnot(None)).all()
-    return libres, [{'folio': n, 'encabezado': e} for n, e in ocupados]
+    ocupados = conflictos(modelo, encabezado, rangos=[
+        {'tipo': tipo_id, 'anio': anio, 'desde': 0, 'hasta': 2**31 - 1}])
+    return libres, [{'folio': c[0], 'encabezado': c[1], 'centro': c[2]} for c in ocupados]
 
 
-def editar_folios(*, modelo, encabezado, folio_ids, actor, log_audit):
+MAX_RANGOS_EDICION = 50
+
+
+def leer_rangos(texto):
+    """JSON [{tipo, anio, desde, hasta}] que manda el editor de folios → lista
+    validada. Ausente → [] (sin JS solo viajan los ids). Lanza ErrorEdicion."""
+    if not texto:
+        return []
+    try:
+        datos = json.loads(texto)
+        rangos = [{k: int(r[k]) for k in ('tipo', 'anio', 'desde', 'hasta')} for r in datos]
+    except (ValueError, TypeError, KeyError):
+        raise ErrorEdicion('Los rangos enviados no son válidos. Refresque la página.')
+    if len(rangos) > MAX_RANGOS_EDICION or any(r['hasta'] < r['desde'] for r in rangos):
+        raise ErrorEdicion('Los rangos enviados no son válidos. Refresque la página.')
+    return rangos
+
+
+def conflictos(modelo, encabezado, *, rangos=(), folio_ids=()):
+    """Folios de los rangos/ids que están en OTRO encabezado del mismo modelo
+    (la superposición): [(número, encabezado_id, centro, tipo, año)]."""
+    columna_fk = getattr(modelo, ENCABEZADOS[modelo][1])
+    condiciones = [and_(Folio.tipoCert_id == r['tipo'], Folio.anioCert == r['anio'],
+                        Folio.folio.between(r['desde'], r['hasta'])) for r in rangos]
+    if folio_ids:
+        condiciones.append(Folio.id.in_(list(folio_ids)))
+    if not condiciones:
+        return []
+    return db.session.query(
+        Folio.folio, columna_fk, Centro.name, TipoCertificado.name, Folio.anioCert
+    ).join(modelo, modelo.folio_id == Folio.id
+    ).join(Centro, Centro.id == modelo.centroId
+    ).join(TipoCertificado, TipoCertificado.id == Folio.tipoCert_id
+    ).filter(or_(*condiciones),
+             or_(columna_fk != encabezado.id, columna_fk.is_(None))
+    ).order_by(columna_fk, Folio.folio).all()
+
+
+def _tramos(numeros):
+    """[1027, 1028, 1029, 1031] → '1027–1029, 1031'."""
+    salida = []
+    for n in sorted(set(numeros)):
+        if salida and n == salida[-1][1] + 1:
+            salida[-1][1] = n
+        else:
+            salida.append([n, n])
+    return ', '.join(f'{a}–{b}' if b > a else str(a) for a, b in salida)
+
+
+def msg_conflictos(es_entrega, filas):
+    """Error que nombra los folios y centros con los que se cruza la edición."""
+    nombre = 'entrega' if es_entrega else 'devolución'
+    grupos = {}
+    for numero, enc, centro, tipo, anio in filas:
+        grupos.setdefault((enc, centro, tipo, anio), []).append(numero)
+    detalle = '; '.join(
+        f'{nombre} {"#" + str(enc) if enc else "sin número"} ({centro}): {tipo} {anio} {_tramos(nums)}'
+        for (enc, centro, tipo, anio), nums in grupos.items())
+    n = len({(f[0], f[3], f[4]) for f in filas})
+    return (f'No se guardó: {n} {"folio se cruza" if n == 1 else "folios se cruzan"} con '
+            f'{("otra " + nombre) if len(grupos) == 1 else ("otras entregas" if es_entrega else "otras devoluciones")} '
+            f'— {detalle}. Quite esos folios de los renglones.')
+
+
+def editar_folios(*, modelo, encabezado, folio_ids, actor, log_audit, rangos=()):
     """Deja en `encabezado` exactamente los folios `folio_ids`. Todo o nada.
 
     Quitar: el registro se borra y el folio vuelve atrás (entrega → disponible
@@ -552,7 +615,9 @@ def editar_folios(*, modelo, encabezado, folio_ids, actor, log_audit):
     entregado). No se quita un folio de entrega ya devuelto (antes hay que
     anular su devolución) ni uno que ya no esté en el estado del movimiento.
     Agregar: como crear_movimiento, con fecha/centro/recibió del encabezado;
-    un folio en otro encabezado (superposición) se rechaza nombrándolo.
+    si un folio de `rangos` (lo que el usuario escribió) o de los agregados
+    está en otro encabezado (superposición), no se guarda nada y el error
+    nombra los folios y sus centros (msg_conflictos).
     Lanza ErrorEdicion; no hace commit. Devuelve (agregados, quitados).
     """
     es_entrega = modelo is EntregaFolio
@@ -565,6 +630,9 @@ def editar_folios(*, modelo, encabezado, folio_ids, actor, log_audit):
                            + ('.' if es_entrega else '; para deshacerla entera use «Anular».'))
     quitar = set(actuales) - nuevos
     agregar = nuevos - set(actuales)
+    cruces = conflictos(modelo, encabezado, rangos=rangos, folio_ids=agregar)
+    if cruces:
+        raise ErrorEdicion(msg_conflictos(es_entrega, cruces))
     # FOR UPDATE: un cambio de estado concurrente no se cuela entre la
     # validación y la escritura (SQLite lo ignora).
     folios = {f.id: f for f in db.session.query(Folio).filter(
@@ -592,13 +660,9 @@ def editar_folios(*, modelo, encabezado, folio_ids, actor, log_audit):
         ajenos = [f for i in agregar if (f := folios[i]).estado != 'entregado'
                   or f.entrega is None or f.entrega.centroId != encabezado.centroId]
     if ajenos:
-        otros = sorted({getattr(r, fk) for f in ajenos
-                        if (r := f.entrega if es_entrega else f.devolucion) and getattr(r, fk)})
-        donde = (f' (están en {"la entrega" if es_entrega else "la devolución"} '
-                 + ', '.join(f'#{n}' for n in otros) + ')') if otros else ''
         raise ErrorEdicion(f'{len(ajenos)} {"folio" if len(ajenos) == 1 else "folios"} '
-                           f'ya no se pueden agregar{donde}: {_muestra(f.folio for f in ajenos)}. '
-                           'Refresque la página.')
+                           f'ya no se pueden agregar (cambiaron de estado): '
+                           f'{_muestra(f.folio for f in ajenos)}. Refresque la página.')
     if not es_entrega:
         antes = entregados_despues_de(agregar, encabezado.fecha)
         if antes:

@@ -211,7 +211,8 @@ def edit(id):
                 r.fechaDevolucion = devolucion.fecha
             agregados, quitados = mov.editar_folios(
                 modelo=DevolucionFolio, encabezado=devolucion, folio_ids=folio_ids,
-                actor=current_user, log_audit=log_audit) if edita_folios else (0, 0)
+                actor=current_user, log_audit=log_audit,
+                rangos=mov.leer_rangos(request.form.get('rangos'))) if edita_folios else (0, 0)
             db.session.flush()
             final = mov.registros_de(DevolucionFolio, id)
             log_audit(current_user.id, 'UPDATE', 'devoluciones', devolucion.id,

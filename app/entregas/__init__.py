@@ -347,7 +347,8 @@ def edit(id):
                     r.centroId = entrega.centroId
             agregados, quitados = mov.editar_folios(
                 modelo=EntregaFolio, encabezado=entrega, folio_ids=folio_ids,
-                actor=current_user, log_audit=log_audit) if edita_folios else (0, 0)
+                actor=current_user, log_audit=log_audit,
+                rangos=mov.leer_rangos(request.form.get('rangos'))) if edita_folios else (0, 0)
             db.session.flush()
             final = mov.registros_de(EntregaFolio, id)
             log_audit(current_user.id, 'UPDATE', 'entregas', entrega.id, datos_anteriores,

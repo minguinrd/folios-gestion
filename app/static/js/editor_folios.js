@@ -1,6 +1,6 @@
 // Editor de folios de una entrega/devolución (components/editor_folios.html).
 // Valida cada renglón contra /<id>/api/folios (los que el encabezado puede
-// tener) y avisa los folios del rango que ya están en otro encabezado. Arma
+// tener); un rango con folios de otro encabezado es un error del renglón. Arma
 // la confirmación con lo que cambia: agregados y quitados. Solo textContent.
 (function () {
     'use strict';
@@ -39,14 +39,31 @@
             return o.folio >= fila.desde && o.folio <= fila.hasta;
         });
         if (choques.length) {
-            const en = Array.from(new Set(choques.map(function (o) { return o.encabezado; })))
-                .sort(function (a, b) { return a - b; })
-                .map(function (n) { return '#' + n; }).join(', ');
-            r.mensaje = r.mensaje.replace(/\.$/, '') + '; ' + choques.length
-                + (choques.length === 1 ? ' ya está' : ' ya están') + ' en otra ' + d.nombre
-                + ' (' + en + '): no se ' + (choques.length === 1 ? 'toma' : 'toman');
+            // Superposición: el renglón queda inválido (no deja guardar) y nombra
+            // los folios y el centro de cada entrega/devolución con que choca.
+            const grupos = new Map();
+            choques.forEach(function (o) {
+                const clave = o.encabezado + '|' + o.centro;
+                if (!grupos.has(clave)) grupos.set(clave, {enc: o.encabezado, centro: o.centro, nums: []});
+                grupos.get(clave).nums.push(o.folio);
+            });
+            const detalle = Array.from(grupos.values()).map(function (g) {
+                return (g.enc ? '#' + g.enc : 'sin número') + ' (' + g.centro + '): ' + tramos(g.nums);
+            }).join('; ');
+            return {ok: false, cantidad: 0, mensaje: (choques.length === 1 ? '1 folio se cruza' : choques.length + ' folios se cruzan')
+                + ' con otra ' + d.nombre + ' — ' + detalle + '. Quítelos del rango para poder guardar.'};
         }
         return r;
+    }
+
+    // [1027, 1028, 1029, 1031] → '1027–1029, 1031'
+    function tramos(nums) {
+        const out = [];
+        nums.slice().sort(function (a, b) { return a - b; }).forEach(function (n) {
+            const t = out[out.length - 1];
+            if (t && n === t[1] + 1) t[1] = n; else if (!t || n !== t[1]) out.push([n, n]);
+        });
+        return out.map(function (t) { return t[1] > t[0] ? t[0] + '–' + t[1] : String(t[0]); }).join(', ');
     }
 
     function muestra(nums) {
@@ -62,6 +79,9 @@
 
     function alCambiar(resumen) {
         FacturaItems.llenarSelect(select, resumen.ids, base.itemDe);
+        document.getElementById('editor-rangos').value = JSON.stringify(resumen.filas
+            .filter(function (x) { return x.tipo && x.anio && x.desde !== null && x.hasta !== null; })
+            .map(function (x) { return {tipo: x.tipo, anio: x.anio, desde: x.desde, hasta: x.hasta}; }));
         const nuevos = new Set(resumen.ids);
         const quitados = originales.filter(function (o) { return !nuevos.has(o.id); });
         const agregados = resumen.ids.filter(function (id) { return !idsOriginales.has(id); }).length;

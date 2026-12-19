@@ -1,7 +1,8 @@
 {#- Editor de los folios de una entrega/devolución existente (static/js/editor_folios.js):
     la tabla de factura_items precargada con sus rangos actuales. Envía
-    folio_ids (select oculto, precargado: sin JS se conservan los folios) y
-    editar_folios=1. Los folios en otro encabezado se avisan y no se toman. -#}
+    folio_ids (select oculto, precargado: sin JS se conservan los folios),
+    rangos (JSON de los renglones: el servidor revisa cruces) y editar_folios=1.
+    Un renglón que se cruza con otro encabezado no deja guardar. -#}
 {% from 'components/factura_items.html' import factura_items %}
 {% macro editor_folios(url_api, nombre, adjetivo, vuelven, fijo_texto, tipos, anios, anio_defecto, filas, originales) %}
 <div class="card border-0 shadow-sm mb-3" data-editor-folios
@@ -13,11 +14,13 @@
     <div class="card-body">
         <p class="text-muted small mb-2">
             Agregue, cambie o quite renglones. Los folios que salgan de la {{ nombre }} vuelven a estar
-            {{ vuelven }}; los que ya están en otra {{ nombre }} no se toman (el renglón lo indica).
+            {{ vuelven }}. Un renglón con folios de otra {{ nombre }} no deja guardar: el renglón
+            indica cuáles y de qué centro.
         </p>
         <div id="editor-aviso" class="alert py-2 small" role="status" aria-live="polite" hidden></div>
         {{ factura_items(tipos, anios, anio_defecto, none, filas) }}
         <input type="hidden" name="editar_folios" value="1">
+        <input type="hidden" name="rangos" id="editor-rangos">
         <select name="folio_ids" id="folio-select" multiple hidden data-sin-listbox aria-hidden="true">
             {% for o in originales %}
             <option value="{{ o.id }}" selected data-folio="{{ o.folio }}" data-anio="{{ o.anio }}" data-tipo="{{ o.tipo_nombre }}">Folio {{ o.folio }}</option>

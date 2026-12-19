@@ -1,5 +1,8 @@
 """Editar la entrega/devolución completa: además del encabezado, agregar y
-quitar folios. Los folios en otro encabezado (superposición) no se toman."""
+quitar folios. Un folio en otro encabezado (superposición) hace que no se
+guarde nada y el error nombra los folios y sus centros."""
+import json
+
 from app.extensions import db
 from app.models.devolucion import Devolucion
 from app.models.devolucion_folio import DevolucionFolio
@@ -44,20 +47,44 @@ def test_agrega_y_quita_folios_de_la_entrega(auth_client, tipo, centro):
     assert _estado(a) == 'disponible' and _estado(c) == 'entregado'
 
 
-def test_no_toma_folios_de_otra_entrega(auth_client, tipo, centro):
+def test_cruce_con_otra_entrega_no_guarda_y_nombra_folios_y_centro(auth_client, tipo, centro):
     a, b = _folios(tipo, 100, 101)
     primera = _entregar(auth_client, centro, [a])
     segunda = _entregar(auth_client, centro, [b])
 
-    html = _editar_entrega(auth_client, primera, [a, b]).get_data(as_text=True)
-    assert f'están en la entrega #{segunda.id}' in html
-    assert db.session.get(EntregaFolio, EntregaFolio.query.filter_by(folio_id=b.id).one().id) \
-        .entregaId == segunda.id
+    html = _editar_entrega(auth_client, primera, [a, b],
+                           fechaEntrega='2026-09-03').get_data(as_text=True)
+    assert 'No se guardó: 1 folio se cruza con otra entrega' in html
+    assert f'entrega #{segunda.id} ({centro.name}): {tipo.name} 2026 101' in html
+    assert EntregaFolio.query.filter_by(folio_id=b.id).one().entregaId == segunda.id
+    db.session.refresh(primera)
+    assert primera.fecha.isoformat() == '2026-09-01', 'tampoco cambia el encabezado'
 
-    # La API del editor avisa la superposición antes de enviar.
+    # La API del editor avisa la superposición (con el centro) antes de enviar.
     datos = auth_client.get(f'/entregas/{primera.id}/api/folios?tipo={tipo.id}&anio=2026').get_json()
     assert [i['folio'] for i in datos['libres']] == [100]
-    assert datos['ocupados'] == [{'folio': 101, 'encabezado': segunda.id}]
+    assert datos['ocupados'] == [{'folio': 101, 'encabezado': segunda.id, 'centro': centro.name}]
+
+
+def test_un_rango_que_cruza_bloquea_aunque_sus_ids_no_viajen(auth_client, tipo, centro):
+    """El JS manda solo los ids libres; los rangos escritos revelan el cruce."""
+    a, b, c = _folios(tipo, 100, 101, 102)
+    primera = _entregar(auth_client, centro, [a])
+    segunda = _entregar(auth_client, centro, [b])
+    rangos = [{'tipo': tipo.id, 'anio': 2026, 'desde': 100, 'hasta': 102}]
+
+    html = _editar_entrega(auth_client, primera, [a, c],
+                           rangos=json.dumps(rangos)).get_data(as_text=True)
+    assert f'entrega #{segunda.id} ({centro.name})' in html
+    assert EntregaFolio.query.filter_by(entregaId=primera.id).count() == 1
+    assert _estado(c) == 'disponible'
+
+
+def test_rangos_invalidos_se_rechazan(auth_client, tipo, centro):
+    (a,) = _folios(tipo, 100)
+    entrega = _entregar(auth_client, centro, [a])
+    html = _editar_entrega(auth_client, entrega, [a], rangos='[{"tipo": "x"}]').get_data(as_text=True)
+    assert 'rangos enviados no son válidos' in html
 
 
 def test_no_quita_un_folio_ya_devuelto(auth_client, tipo, centro):
@@ -113,5 +140,6 @@ def test_devolucion_no_toma_folios_de_otra_devolucion(auth_client, tipo, centro)
     html = auth_client.post(f'/devoluciones/{primera.id}/edit', data={
         'fechaDevolucion': '2026-09-10', 'editar_folios': '1',
         'folio_ids': [a.id, b.id]}, follow_redirects=True).get_data(as_text=True)
-    assert f'están en la devolución #{segunda.id}' in html
+    assert 'No se guardó: 1 folio se cruza con otra devolución' in html
+    assert f'devolución #{segunda.id} ({centro.name}): {tipo.name} 2026 101' in html
     assert DevolucionFolio.query.filter_by(devolucionId=primera.id).count() == 1
