@@ -3,7 +3,7 @@
 Ambos blueprints hacen lo mismo con estados espejo: entregar pasa
 `disponible -> entregado` y devolver `entregado -> devuelto`. Centralizar aquí
 choices y consultas de API evita que un cambio llegue a uno y no al otro.
-Ningún edit cambia de folio: los estados solo los tocan la creación.
+Editar un encabezado puede agregar o quitar folios (`editar_folios`).
 
 Excepción: devolver en blanco (`liberar_en_blanco`) mueve la entrega a
 `devolucion_vacia_folios` (historial del detalle del folio) y deja el folio
@@ -26,7 +26,7 @@ from app.models.entrega_folio import EntregaFolio
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.services.import_excel import COLUMNA_USUARIO, a_entero, a_fecha
-from app.services.queries import numero_contiene, resolver_usuario_nombre
+from app.services.queries import anios_con_folios, numero_contiene, resolver_usuario_nombre
 
 
 # Tope de <option> que se piden de una vez a /entregas/api/folios-disponibles.
@@ -456,8 +456,8 @@ def rangos(folios):
                 ultimo['hasta'] = f.folio
                 ultimo['cantidad'] += 1
             else:
-                salida.append({'tipo': tipo, 'anio': anio, 'desde': f.folio,
-                               'hasta': f.folio, 'cantidad': 1})
+                salida.append({'tipo': tipo, 'tipo_id': f.tipoCert_id, 'anio': anio,
+                               'desde': f.folio, 'hasta': f.folio, 'cantidad': 1})
     return salida
 
 
@@ -503,3 +503,159 @@ def registros_de(modelo, encabezado_id):
         selectinload(modelo.centro),
     ).all()
     return sorted(registros, key=lambda r: (r.folio.tipo_cert.name, r.folio.anioCert, r.folio.folio))
+
+
+class ErrorEdicion(Exception):
+    """Cambio de folios de una entrega/devolución que no puede aplicarse."""
+
+
+def _muestra(numeros, tope=10):
+    numeros = sorted(numeros)
+    return ', '.join(map(str, numeros[:tope])) + (' …' if len(numeros) > tope else '')
+
+
+def candidatos_edicion(modelo, encabezado, tipo_id, anio):
+    """Para el editor de folios de una entrega/devolución: (libres, ocupados).
+
+    libres: los folios del tipo/año que el encabezado puede tener (los suyos
+    + disponibles no nulos para una entrega; + pendientes de su centro para
+    una devolución). ocupados: [{folio, encabezado}] de los que ya están en
+    OTRO encabezado del mismo modelo (la superposición que se avisa).
+    """
+    clase, fk = ENCABEZADOS[modelo]
+    columna_fk = getattr(modelo, fk)
+    base = Folio.query.options(selectinload(Folio.tipo_cert)).filter(
+        Folio.tipoCert_id == tipo_id, Folio.anioCert == anio)
+    propios = base.join(modelo, modelo.folio_id == Folio.id).filter(columna_fk == encabezado.id)
+    if modelo is EntregaFolio:
+        otros = base.filter(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo.is_(False))
+    else:
+        otros = base.join(EntregaFolio, EntregaFolio.folio_id == Folio.id).filter(
+            EntregaFolio.centroId == encabezado.centroId, Folio.estado == 'entregado')
+    folios = {f.id: f for f in [*propios, *otros]}
+    libres = [{'id': f.id, 'texto': f'Folio {f.folio} - {f.tipo_cert.name}',
+               'folio': f.folio, 'anio': f.anioCert, 'tipo': f.tipoCert_id,
+               'tipo_nombre': f.tipo_cert.name}
+              for f in sorted(folios.values(), key=lambda f: (f.folio, f.id))]
+    ocupados = db.session.query(Folio.folio, columna_fk).join(
+        modelo, modelo.folio_id == Folio.id).filter(
+        Folio.tipoCert_id == tipo_id, Folio.anioCert == anio,
+        columna_fk != encabezado.id, columna_fk.isnot(None)).all()
+    return libres, [{'folio': n, 'encabezado': e} for n, e in ocupados]
+
+
+def editar_folios(*, modelo, encabezado, folio_ids, actor, log_audit):
+    """Deja en `encabezado` exactamente los folios `folio_ids`. Todo o nada.
+
+    Quitar: el registro se borra y el folio vuelve atrás (entrega → disponible
+    o devuelto vacío si ya tuvo una devolución en blanco; devolución →
+    entregado). No se quita un folio de entrega ya devuelto (antes hay que
+    anular su devolución) ni uno que ya no esté en el estado del movimiento.
+    Agregar: como crear_movimiento, con fecha/centro/recibió del encabezado;
+    un folio en otro encabezado (superposición) se rechaza nombrándolo.
+    Lanza ErrorEdicion; no hace commit. Devuelve (agregados, quitados).
+    """
+    es_entrega = modelo is EntregaFolio
+    fk = ENCABEZADOS[modelo][1]
+    actuales = {r.folio_id: r for r in registros_de(modelo, encabezado.id)}
+    nuevos = set(folio_ids)
+    if not nuevos:
+        raise ErrorEdicion('La ' + ('entrega' if es_entrega else 'devolución')
+                           + ' debe quedar con al menos un folio'
+                           + ('.' if es_entrega else '; para deshacerla entera use «Anular».'))
+    quitar = set(actuales) - nuevos
+    agregar = nuevos - set(actuales)
+    # FOR UPDATE: un cambio de estado concurrente no se cuela entre la
+    # validación y la escritura (SQLite lo ignora).
+    folios = {f.id: f for f in db.session.query(Folio).filter(
+        Folio.id.in_(quitar | agregar)).with_for_update()} if quitar | agregar else {}
+
+    if es_entrega:
+        bloqueados = [folios[i].folio for i in quitar
+                      if folios[i].estado != 'entregado' or folios[i].devolucion]
+        motivo = ('ya fueron devueltos o cambiaron de estado: anule antes su '
+                  'devolución para quitarlos')
+    else:
+        bloqueados = [folios[i].folio for i in quitar if folios[i].estado != 'devuelto']
+        motivo = 'ya no están devueltos'
+    if bloqueados:
+        raise ErrorEdicion(f'No se pueden quitar {len(bloqueados)} '
+                           f'{"folio" if len(bloqueados) == 1 else "folios"} que {motivo} '
+                           f'({_muestra(bloqueados)}).')
+
+    faltan = [i for i in agregar if i not in folios]
+    if faltan:
+        raise ErrorEdicion('Algún folio elegido ya no existe. Refresque la página.')
+    if es_entrega:
+        ajenos = [f for i in agregar if (f := folios[i]).estado not in ESTADOS_ENTREGABLES or f.nulo]
+    else:
+        ajenos = [f for i in agregar if (f := folios[i]).estado != 'entregado'
+                  or f.entrega is None or f.entrega.centroId != encabezado.centroId]
+    if ajenos:
+        otros = sorted({getattr(r, fk) for f in ajenos
+                        if (r := f.entrega if es_entrega else f.devolucion) and getattr(r, fk)})
+        donde = (f' (están en {"la entrega" if es_entrega else "la devolución"} '
+                 + ', '.join(f'#{n}' for n in otros) + ')') if otros else ''
+        raise ErrorEdicion(f'{len(ajenos)} {"folio" if len(ajenos) == 1 else "folios"} '
+                           f'ya no se pueden agregar{donde}: {_muestra(f.folio for f in ajenos)}. '
+                           'Refresque la página.')
+    if not es_entrega:
+        antes = entregados_despues_de(agregar, encabezado.fecha)
+        if antes:
+            raise ErrorEdicion(f'{MSG_DEVOLUCION_ANTES_ENTREGA} (folios {_muestra(antes.values())}).')
+
+    for i in quitar:
+        registro, folio = actuales[i], folios[i]
+        log_audit(actor.id, 'DELETE', modelo.__tablename__, registro.id, registro.to_dict(), None)
+        db.session.delete(registro)
+        if es_entrega:
+            vacia = DevolucionVacia.query.filter_by(folio_id=i).first()
+            folio.estado = 'devuelto_vacio' if vacia else 'disponible'
+        else:
+            folio.estado = 'entregado'
+    registros = []
+    for i in agregar:
+        datos = {'fechaEntrega': encabezado.fecha, 'recibidoPor': encabezado.recibidoPor} \
+            if es_entrega else {'fechaDevolucion': encabezado.fecha}
+        registros.append(modelo(folio_id=i, centroId=encabezado.centroId,
+                                userId=encabezado.userId, **{fk: encabezado.id}, **datos))
+        folios[i].estado = 'entregado' if es_entrega else 'devuelto'
+    db.session.add_all(registros)
+    db.session.flush()
+    for registro in registros:
+        log_audit(actor.id, 'INSERT', modelo.__tablename__, registro.id, None, registro.to_dict())
+    return len(agregar), len(quitar)
+
+
+def contexto_editor(registros):
+    """Tipos, años y renglones iniciales del editor de folios (factura_items):
+    los rangos actuales del encabezado, con sus tipos y años aunque estén
+    inactivos o fuera de la lista habitual."""
+    actuales = rangos([r.folio for r in registros])
+    ids = {r['tipo_id'] for r in actuales}
+    tipos = TipoCertificado.query.filter(
+        (TipoCertificado.activo.is_(True)) | (TipoCertificado.id.in_(ids))
+    ).order_by(TipoCertificado.name).all()
+    anios = sorted(set(anios_con_folios()) | {r['anio'] for r in actuales}, reverse=True)
+    filas = [{'tipo': r['tipo_id'], 'anio': r['anio'], 'desde': r['desde'], 'hasta': r['hasta']}
+             for r in actuales]
+    # fijo: no se puede quitar (misma regla que editar_folios).
+    originales = [{'id': r.folio_id, 'folio': r.folio.folio, 'anio': r.folio.anioCert,
+                   'tipo_nombre': r.folio.tipo_cert.name,
+                   'fijo': bool(r.folio.estado != 'entregado' or r.folio.devolucion)
+                   if isinstance(r, EntregaFolio) else r.folio.estado != 'devuelto'}
+                  for r in registros]
+    return {'tipos': tipos, 'anios': anios, 'filas': filas, 'originales': originales,
+            'anio_defecto': filas[0]['anio'] if filas else date.today().year}
+
+
+def resumen_cambios(agregados, quitados, vuelven):
+    """«: 3 folios agregados y 2 quitados (vuelven a estar <vuelven>s)» para el flash."""
+    partes = []
+    if agregados:
+        partes.append(f'{agregados} {"folio agregado" if agregados == 1 else "folios agregados"}')
+    if quitados:
+        n = '' if quitados == 1 else 'n'
+        partes.append(f'{quitados} {"quitado" if quitados == 1 else "quitados"} '
+                      f'(vuelve{n} a estar {vuelven}{"" if quitados == 1 else "s"})')
+    return (': ' + ' y '.join(partes)) if partes else ''

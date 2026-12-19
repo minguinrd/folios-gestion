@@ -154,23 +154,41 @@ def create():
                            anios=anios_con_folios(), anio_defecto=date.today().year)
 
 
+@devoluciones_bp.route('/<int:id>/api/folios')
+@login_required
+@permiso_requerido('devoluciones.gestionar', hacia='blueprint')
+def api_folios_edicion(id):
+    """Editor de folios de la devolución: los que puede tener (suyos +
+    pendientes de su centro) y los del tipo/año ya en otra devolución."""
+    devolucion = get_or_404(Devolucion, id)
+    libres, ocupados = mov.candidatos_edicion(
+        DevolucionFolio, devolucion, request.args.get('tipo', type=int),
+        request.args.get('anio', type=int))
+    return jsonify(libres=libres, ocupados=ocupados)
+
+
 @devoluciones_bp.route('/<int:id>/edit', methods=['GET', 'POST'])
 @login_required
 @permiso_requerido('devoluciones.gestionar', hacia='blueprint')
 def edit(id):
-    """Edita la fecha de la devolución en TODOS sus folios. El centro no se
-    edita: una devolución queda siempre en el centro de la entrega."""
+    """Edita la devolución completa: la fecha de TODOS sus folios y, si el form
+    trae `editar_folios`, sus rangos (solo folios pendientes de su centro). El
+    centro no se edita: una devolución queda siempre en el centro de la entrega."""
     devolucion = get_or_404(Devolucion, id)
-    datos_anteriores = devolucion.to_dict()
     registros = mov.registros_de(DevolucionFolio, id)
+    datos_anteriores = devolucion.to_dict() | {'rangos': mov.rangos([r.folio for r in registros])}
     form = DevolucionEditForm()
+    edita_folios = request.method == 'POST' and request.form.get('editar_folios') == '1'
+
+    def pagina():
+        return render_template('devoluciones/edit.html', form=form, devolucion=devolucion,
+                               registros=registros, **mov.contexto_editor(registros))
 
     def respuesta_error(error):
         if quiere_json():
             return jsonify(ok=False, error=error), 400
         flash(error, 'danger')
-        return render_template('devoluciones/edit.html', form=form,
-                               devolucion=devolucion, registros=registros)
+        return pagina()
 
     if request.method == 'GET':
         form.fechaDevolucion.data = devolucion.fecha
@@ -180,7 +198,10 @@ def edit(id):
                 registros=registros))
 
     if form.validate_on_submit():
-        entregas = [r.folio.entrega for r in registros if r.folio.entrega]
+        folio_ids = request.form.getlist('folio_ids', type=int) if edita_folios \
+            else [r.folio_id for r in registros]
+        quedan = [r for r in registros if r.folio_id in set(folio_ids)]
+        entregas = [r.folio.entrega for r in quedan if r.folio.entrega]
         if entregas and form.fechaDevolucion.data < max(e.fechaEntrega for e in entregas):
             return respuesta_error(mov.MSG_DEVOLUCION_ANTES_ENTREGA
                                    + ' de alguno de sus folios.')
@@ -188,10 +209,20 @@ def edit(id):
             devolucion.fecha = form.fechaDevolucion.data
             for r in registros:
                 r.fechaDevolucion = devolucion.fecha
+            agregados, quitados = mov.editar_folios(
+                modelo=DevolucionFolio, encabezado=devolucion, folio_ids=folio_ids,
+                actor=current_user, log_audit=log_audit) if edita_folios else (0, 0)
             db.session.flush()
+            final = mov.registros_de(DevolucionFolio, id)
             log_audit(current_user.id, 'UPDATE', 'devoluciones', devolucion.id,
-                      datos_anteriores, {**devolucion.to_dict(), 'folios': len(registros)})
+                      datos_anteriores,
+                      {**devolucion.to_dict(), 'folios': len(final),
+                       'rangos': mov.rangos([r.folio for r in final]),
+                       'agregados': agregados, 'quitados': quitados})
             db.session.commit()
+        except mov.ErrorEdicion as e:
+            db.session.rollback()
+            return respuesta_error(str(e))
         except IntegrityError:
             db.session.rollback()
             return respuesta_error('Conflicto de concurrencia al actualizar la devolución. '
@@ -199,14 +230,14 @@ def edit(id):
 
         if quiere_json():
             return jsonify(ok=True)
-        flash('Devolución actualizada exitosamente.', 'success')
+        flash('Devolución actualizada exitosamente'
+              + mov.resumen_cambios(agregados, quitados, 'entregado') + '.', 'success')
         return redirect(url_for('devoluciones.detalle', id=devolucion.id))
 
     if quiere_json():
         return jsonify(ok=False, errores={k: v[0]
                                          for k, v in form.errors.items()}), 400
-    return render_template('devoluciones/edit.html', form=form,
-                           devolucion=devolucion, registros=registros)
+    return pagina()
 
 
 @devoluciones_bp.route('/<int:id>/anular', methods=['POST'])

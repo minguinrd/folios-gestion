@@ -2,6 +2,7 @@
 
 {% block title %}Editar Entrega{% endblock %}
 {% from 'components/migas.html' import migas %}
+{% from 'components/editor_folios.html' import editor_folios %}
 {% block migas %}{{ migas([('Entregas', url_for('entregas.index')), ('Entrega #' ~ entrega.id, url_for('entregas.detalle', id=entrega.id)), ('Editar', none)]) }}{% endblock %}
 
 {% block content %}
@@ -14,25 +15,30 @@
     </a>
 </div>
 
-<div class="row justify-content-center">
-    <div class="col-lg-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <form method="POST" data-loading>
-                    {{ form.hidden_tag() }}
+<form method="POST" data-loading
+      data-confirm data-confirm-factura data-confirm-campos="fechaEntrega,centroId" data-icon="question"
+      data-title="¿Guardar los cambios de la entrega #{{ entrega.id }}?">
+    {{ form.hidden_tag() }}
 
-                    {% include 'entregas/_form.html' %}
-
-                    <hr>
-
-                    <div class="d-flex justify-content-end gap-2">
-                        <a href="{{ url_for('entregas.detalle', id=entrega.id) }}" class="btn btn-outline-secondary">Cancelar</a>
-                        {{ form.submit(class="btn btn-primary") }}
-                    </div>
-                </form>
-            </div>
+    {# Encabezado (el mismo parcial que usa el panel de Inspecciones) #}
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            {% include 'entregas/_form.html' %}
         </div>
     </div>
-</div>
+
+    {{ editor_folios(url_for('entregas.api_folios_edicion', id=entrega.id), 'entrega', 'disponibles', 'disponibles',
+                      'ya fueron devueltos (anule antes su devolución)', tipos, anios, anio_defecto, filas, originales) }}
+
+    <div class="d-flex justify-content-end gap-2">
+        <a href="{{ url_for('entregas.detalle', id=entrega.id) }}" class="btn btn-outline-secondary">Cancelar</a>
+        {{ form.submit(class="btn btn-primary", **{'data-factura-registrar': ''}) }}
+    </div>
+</form>
 {% endblock %}
 
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/factura_items.js') }}"></script>
+<script src="{{ url_for('static', filename='js/editor_folios.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,29 @@
+{#- Editor de los folios de una entrega/devolución existente (static/js/editor_folios.js):
+    la tabla de factura_items precargada con sus rangos actuales. Envía
+    folio_ids (select oculto, precargado: sin JS se conservan los folios) y
+    editar_folios=1. Los folios en otro encabezado se avisan y no se toman. -#}
+{% from 'components/factura_items.html' import factura_items %}
+{% macro editor_folios(url_api, nombre, adjetivo, vuelven, fijo_texto, tipos, anios, anio_defecto, filas, originales) %}
+<div class="card border-0 shadow-sm mb-3" data-editor-folios
+     data-url="{{ url_api }}" data-nombre="{{ nombre }}" data-adjetivo="{{ adjetivo }}"
+     data-vuelven="{{ vuelven }}" data-fijo-texto="{{ fijo_texto }}">
+    <div class="card-header bg-white border-bottom">
+        <h6 class="mb-0 fw-semibold"><i class="fas fa-list-ol me-2 text-primary" aria-hidden="true"></i>Folios de la {{ nombre }}</h6>
+    </div>
+    <div class="card-body">
+        <p class="text-muted small mb-2">
+            Agregue, cambie o quite renglones. Los folios que salgan de la {{ nombre }} vuelven a estar
+            {{ vuelven }}; los que ya están en otra {{ nombre }} no se toman (el renglón lo indica).
+        </p>
+        <div id="editor-aviso" class="alert py-2 small" role="status" aria-live="polite" hidden></div>
+        {{ factura_items(tipos, anios, anio_defecto, none, filas) }}
+        <input type="hidden" name="editar_folios" value="1">
+        <select name="folio_ids" id="folio-select" multiple hidden data-sin-listbox aria-hidden="true">
+            {% for o in originales %}
+            <option value="{{ o.id }}" selected data-folio="{{ o.folio }}" data-anio="{{ o.anio }}" data-tipo="{{ o.tipo_nombre }}">Folio {{ o.folio }}</option>
+            {% endfor %}
+        </select>
+        <script type="application/json" id="folios-originales">{{ originales|tojson }}</script>
+    </div>
+</div>
+{% endmacro %}

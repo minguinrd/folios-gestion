@@ -272,24 +272,43 @@ def importar_confirmar():
     return redirect(url_for('entregas.index'))
 
 
+@entregas_bp.route('/<int:id>/api/folios')
+@login_required
+@permiso_requerido('entregas.gestionar', hacia='blueprint')
+def api_folios_edicion(id):
+    """Editor de folios de la entrega: los que puede tener (suyos + disponibles)
+    y los del tipo/año que ya están en otra entrega (superposición)."""
+    entrega = get_or_404(Entrega, id)
+    libres, ocupados = mov.candidatos_edicion(
+        EntregaFolio, entrega, request.args.get('tipo', type=int),
+        request.args.get('anio', type=int))
+    return jsonify(libres=libres, ocupados=ocupados)
+
+
 @entregas_bp.route('/<int:id>/edit', methods=['GET', 'POST'])
 @login_required
 @permiso_requerido('entregas.gestionar', hacia='blueprint')
 def edit(id):
-    """Edita el encabezado: fecha, centro y recibió de TODOS sus folios."""
+    """Edita la entrega completa: encabezado (fecha, centro y recibió de TODOS
+    sus folios) y, si el form trae `editar_folios`, sus rangos de folios (el
+    panel de Inspecciones solo manda el encabezado: los folios no se tocan)."""
     entrega = get_or_404(Entrega, id)
-    datos_anteriores = entrega.to_dict()
     registros = mov.registros_de(EntregaFolio, id)
+    datos_anteriores = entrega.to_dict() | {'rangos': mov.rangos([r.folio for r in registros])}
 
     form = EntregaEditForm()
     form.centroId.choices = mov.choices_centros(entrega.centroId)
+    edita_folios = request.method == 'POST' and request.form.get('editar_folios') == '1'
+
+    def pagina():
+        return render_template('entregas/edit.html', form=form, entrega=entrega,
+                               registros=registros, **mov.contexto_editor(registros))
 
     def respuesta_error(error):
         if quiere_json():
             return jsonify(ok=False, error=error), 400
         flash(error, 'danger')
-        return render_template('entregas/edit.html', form=form, entrega=entrega,
-                               registros=registros)
+        return pagina()
 
     if request.method == 'GET':
         form.fechaEntrega.data = entrega.fecha
@@ -300,14 +319,18 @@ def edit(id):
                 'entregas/_form.html', form=form, entrega=entrega, registros=registros))
 
     if form.validate_on_submit():
-        devoluciones = [r.folio.devolucion for r in registros if r.folio.devolucion]
+        folio_ids = request.form.getlist('folio_ids', type=int) if edita_folios \
+            else [r.folio_id for r in registros]
+        # Las reglas del encabezado miran los folios que quedan en la entrega.
+        quedan = [r for r in registros if r.folio_id in set(folio_ids)]
+        devoluciones = [r.folio.devolucion for r in quedan if r.folio.devolucion]
         cambia_centro = form.centroId.data != entrega.centroId
         # Con folios ya devueltos, re-apuntar el centro haría divergir para
         # siempre Reportes y Devoluciones; uno transferido ya tiene otro centro.
         if cambia_centro and devoluciones:
             return respuesta_error('Hay folios de esta entrega ya devueltos: '
                                    'no puede cambiarse el centro.')
-        if cambia_centro and any(r.centroId != entrega.centroId for r in registros):
+        if cambia_centro and any(r.centroId != entrega.centroId for r in quedan):
             return respuesta_error('Hay folios de esta entrega transferidos a otro '
                                    'centro: no puede cambiarse el centro.')
         if devoluciones and form.fechaEntrega.data > min(d.fechaDevolucion for d in devoluciones):
@@ -322,10 +345,19 @@ def edit(id):
                 r.recibidoPor = entrega.recibidoPor
                 if cambia_centro:
                     r.centroId = entrega.centroId
+            agregados, quitados = mov.editar_folios(
+                modelo=EntregaFolio, encabezado=entrega, folio_ids=folio_ids,
+                actor=current_user, log_audit=log_audit) if edita_folios else (0, 0)
             db.session.flush()
+            final = mov.registros_de(EntregaFolio, id)
             log_audit(current_user.id, 'UPDATE', 'entregas', entrega.id, datos_anteriores,
-                      {**entrega.to_dict(), 'folios': len(registros)})
+                      {**entrega.to_dict(), 'folios': len(final),
+                       'rangos': mov.rangos([r.folio for r in final]),
+                       'agregados': agregados, 'quitados': quitados})
             db.session.commit()
+        except mov.ErrorEdicion as e:
+            db.session.rollback()
+            return respuesta_error(str(e))
         except IntegrityError:
             db.session.rollback()
             return respuesta_error('Conflicto de concurrencia al actualizar la entrega. '
@@ -333,11 +365,11 @@ def edit(id):
 
         if quiere_json():
             return jsonify(ok=True)
-        flash('Entrega actualizada exitosamente.', 'success')
+        flash('Entrega actualizada exitosamente'
+              + mov.resumen_cambios(agregados, quitados, 'disponible') + '.', 'success')
         return redirect(url_for('entregas.detalle', id=entrega.id))
 
     if quiere_json():
         return jsonify(ok=False, errores={k: v[0]
                                          for k, v in form.errors.items()}), 400
-    return render_template('entregas/edit.html', form=form, entrega=entrega,
-                           registros=registros)
+    return pagina()
