@@ -205,7 +205,7 @@ def export_pdf():
 
     recepciones = _recepciones_para_exportar()
 
-    encabezado = encabezado_pdf('Recepción de Folios')
+    encabezado = encabezado_pdf('Recepción Nivel Central')
     html_content = f"""
     <!DOCTYPE html>
     <html>

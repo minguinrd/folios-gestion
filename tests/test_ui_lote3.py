@@ -129,7 +129,7 @@ def test_pdf_recepcion_con_tildes(admin_client, monkeypatch):
     resp = admin_client.get('/recepcion/export/pdf')
     assert resp.status_code == 200
     html = fake.captured[0]
-    assert 'Recepción de Folios' in html, 'título del PDF sin tilde'
+    assert 'Recepción Nivel Central' in html, 'título del PDF sin tilde'
     assert 'Año Cert.' in html, 'columna del PDF sin tilde'
 
 

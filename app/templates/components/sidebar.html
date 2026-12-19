@@ -6,7 +6,7 @@
     lo que usa a diario (pedido) y después lo que solo da un grant. -#}
 {%- set operacion = {
     'dashboard': ('dashboard', url_for('dashboard.index'), 'fa-tachometer-alt', 'Dashboard', true),
-    'recepcion': ('recepcion', url_for('recepcion.index'), 'fa-inbox', 'Recepción', puede('recepcion.ver')),
+    'recepcion': ('recepcion', url_for('recepcion.index'), 'fa-inbox', 'Recepción Nivel Central', puede('recepcion.ver')),
     'folios': ('folios', url_for('folios.index'), 'fa-file-alt', 'Estados', true),
     'defunciones': ('defunciones', url_for('defunciones.index'), 'fa-notes-medical', 'BIRMM', puede('defunciones.capturar') or puede('defunciones.importar')),
     'entregas': ('entregas', url_for('entregas.index'), 'fa-paper-plane', 'Entregas', true),

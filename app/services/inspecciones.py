@@ -38,7 +38,7 @@ PERMISOS_EDITAR = {
 }
 
 NOMBRES_MODULO = {
-    'recepcion': 'Recepción',
+    'recepcion': 'Recepción Nivel Central',
     'entregas': 'Entrega',
     'devoluciones': 'Devolución',
 }
