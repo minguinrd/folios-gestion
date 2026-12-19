@@ -339,6 +339,11 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.24.0 a 1.25.0:** sin migración (`pull` + `up -d`). Centros gana
+«Importar objetivos» (`/centros/objetivos/importar`, permiso `centros.gestionar`):
+xlsx `centro, tipo, cantidad` con plantilla prellenada. Recepción pasa a llamarse
+«Recepción Nivel Central» (solo el nombre visible; rutas y permisos iguales).
+
 **De 1.23.0 a 1.24.0:** **con migración** `0020_devuelto_vacio` (se aplica sola
 al arrancar; dump SQL antes, §7). Amplía el CHECK `ck_folios_estado` con
 `devuelto_vacio` y crea `devolucion_vacia_folios` (historial de entregas cuyos

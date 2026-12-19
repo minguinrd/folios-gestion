@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.24.0
+    image: m809/folios-gestion:1.25.0
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,19 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.24.0); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.25.0); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.25.0 (sin migración): en **Centros**, la **existencia objetivo**
+se puede **importar desde Excel** (botón «Importar objetivos»). La plantilla viene
+llena con todos los centros y tipos activos y su objetivo actual: se edita y se
+vuelve a subir, con vista previa antes de guardar (cantidad vacía = automático).
+El módulo de recepción ahora se llama **«Recepción Nivel Central»**.
 
 Novedades de 1.24.0 (**con migración 0020**, automática al arrancar; haga un
 dump SQL antes): en **Devoluciones**, los folios devueltos **en blanco** quedan en
@@ -325,7 +331,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.24.0` — versión fija, recomendada en
+- `m809/folios-gestion:1.25.0` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 
