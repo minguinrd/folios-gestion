@@ -96,22 +96,22 @@ def test_importar_reserva_los_validos_e_informa_rechazados(admin_client, tipo, c
     db.session.commit()
 
     html = _importar(admin_client, [
-        _fila('DPSS1-2027-0001', 5001, centro),
-        _fila('DPSS1-2027-0001', 5002, centro),
-        _fila('DPSS1-2027-0001', 5001, centro),             # repetido
-        _fila('DPSS1-2027-0001', 5003, centro),             # no disponible
-        _fila('DPSS1-2027-0001', 5004, centro),             # nulo
-        _fila('DPSS1-2027-0001', 5005, centro),             # no existe
-        _fila('DPSS1-2027-0002', 5001, otro_centro, estado='entregado'),  # estado
+        _fila('DPSS1-2026-0001', 5001, centro),
+        _fila('DPSS1-2026-0001', 5002, centro),
+        _fila('DPSS1-2026-0001', 5001, centro),             # repetido
+        _fila('DPSS1-2026-0001', 5003, centro),             # no disponible
+        _fila('DPSS1-2026-0001', 5004, centro),             # nulo
+        _fila('DPSS1-2026-0001', 5005, centro),             # no existe
+        _fila('DPSS1-2026-0002', 5001, otro_centro, estado='entregado'),  # estado
         _fila('DPSS-2027-1', 5002, centro),                  # número inválido
-        _fila('DPSS1-2027-0001', 5002, otro_centro),        # memo con dos centros
+        _fila('DPSS1-2026-0001', 5002, otro_centro),        # memo con dos centros
     ])
     for motivo in ('Folio repetido en el archivo', 'El folio no está disponible',
                    'marcado como nulo', 'El folio no existe', 'solo trae reservados',
                    'Número de memo inválido', 'un memo es para un solo centro'):
         assert motivo in html, motivo
 
-    memo = Memo.query.filter_by(numero='DPSS1-2027-0001').one()
+    memo = Memo.query.filter_by(numero='DPSS1-2026-0001').one()
     assert memo.centroId == centro.id and memo.elaboradoPor == 'bioest'
     reservados = Folio.query.filter_by(estado='reservado').all()
     assert sorted(f.folio for f in reservados) == [5001, 5002]
@@ -120,15 +120,15 @@ def test_importar_reserva_los_validos_e_informa_rechazados(admin_client, tipo, c
 
 def test_importar_rechaza_otro_memo_y_memo_anulado(admin_client, admin, tipo, centro):
     _reservar(tipo, centro, numeros=(5001,), user=admin)
-    anulado = Memo(numero='DPSS1-2027-0009', anio=2027, secuencia=9, fecha=date(2026, 12, 1),
+    anulado = Memo(numero='DPSS1-2026-0009', anio=2026, secuencia=9, fecha=date(2026, 12, 1),
                    centroId=centro.id, userId=admin.id, anulado=True)
     db.session.add(anulado)
     make_folio(tipo, anio=2027, numero=5002)
     db.session.commit()
 
     html = _importar(admin_client, [
-        _fila('DPSS1-2027-0002', 5001, centro),
-        _fila('DPSS1-2027-0009', 5002, centro),
+        _fila('DPSS1-2026-0002', 5001, centro),
+        _fila('DPSS1-2026-0009', 5002, centro),
     ])
     assert 'Ya está reservado en otro memo (DPSS1-2027-0001)' in html
     assert 'está anulado: su número no se reutiliza' in html
@@ -139,7 +139,7 @@ def test_confirmar_revalida_si_el_folio_cambio(app, admin, tipo, centro):
     f = make_folio(tipo, anio=2027, numero=5001)
     db.session.commit()
     preview, payload = svc.resolver_reservados([dict(zip(HEADERS_RESERVADOS, _fila(
-        'DPSS1-2027-0001', 5001, centro)))])
+        'DPSS1-2026-0001', 5001, centro)))])
     assert payload and preview[0]['error'] is None
     f.estado = 'perdido'
     db.session.commit()
@@ -288,3 +288,160 @@ def test_correccion_manual_no_libera_un_reservado(admin_client, admin, tipo, cen
     _, folios = _reservar(tipo, centro, numeros=(5001,), user=admin)
     admin_client.post(f'/folios/{folios[0].id}/estado', data={'estado': 'disponible'})
     assert db.session.get(Folio, folios[0].id).estado == 'reservado'
+
+
+# ------------------------------------------------------------ crear en la app
+
+def _form_nuevo(client, centro, folios, fecha='19/12/2026'):
+    return client.post('/entregas/memos/nuevo', data={
+        'centroId': centro.id, 'fecha': fecha,
+        'folio_ids': [f.id for f in folios]}, follow_redirects=True)
+
+
+def test_crear_numera_tras_el_ultimo_del_anio(app, admin, tipo, centro):
+    anio = date.today().year
+    db.session.add(Memo(numero=f'DPSS1-{anio}-0041', anio=anio, secuencia=41, fecha=date.today(),
+                        centroId=centro.id, userId=admin.id, anulado=True))
+    db.session.add(Memo(numero=f'DPSS1-{anio - 1}-0099', anio=anio - 1, secuencia=99,
+                        fecha=date(anio - 1, 6, 1), centroId=centro.id, userId=admin.id))
+    folios = [make_folio(tipo, anio=2027, numero=n) for n in (8001, 8002)]
+    db.session.commit()
+    memo = svc.crear(centro_id=centro.id, fecha=date.today(), folio_ids=[f.id for f in folios],
+                     actor=admin, log_audit=_sin_audit)
+    db.session.commit()
+    assert memo.numero == f'DPSS1-{anio}-0042'   # el anulado cuenta: no se reutiliza
+    assert {(f.estado, f.memoId) for f in folios} == {('reservado', memo.id)}
+    assert memo.elaboradoPor == admin.username
+
+
+def test_crear_usa_el_prefijo_de_la_marca(app, admin, tipo, centro):
+    from app.models.marca import get_marca
+    get_marca().memo_prefijo = 'DPSSI'
+    f = make_folio(tipo, anio=2027, numero=8001)
+    db.session.commit()
+    memo = svc.crear(centro_id=centro.id, fecha=date.today(), folio_ids=[f.id],
+                     actor=admin, log_audit=_sin_audit)
+    assert memo.numero == f'DPSSI-{date.today().year}-0001'
+
+
+def test_crear_es_todo_o_nada(app, admin, tipo, centro):
+    libre = make_folio(tipo, anio=2027, numero=8001)
+    ocupado = make_folio(tipo, anio=2027, numero=8002, estado='entregado')
+    db.session.commit()
+    with pytest.raises(svc.ErrorMemo, match='8002'):
+        svc.crear(centro_id=centro.id, fecha=date.today(), folio_ids=[libre.id, ocupado.id],
+                  actor=admin, log_audit=_sin_audit)
+    db.session.rollback()
+    assert Memo.query.count() == 0 and libre.estado == 'disponible'
+
+
+def test_operador_crea_memo_desde_la_pagina(auth_client, tipo, centro):
+    folios = [make_folio(tipo, anio=2027, numero=n) for n in (8001, 8002, 8003)]
+    db.session.commit()
+    pagina = auth_client.get('/entregas/memos/nuevo').get_data(as_text=True)
+    assert f'DPSS1-{date.today().year}-0001' in pagina      # número que tomará
+    reservables = auth_client.get(
+        f'/entregas/memos/api/reservables?tipo={tipo.id}&anio=2027').get_json()
+    assert [r['folio'] for r in reservables] == [8001, 8002, 8003]
+
+    html = _form_nuevo(auth_client, centro, folios[:2]).get_data(as_text=True)
+    assert f'Memorándum DPSS1-{date.today().year}-0001 creado: 2 folios reservados' in html
+    memo = Memo.query.one()
+    assert memo.fecha == date(2026, 12, 19) and memo.centroId == centro.id
+    assert [f.estado for f in folios] == ['reservado', 'reservado', 'disponible']
+
+
+def test_lectura_no_crea_memos(client, tipo, centro):
+    from tests.conftest import make_user
+    make_user('lector', 'lectura')
+    client.post('/auth/login', data={'username': 'lector', 'password': 'pass12345'})
+    f = make_folio(tipo, anio=2027, numero=8001)
+    db.session.commit()
+    _form_nuevo(client, centro, [f])
+    assert Memo.query.count() == 0
+
+
+def test_importar_exige_el_prefijo_vigente(admin_client, tipo, centro):
+    make_folio(tipo, anio=2027, numero=5001)
+    db.session.commit()
+    html = _importar(admin_client, [_fila('OTRA-2027-0001', 5001, centro)])
+    assert 'use DPSS1-AAAA-NNNN' in html and Memo.query.count() == 0
+
+
+def test_marca_guarda_el_prefijo_en_mayusculas(admin_client):
+    from app.models.marca import get_marca
+    admin_client.post('/marca/', data={'nombre': 'Gestión de Folios', 'memo_prefijo': ' dpss1 '})
+    assert get_marca().memo_prefijo == 'DPSS1'
+    admin_client.post('/marca/', data={'nombre': 'Gestión de Folios', 'memo_prefijo': 'DP-1'})
+    assert get_marca().memo_prefijo == 'DPSS1'   # inválido: no se guarda
+
+
+# ------------------------------------------------- entregar memo y sugeridos
+
+def test_entregar_memo_completo_desde_su_detalle(auth_client, admin, tipo, centro):
+    memo, folios = _reservar(tipo, centro, user=admin)
+    detalle = auth_client.get(f'/entregas/memos/{memo.id}').get_data(as_text=True)
+    assert 'Entregar este memo' in detalle
+    html = auth_client.post(f'/entregas/memos/{memo.id}/entregar', data={
+        'fechaEntrega': '19/12/2026', 'recibidoPor': 'Ana Pérez'},
+        follow_redirects=True).get_data(as_text=True)
+    assert '1 entrega registrada con 2 folios' in html
+    entrega = Entrega.query.one()
+    assert (entrega.centroId, entrega.recibidoPor) == (centro.id, 'Ana Pérez')
+    assert {(f.estado, f.memoId) for f in folios} == {('entregado', memo.id)}
+    assert 'Entregar este memo' not in auth_client.get(
+        f'/entregas/memos/{memo.id}').get_data(as_text=True)   # ya no quedan reservados
+
+
+def test_entregar_memo_anulado_no_entrega(auth_client, admin, tipo, centro):
+    memo, folios = _reservar(tipo, centro, user=admin)
+    memo.anulado = True
+    db.session.commit()
+    auth_client.post(f'/entregas/memos/{memo.id}/entregar', data={
+        'fechaEntrega': '19/12/2026', 'recibidoPor': 'Ana'})
+    assert Entrega.query.count() == 0 and folios[0].estado == 'reservado'
+
+
+def test_sugerido_descuenta_los_reservados_del_centro(app, admin, tipo, centro, otro_centro):
+    from app.models.centro_objetivo import CentroObjetivo
+    from app.services.sugeridos import sugerencias_centro
+    db.session.add(CentroObjetivo(centroId=centro.id, tipoCert_id=tipo.id, cantidad=10,
+                                  userId=admin.id))
+    _reservar(tipo, centro, numeros=(5001, 5002, 5003), user=admin)
+    _reservar(tipo, otro_centro, numero='DPSS1-2027-0002', numeros=(5004,), user=admin)
+    r = next(s for s in sugerencias_centro(centro.id) if s['tipo']['id'] == tipo.id)
+    assert (r['objetivo'], r['reservados'], r['sugerido']) == (10, 3, 7)
+
+
+def test_importar_rechaza_memo_de_otro_anio_que_su_fecha(admin_client, tipo, centro):
+    make_folio(tipo, anio=2027, numero=5001)
+    db.session.commit()
+    html = _importar(admin_client, [_fila('DPSS1-2027-0001', 5001, centro)])  # fecha 15/12/2026
+    assert 'El año del memo DPSS1-2027-0001 no coincide con su fecha (15/12/2026)' in html
+    assert Memo.query.count() == 0
+
+
+# ---------------------------------------------------- reportes y dashboard
+
+def test_reportes_muestran_memo_y_centro_del_reservado(admin_client, admin, tipo, centro):
+    from app.reportes import COLUMNAS_REPORTE, fila_reporte
+    _, folios = _reservar(tipo, centro, numeros=(5001,), user=admin)
+    fila = dict(zip(COLUMNAS_REPORTE, fila_reporte(folios[0])))
+    assert (fila['Centro'], fila['Estado'], fila['Memo']) == (centro.name, 'reservado',
+                                                              'DPSS1-2027-0001')
+    datos = admin_client.get('/reportes/api/data?anioCert=2027').get_json()
+    assert [(f['memo'], f['centro']) for f in datos['folios']] == [('DPSS1-2027-0001', centro.name)]
+
+
+def test_dashboard_cuenta_reservados(admin_client, admin, tipo, centro):
+    from app.models.folio import Folio as F
+    from app.services.kpis import conteos_folios
+    _reservar(tipo, centro, numeros=(5001, 5002), user=admin)
+    make_folio(tipo, anio=2027, numero=5003)
+    db.session.commit()
+    k = conteos_folios(F.query.filter(F.anioCert == 2027))
+    assert (k['reservados'], k['disponibles']) == (2, 1)
+    html = admin_client.get('/dashboard/?anioCert=2027').get_data(as_text=True)
+    assert 'data-kpi="reservado"' in html and 'Reservados: 2.' in html
+    desglose = admin_client.get('/dashboard/api/folios_por_tipo?filter=reservado&anioCert=2027')
+    assert desglose.get_json()['tipos'][0]['cantidad'] == 2

@@ -53,7 +53,8 @@
                     </div>
 
                     {% for campo, ayuda in [(form.institucion, 'Barra superior, pantalla de acceso y primera línea de los PDF. Vacío = "Dirección Provincial de Salud Santiago 1".'),
-                                            (form.departamento, 'Pantalla de acceso y segunda línea de los PDF. Vacío = "Departamento de Bioestadística".')] %}
+                                            (form.departamento, 'Pantalla de acceso y segunda línea de los PDF. Vacío = "Departamento de Bioestadística".'),
+                                            (form.memo_prefijo, 'Prefijo del número de los memorándums de entrega (ABREVIATURA-AAAA-NNNN). Vacío = "DPSS1". La secuencia del año sigue igual aunque cambie.')] %}
                     <div class="mb-3">
                         <label class="form-label fw-semibold" for="{{ campo.id }}">{{ campo.label.text }}</label>
                         {{ campo(class="form-control" ~ (" is-invalid" if campo.errors else "")) }}

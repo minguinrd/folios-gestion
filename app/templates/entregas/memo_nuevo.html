@@ -1,0 +1,258 @@
+{% extends 'base.html' %}
+{% from 'components/migas.html' import migas %}
+{% from 'components/factura_items.html' import factura_items %}
+
+{% block title %}Nuevo memorándum{% endblock %}
+{% block migas %}{{ migas([('Entregas', url_for('entregas.index')), ('Memorándums', url_for('entregas.memos')), ('Nuevo memorándum', none)]) }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0">
+        <i class="fas fa-file-signature me-2 text-primary"></i>Nuevo memorándum de entrega
+    </h4>
+    <a href="{{ url_for('entregas.memos') }}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i>Volver
+    </a>
+</div>
+
+<form method="POST" data-loading
+      data-confirm data-confirm-lista="folio-select" data-confirm-campos="centroId" data-icon="question"
+      data-title="¿Crear el memorándum {{ proximo }}?">
+    {{ form.hidden_tag() }}
+
+    {# Encabezado #}
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    {{ form.fecha.label(class="form-label fw-semibold") }}
+                    {{ form.fecha(class="form-control") }}
+                    {% for error in form.fecha.errors %}
+                        <div class="text-danger small mt-1" role="alert">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-md-4">
+                    {{ form.centroId.label(class="form-label fw-semibold") }}
+                    {{ form.centroId(class="form-select") }}
+                    {% for error in form.centroId.errors %}
+                        <div class="text-danger small mt-1" role="alert">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-md-4">
+                    <span class="form-label fw-semibold d-block">Número</span>
+                    <div class="form-control-plaintext fw-semibold">{{ proximo }}</div>
+                    <div class="form-text">Lo asigna la app al guardar (el siguiente del año).</div>
+                </div>
+
+                {# Ayuda: sugerido por tipo del centro elegido (no limita la entrega) #}
+                <div class="col-12 d-none" id="panel-sugeridos-col">
+                    <div id="panel-sugeridos" class="alert alert-light border small mb-0 d-none d-flex flex-wrap justify-content-between align-items-start gap-2"
+                         data-url-base="{{ url_for('centros.index') }}" role="status" aria-live="polite">
+                        <div>
+                            <div class="fw-semibold mb-1"><i class="fas fa-lightbulb me-1 text-warning" aria-hidden="true"></i>Sugerido para este centro</div>
+                            <ul id="lista-sugeridos" class="mb-0 ps-3"></ul>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-success" id="usar-sugerido">
+                            <i class="fas fa-lightbulb me-1" aria-hidden="true"></i>Usar sugerido
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# Ítems + pie #}
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white border-bottom">
+            <h6 class="mb-0 fw-semibold"><i class="fas fa-list-ol me-2 text-primary" aria-hidden="true"></i>Folios a reservar</h6>
+        </div>
+        <div class="card-body">
+            {% for error in form.folio_ids.errors %}
+                <div class="alert alert-danger py-2" role="alert">{{ error }}</div>
+            {% endfor %}
+            {{ factura_items(tipos, anios, anio_defecto, none, cantidad_editable=True) }}
+            {# Fuente de verdad del POST y de la confirmación; la llena la tabla. #}
+            {{ form.folio_ids(id="folio-select", hidden=true, **{'data-sin-listbox': '', 'aria-hidden': 'true'}) }}
+        </div>
+    </div>
+
+    {# Acciones #}
+    <div class="d-flex justify-content-end gap-2">
+        <a href="{{ url_for('entregas.memos') }}" class="btn btn-outline-secondary">Cancelar</a>
+        {{ form.submit(class="btn btn-primary", **{'data-factura-registrar': ''}) }}
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/factura_items.js') }}"></script>
+<script nonce="{{ csp_nonce() }}">
+    (function () {
+        const URL_DISPONIBLES = {{ url_for('entregas.memos_reservables')|tojson }};
+        const select = document.getElementById('folio-select');
+        const cache = new Map();
+
+        // Reservables (disponibles o devueltos en blanco) por (tipo, año), una
+        // vez por página; el servidor vuelve a validar al guardar.
+        function cargar(tipo, anio) {
+            const clave = tipo + '|' + anio;
+            if (!cache.has(clave)) {
+                const qs = new URLSearchParams({tipo: tipo, anio: anio});
+                const p = fetch(URL_DISPONIBLES + '?' + qs).then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                });
+                p.catch(function () { cache.delete(clave); });  // un error no queda cacheado
+                cache.set(clave, p);
+            }
+            return cache.get(clave);
+        }
+
+        const folios = FacturaItems.validadorPorFolios(cargar, 'disponibles');
+        const tabla = FacturaItems.iniciar({
+            contenedor: document.querySelector('[data-factura]'),
+            maxFilas: 50,
+            validar: folios.validar,
+            alCambiar: function (resumen) {
+                FacturaItems.llenarSelect(select, resumen.ids, folios.itemDe);
+            },
+        });
+
+        // Al elegir tipo o año se propone en «Desde» el siguiente disponible que
+        // ningún otro renglón tome; «Hasta» se corre para conservar la cantidad.
+        // Disponibles del tipo/año del renglón `el` que ningún otro renglón toma.
+        async function libresPara(el, fila, filas) {
+            const otros = filas.filter(function (f) {
+                return f.el !== el && f.tipo === fila.tipo && f.anio === fila.anio
+                    && f.desde !== null && f.hasta !== null;
+            });
+            return (await cargar(fila.tipo, fila.anio)).filter(function (i) {
+                return !otros.some(function (f) { return i.folio >= f.desde && i.folio <= f.hasta; });
+            });
+        }
+
+        let propuesta = 0;
+        document.querySelector('#factura-items').addEventListener('change', async function (e) {
+            if (!e.target.matches('[data-campo=tipo], [data-campo=anio]')) return;
+            const el = e.target.closest('tbody[data-fila]');
+            const desde = el.querySelector('[data-campo=desde]');
+            const hasta = el.querySelector('[data-campo=hasta]');
+            const filas = tabla.filas();
+            const fila = filas.find(function (f) { return f.el === el; });
+            if (!fila.tipo || !fila.anio) return;
+            const yo = ++propuesta;
+            const libre = (await libresPara(el, fila, filas))[0];
+            if (yo !== propuesta || !libre) return;  // otro cambio llegó mientras cargaba
+            if (fila.desde !== null && fila.hasta !== null && fila.hasta >= fila.desde) {
+                hasta.value = libre.folio + (fila.hasta - fila.desde);
+            }
+            desde.value = libre.folio;
+            desde.dispatchEvent(new Event('input', {bubbles: true}));
+        });
+
+        // «Cantidad» calcula «Hasta»: el N-ésimo disponible desde «Desde» (salta
+        // nulos y ya entregados, como «Usar sugerido»). Si no alcanzan, llega
+        // al último y el renglón dice cuántos hay. Cantidad va antes de Desde:
+        // cambiar Desde también recalcula Hasta.
+        let porCantidad = 0;
+        document.querySelector('#factura-items').addEventListener('input', async function (e) {
+            if (!e.target.matches('[data-campo=cantidad], [data-campo=desde]')) return;
+            const el = e.target.closest('tbody[data-fila]');
+            const n = parseInt(el.querySelector('[data-campo=cantidad]').value, 10);
+            const filas = tabla.filas();
+            const fila = filas.find(function (f) { return f.el === el; });
+            if (!fila.tipo || !fila.anio || fila.desde === null || !(n > 0)) return;
+            const yo = ++porCantidad;
+            const libres = (await libresPara(el, fila, filas))
+                .filter(function (i) { return i.folio >= fila.desde; }).slice(0, n);
+            if (yo !== porCantidad || !libres.length) return;
+            const hasta = el.querySelector('[data-campo=hasta]');
+            hasta.value = libres[libres.length - 1].folio;
+            hasta.dispatchEvent(new Event('input', {bubbles: true}));
+        });
+
+        // --- Sugerido por tipo del centro elegido (solo ayuda) ---
+        // Se arma con textContent: nombres de tipo vienen de la DB (nunca innerHTML).
+        const centroSelect = document.getElementById('centroId');
+        const panelSug = document.getElementById('panel-sugeridos');
+        const panelSugCol = document.getElementById('panel-sugeridos-col');
+        const listaSug = document.getElementById('lista-sugeridos');
+        const btnSug = document.getElementById('usar-sugerido');
+        const anioEnCurso = {{ anio_defecto|tojson }};
+        let sugeridos = [];
+        let seqSug = 0;
+
+        function pintarSugeridos() {
+            listaSug.replaceChildren();
+            sugeridos.forEach(function (s) {
+                const li = document.createElement('li');
+                const nombre = document.createElement('span');
+                nombre.textContent = s.tipo.nombre + ': sugerido ';
+                const valor = document.createElement('strong');
+                valor.textContent = s.sugerido;
+                const extra = document.createElement('span');
+                extra.className = 'text-muted';
+                extra.textContent = ' (tiene ' + s.pendientes + ' pendiente' + (s.pendientes === 1 ? '' : 's')
+                    + (s.reservados ? ' y ' + s.reservados + ' reservado' + (s.reservados === 1 ? '' : 's') + ' en memos' : '') + ')';
+                li.append(nombre, valor, extra);
+                listaSug.appendChild(li);
+            });
+            const hay = sugeridos.length > 0;
+            panelSug.classList.toggle('d-none', !hay);
+            panelSugCol.classList.toggle('d-none', !hay);
+            btnSug.classList.toggle('d-none', !sugeridos.some(function (s) { return s.sugerido > 0; }));
+        }
+
+        // «Usar sugerido»: un renglón por tipo con sugerido > 0, desde el
+        // siguiente disponible hasta completar la cantidad sugerida.
+        btnSug.addEventListener('click', async function () {
+            const filas = [];
+            for (const s of sugeridos.filter(function (x) { return x.sugerido > 0; })) {
+                const libres = await cargar(s.tipo.id, anioEnCurso);
+                const tomados = libres.slice(0, s.sugerido);
+                if (tomados.length) {
+                    filas.push({tipo: s.tipo.id, anio: anioEnCurso,
+                                desde: tomados[0].folio, hasta: tomados[tomados.length - 1].folio});
+                }
+            }
+            if (!filas.length) return;
+            tabla.vaciar();  // deja un solo renglón en blanco
+            const primera = tabla.filas()[0].el;
+            filas.forEach(function (f, i) {
+                if (i === 0) {
+                    primera.querySelector('[data-campo=tipo]').value = String(f.tipo);
+                    primera.querySelector('[data-campo=anio]').value = String(f.anio);
+                    primera.querySelector('[data-campo=desde]').value = f.desde;
+                    primera.querySelector('[data-campo=hasta]').value = f.hasta;
+                } else {
+                    tabla.agregar(f);
+                }
+            });
+            tabla.revalidarTodo();
+        });
+
+        async function cargarSugeridos() {
+            const t = ++seqSug;
+            sugeridos = [];
+            const id = Number(centroSelect.value);
+            if (!id) { pintarSugeridos(); return; }
+            try {
+                const base = panelSug.dataset.urlBase.replace(/\/$/, '');
+                const resp = await fetch(base + '/' + id + '/api/sugeridos',
+                                         {headers: {'Accept': 'application/json'}});
+                if (!resp.ok) throw new Error(resp.status);
+                const datos = await resp.json();
+                if (t !== seqSug) return;  // llegó tarde: el usuario ya cambió de centro
+                sugeridos = datos;
+            } catch (e) {
+                if (t !== seqSug) return;
+                sugeridos = [];  // sin ayuda, pero la entrega sigue funcionando
+            }
+            pintarSugeridos();
+        }
+
+        centroSelect.addEventListener('change', cargarSugeridos);
+        if (centroSelect.value) cargarSugeridos();
+    })();
+</script>
+{% endblock %}

@@ -67,6 +67,7 @@ def _snapshot(cfg):
         'subtitulo': cfg.subtitulo,
         'institucion': cfg.institucion,
         'departamento': cfg.departamento,
+        'memo_prefijo': cfg.memo_prefijo,
         'tiene_logo': bool(cfg.logo),
         'tiene_favicon': bool(cfg.favicon),
     }
@@ -102,6 +103,7 @@ def index():
     form.subtitulo.data = cfg.subtitulo
     form.institucion.data = cfg.institucion
     form.departamento.data = cfg.departamento
+    form.memo_prefijo.data = cfg.memo_prefijo
     return _vista(form)
 
 
@@ -133,6 +135,7 @@ def guardar():
     # Vacío se guarda como NULL: la UI y los PDF usan el texto por defecto.
     cfg.institucion = (form.institucion.data or '').strip() or None
     cfg.departamento = (form.departamento.data or '').strip() or None
+    cfg.memo_prefijo = form.memo_prefijo.data  # ya en mayúsculas; vacío = DPSS1
     for campo, (datos, mime) in subidas.items():
         setattr(cfg, campo, datos)
         setattr(cfg, f'{campo}_mime', mime)

@@ -3,9 +3,17 @@ import re
 from app.extensions import db
 from app.utils import utcnow
 
-# DPSS1-AAAA-NNNN: AAAA = año del memo, NNNN = secuencia de 4 dígitos que
+# PREFIJO-AAAA-NNNN: PREFIJO = abreviatura de la institución (Marca, por
+# defecto DPSS1), AAAA = año del memo, NNNN = secuencia de 4 dígitos que
 # reinicia cada año. Un número anulado no se reutiliza (la fila queda).
-MEMO_RE = re.compile(r'^DPSS1-(\d{4})-(\d{4})$')
+MEMO_RE = re.compile(r'^([A-Z0-9]{2,12})-(\d{4})-(\d{4})$')
+
+
+def prefijo_memo():
+    """Prefijo vigente del número de memorándum (Marca → memo_prefijo)."""
+    from app.models.marca import MEMO_PREFIJO_DEFECTO, get_marca
+    return (get_marca().memo_prefijo or '').strip() or MEMO_PREFIJO_DEFECTO
+
 
 # Desde este año de certificado, un folio solo se entrega si está reservado en
 # un memorándum (estado `reservado`). Los años anteriores siguen como antes.

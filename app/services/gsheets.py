@@ -24,6 +24,7 @@ from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.memo import Memo
+from app.services.memos import centro_y_memo
 
 logger = logging.getLogger(__name__)
 
@@ -95,19 +96,7 @@ def fila_folio(f):
     reportes + Memo. Un reservado aún no tiene entrega: su Centro es el del memo."""
     entrega = f.entrega
     devolucion = f.devolucion
-    memo = f.memo
-    if entrega and entrega.centro:
-        centro = entrega.centro.name
-    elif f.estado == 'reservado' and memo:
-        centro = memo.centro.name
-    else:
-        centro = ''
-    if memo is None:
-        texto_memo = ''
-    elif f.estado == 'devuelto_vacio':
-        texto_memo = f'{memo.numero} (devuelto en blanco)'
-    else:
-        texto_memo = memo.numero
+    centro, texto_memo = centro_y_memo(f)
     return [
         str(f.id),
         str(f.folio),

@@ -1,7 +1,7 @@
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileAllowed, FileField
 from wtforms import StringField, SubmitField
-from wtforms.validators import DataRequired, Length, Optional
+from wtforms.validators import DataRequired, Length, Optional, Regexp
 
 from app.models.marca import (
     DEPARTAMENTO_MAX,
@@ -35,6 +35,12 @@ class MarcaForm(FlaskForm):
     departamento = StringField('Departamento', validators=[
         Optional(),
         Length(max=DEPARTAMENTO_MAX, message=f'Máximo {DEPARTAMENTO_MAX} caracteres.'),
+    ])
+    memo_prefijo = StringField('Abreviatura de la institución (memorándums)', filters=[
+        lambda v: (v or '').strip().upper() or None,
+    ], validators=[
+        Optional(),
+        Regexp(r'^[A-Z0-9]{2,12}$', message='Solo letras y números, de 2 a 12 caracteres.'),
     ])
     logo = FileField('Logo', validators=[
         Optional(),

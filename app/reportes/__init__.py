@@ -1,6 +1,8 @@
 from flask import (Blueprint, current_app, flash, jsonify, make_response,
                    redirect, render_template, request, url_for)
 from flask_login import login_required
+from app.models.memo import Memo
+from app.services.memos import centro_y_memo
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.entrega_folio import EntregaFolio
 from app.models.devolucion_folio import DevolucionFolio
@@ -96,6 +98,7 @@ def _add_eager_loading(query):
             .selectinload(DevolucionFolio.centro),
         selectinload(Folio.devolucion)
             .selectinload(DevolucionFolio.usuario),
+        selectinload(Folio.memo).selectinload(Memo.centro),
     )
 
 
@@ -141,12 +144,14 @@ def api_data():
 
     folios_data = []
     for f in pagination.items:
+        centro, memo = centro_y_memo(f)
         folios_data.append({
             'folio': f.folio,
             'tipo_nombre': f.tipo_cert.name if f.tipo_cert else '',
             'tipo_color': f.tipo_cert.color if f.tipo_cert else '#0D6EFD',
             'anioCert': f.anioCert,
-            'centro': f.entrega.centro.name if f.entrega and f.entrega.centro else None,
+            'centro': centro or None,
+            'memo': memo or None,
             'estado': f.estado,
             'digitado': f.digitado,
             'escaneado': f.escaneado,
@@ -181,19 +186,21 @@ COLUMNAS_REPORTE = [
     'Folio', 'Tipo Certificado', 'Año', 'Centro', 'Estado',
     'Digitado', 'Escaneado', 'Nulo',
     'Fecha Entrega', 'Entregado por', 'Entregado a',
-    'Fecha Devolución', 'Recibido Por',
+    'Fecha Devolución', 'Recibido Por', 'Memo',
 ]
+
 
 
 def fila_reporte(f):
     """Valores de una fila en orden COLUMNAS_REPORTE; idénticos en PDF y Excel."""
     entrega = f.entrega
     devolucion = f.devolucion
+    centro, memo = centro_y_memo(f)
     return [
         f.folio,
         f.tipo_cert.name if f.tipo_cert else '',
         f.anioCert,
-        entrega.centro.name if entrega and entrega.centro else '',
+        centro,
         f.estado,
         'Sí' if f.digitado else 'No',
         'Sí' if f.escaneado else 'No',
@@ -205,6 +212,7 @@ def fila_reporte(f):
         devolucion.fechaDevolucion.strftime('%d/%m/%Y')
         if devolucion and devolucion.fechaDevolucion else '-',
         devolucion.usuario.username if devolucion and devolucion.usuario else '-',
+        memo or '-',
     ]
 
 

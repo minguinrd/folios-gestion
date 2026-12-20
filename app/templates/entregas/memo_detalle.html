@@ -62,6 +62,33 @@
                 </dl>
             </div>
         </div>
+        {% set n_reservados = (por_estado.get('reservado') or [])|sum(attribute='cantidad') %}
+        {% if n_reservados and not memo.anulado and puede('entregas.gestionar') %}
+        <div class="card border-0 shadow-sm mt-4" id="entregar-memo">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0 fw-semibold"><i class="fas fa-paper-plane me-2 text-primary" aria-hidden="true"></i>Entregar este memo</h6>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted">Registra la entrega de sus {{ n_reservados }} folio(s) reservado(s) a
+                    <strong>{{ memo.centro.name }}</strong>. Para entregar solo una parte, use Nueva entrega.</p>
+                <form method="POST" action="{{ url_for('entregas.memo_entregar', id=memo.id) }}" data-loading
+                      data-confirm data-icon="question"
+                      data-title="¿Registrar la entrega del memo {{ memo.numero }}?"
+                      data-text="Se entregan {{ n_reservados }} folio(s) a {{ memo.centro.name }}.">
+                    {{ form_entrega.hidden_tag() }}
+                    <div class="mb-3">
+                        {{ form_entrega.fechaEntrega.label(class="form-label fw-semibold") }}
+                        {{ form_entrega.fechaEntrega(class="form-control") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ form_entrega.recibidoPor.label(class="form-label fw-semibold") }}
+                        {{ form_entrega.recibidoPor(class="form-control", maxlength=120, autocomplete="off", placeholder="Nombre de quien recibe") }}
+                    </div>
+                    {{ form_entrega.submit(class="btn btn-primary w-100") }}
+                </form>
+            </div>
+        </div>
+        {% endif %}
     </div>
     <div class="col-lg-8">
         {% for estado, rs in por_estado.items() %}

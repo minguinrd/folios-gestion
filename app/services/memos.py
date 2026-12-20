@@ -11,12 +11,12 @@ devuelve sus reservados a `disponible` sin memo.
 import json
 from datetime import date
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 
 from app.extensions import db
 from app.models.centro import Centro
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
-from app.models.memo import ANIO_CON_MEMO, MEMO_RE, Memo
+from app.models.memo import ANIO_CON_MEMO, MEMO_RE, Memo, prefijo_memo
 from app.models.tipo_certificado import TipoCertificado
 from app.services.import_excel import COLUMNA_USUARIO, MAX_FOLIOS_POR_ARCHIVO, a_entero, a_fecha
 from app.utils import plural, utcnow
@@ -73,6 +73,26 @@ def estado_al_revertir_entrega(folio, hubo_devolucion_vacia):
     return 'devuelto_vacio' if hubo_devolucion_vacia else 'disponible'
 
 
+def centro_y_memo(f):
+    """(centro, memo) como en la hoja de Google: un reservado aún no tiene
+    entrega y su centro es el del memo; tras una devolución en blanco el memo
+    queda marcado como historial."""
+    entrega, memo = f.entrega, f.memo
+    if entrega and entrega.centro:
+        centro = entrega.centro.name
+    elif f.estado == 'reservado' and memo:
+        centro = memo.centro.name
+    else:
+        centro = ''
+    if memo is None:
+        texto = ''
+    elif f.estado == 'devuelto_vacio':
+        texto = f'{memo.numero} (devuelto en blanco)'
+    else:
+        texto = memo.numero
+    return centro, texto
+
+
 # ------------------------------------------------------------------- importación
 
 def _texto(valor):
@@ -91,6 +111,7 @@ def resolver_reservados(filas):
     tipos = {t.name.strip().lower(): t.id
              for t in TipoCertificado.query.filter_by(activo=True).all()}
     centros = {c.name: c for c in Centro.query.all()}
+    prefijo = prefijo_memo()
     numeros = {_texto(r.get('memo')).upper() for r in filas}
     existentes = {m.numero: m for m in Memo.query.filter(Memo.numero.in_(numeros))} \
         if numeros else {}
@@ -108,8 +129,8 @@ def resolver_reservados(filas):
         estado = _texto(row.get('estado')).lower()
         centro = centros.get(texto_centro)
         error = None
-        if not MEMO_RE.match(numero):
-            error = f'Número de memo inválido: {numero or "vacío"} (use DPSS1-AAAA-NNNN).'
+        if not MEMO_RE.match(numero) or MEMO_RE.match(numero).group(1) != prefijo:
+            error = f'Número de memo inválido: {numero or "vacío"} (use {prefijo}-AAAA-NNNN).'
         elif num is None or num < 1:
             error = 'Número de folio inválido.'
         elif anio is None or not 2000 <= anio <= 2100:
@@ -120,6 +141,9 @@ def resolver_reservados(filas):
             error = 'Fecha inválida (use dd/mm/aaaa).'
         elif fecha > date.today():
             error = 'La fecha no puede ser posterior a hoy.'
+        elif int(MEMO_RE.match(numero).group(2)) != fecha.year:
+            error = (f'El año del memo {numero} no coincide con su fecha '
+                     f'({fecha.strftime("%d/%m/%Y")}).')
         elif estado != 'reservado':
             error = f'Estado «{estado or "vacío"}»: el archivo solo trae reservados.'
         elif not texto_centro:
@@ -235,7 +259,8 @@ def reservar(grupos, *, actor, log_audit):
         if not aptos:
             continue
         if memo is None:
-            anio, secuencia = map(int, MEMO_RE.match(numero).groups())
+            _, anio, secuencia = MEMO_RE.match(numero).groups()
+            anio, secuencia = int(anio), int(secuencia)
             memo = Memo(numero=numero, anio=anio, secuencia=secuencia, fecha=g['fecha'],
                         centroId=centro.id, elaboradoPor=g['elaboradoPor'], userId=actor.id)
             db.session.add(memo)
@@ -248,6 +273,62 @@ def reservar(grupos, *, actor, log_audit):
         memos += 1
         reservados += len(aptos)
     return memos, reservados, omitidos
+
+
+# ------------------------------------------------------------- crear en la app
+
+def siguiente_numero(anio):
+    """(número, secuencia) del próximo memo del año: la mayor secuencia ya
+    registrada (creada aquí o importada de Bioestadística, anuladas incluidas)
+    + 1, con el prefijo vigente de la Marca."""
+    ultima = db.session.query(func.max(Memo.secuencia)).filter(Memo.anio == anio).scalar() or 0
+    if ultima >= 9999:
+        raise ErrorMemo(f'Se agotó la secuencia de memorándums de {anio} (9999).')
+    return f'{prefijo_memo()}-{anio}-{ultima + 1:04d}', ultima + 1
+
+
+def crear(*, centro_id, fecha, folio_ids, actor, log_audit):
+    """Hace un memo en la app: numera (siguiente_numero del año en curso) y
+    reserva los folios para el centro. Todo o nada: si algún folio ya no se
+    puede reservar, no crea nada y lo dice. No hace commit; un número
+    duplicado por una creación simultánea sale como IntegrityError al flush."""
+    centro = db.session.get(Centro, centro_id)
+    if centro is None or not centro.activo:
+        raise ErrorMemo('Centro de salud inválido.')
+    folio_ids = list(dict.fromkeys(folio_ids))
+    if not folio_ids:
+        raise ErrorMemo('Seleccione al menos un folio.')
+    folios = db.session.query(Folio).filter(Folio.id.in_(folio_ids)).with_for_update().all()
+    if len(folios) != len(folio_ids):
+        raise ErrorMemo('Algún folio elegido ya no existe. Refresque la página.')
+    no_aptos = sorted(f.folio for f in folios if motivo_no_reservable(f, None))
+    if no_aptos:
+        n = len(no_aptos)
+        raise ErrorMemo(f'{n} {plural(n, "folio ya no está disponible", "folios ya no están disponibles")} '
+                        f'({", ".join(map(str, no_aptos[:10]))}{" …" if n > 10 else ""}). '
+                        'Refresque la página.')
+    anio = date.today().year
+    numero, secuencia = siguiente_numero(anio)
+    memo = Memo(numero=numero, anio=anio, secuencia=secuencia, fecha=fecha, centroId=centro.id,
+                elaboradoPor=actor.username, userId=actor.id)
+    db.session.add(memo)
+    db.session.flush()
+    for f in folios:
+        f.estado, f.memoId = 'reservado', memo.id
+    log_audit(actor.id, 'INSERT', 'memos', memo.id, None,
+              {**memo.to_dict(), 'reservados': [f.id for f in folios]})
+    return memo
+
+
+def folios_reservables(tipo_id, anio):
+    """Para el formulario de Nuevo memorándum: los folios del tipo/año que se
+    pueden reservar (disponibles o devueltos en blanco, no nulos)."""
+    folios = Folio.query.filter(Folio.tipoCert_id == tipo_id, Folio.anioCert == anio,
+                                Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo.is_(False)) \
+        .order_by(Folio.folio, Folio.id).all()
+    return [{'id': f.id, 'texto': f'Folio {f.folio} - {f.tipo_cert.name}', 'folio': f.folio,
+             'anio': f.anioCert, 'tipo': f.tipoCert_id, 'tipo_nombre': f.tipo_cert.name}
+            for f in folios]
 
 
 # --------------------------------------------------------------------- anulación

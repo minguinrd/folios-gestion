@@ -11,7 +11,9 @@ Regla (por tipo de certificado activo):
   pendientes       = folios entregados al centro y aún no devueltos (estado
                      'entregado', no nulos; las transferencias ya mueven
                      EntregaFolio.centroId al centro destino).
-  sugerido         = max(0, existencia objetivo − pendientes).
+  reservados       = folios `reservado` (no nulos) en memos vigentes del
+                     centro: ya apartados para él, en camino.
+  sugerido         = max(0, existencia objetivo − pendientes − reservados).
   disponibles      = folios 'disponible' no nulos del tipo (informativo).
 
 Todo con consultas agregadas por tipo (GROUP BY), no una por tipo.
@@ -28,6 +30,7 @@ from app.models.centro_objetivo import CentroObjetivo
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
+from app.models.memo import Memo
 from app.models.tipo_certificado import TipoCertificado
 
 VENTANA_MESES_DEFAULT = 6
@@ -67,6 +70,11 @@ def sugerencias_centro(centro_id, hoy=None):
         .join(Folio, Folio.id == EntregaFolio.folio_id)
         .filter(EntregaFolio.centroId == centro_id,
                 Folio.estado == 'entregado', Folio.nulo.is_(False)))
+    reservados = _por_tipo(
+        db.session.query(Folio.tipoCert_id, func.count(Folio.id))
+        .join(Memo, Memo.id == Folio.memoId)
+        .filter(Memo.centroId == centro_id, Memo.anulado.is_(False),
+                Folio.estado == 'reservado', Folio.nulo.is_(False)))
     disponibles = _por_tipo(
         db.session.query(Folio.tipoCert_id, func.count(Folio.id))
         .filter(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo.is_(False)))
@@ -94,13 +102,15 @@ def sugerencias_centro(centro_id, hoy=None):
         else:
             objetivo, origen = 0, SIN_HISTORIAL
         n_pendientes = pendientes.get(tipo.id, 0)
-        sugerido = max(0, objetivo - n_pendientes)
+        n_reservados = reservados.get(tipo.id, 0)
+        sugerido = max(0, objetivo - n_pendientes - n_reservados)
         n_disponibles = disponibles.get(tipo.id, 0)
         resultado.append({
             'tipo': {'id': tipo.id, 'nombre': tipo.name, 'color': tipo.color},
             'devueltos': n_devueltos,
             'consumo_mensual': round(consumo, 1),
             'pendientes': n_pendientes,
+            'reservados': n_reservados,
             'objetivo': objetivo,
             'origen': origen,
             'sugerido': sugerido,

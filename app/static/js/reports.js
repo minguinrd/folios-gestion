@@ -51,7 +51,7 @@
     function renderRows(folios) {
         reportesBody.innerHTML = '';
         if (folios.length === 0) {
-            reportesBody.innerHTML = '<tr><td colspan="12" class="text-center text-muted py-4">No hay folios para los filtros seleccionados</td></tr>';
+            reportesBody.innerHTML = '<tr><td colspan="13" class="text-center text-muted py-4">No hay folios para los filtros seleccionados</td></tr>';
             return;
         }
         const rows = folios.map(f => {
@@ -88,6 +88,7 @@
                 + '<td>' + (f.entregado_por ? '<span class="badge bg-primary">' + escapeHtml(f.entregado_por) + '</span>' : '<span class="text-muted">-</span>') + '</td>'
                 + '<td>' + (f.fechaDevolucion ? escapeHtml(f.fechaDevolucion) : '<span class="text-muted">-</span>') + '</td>'
                 + '<td>' + (f.recibido_por ? '<span class="badge bg-success">' + escapeHtml(f.recibido_por) + '</span>' : '<span class="text-muted">-</span>') + '</td>'
+                + '<td>' + (f.memo ? escapeHtml(f.memo) : '<span class="text-muted">-</span>') + '</td>'
                 + '</tr>';
         });
         reportesBody.innerHTML = rows.join('');

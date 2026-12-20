@@ -53,3 +53,31 @@ class ImportarEntregaForm(FlaskForm):
         FileAllowed(['xlsx'], message='El archivo debe ser un Excel (.xlsx).'),
     ])
     submit = SubmitField('Validar archivo')
+
+
+class MemoCreateForm(FlaskForm):
+    """Nuevo memorándum: el número lo pone la app; los folios llegan como
+    folio_ids desde la tabla de renglones (como Nueva entrega)."""
+    folio_ids = SelectMultipleField('Folios', coerce=int, validators=[
+        DataRequired(message='Seleccione al menos un folio.'),
+    ])
+    fecha = FechaLatinaField('Fecha del memo', validators=[
+        DataRequired(message='Seleccione una fecha.'),
+        NoFutura(),
+    ])
+    centroId = SelectField('Centro de Salud', coerce=coerce_id_opcional,
+                           validators=[DataRequired(message='Seleccione el centro de salud.')])
+    submit = SubmitField('Crear memorándum')
+
+
+class EntregaMemoForm(FlaskForm):
+    """Entregar un memo completo: centro y folios los pone el memo."""
+    fechaEntrega = FechaLatinaField('Fecha de Entrega', validators=[
+        DataRequired(message='Seleccione una fecha.'),
+        NoFutura(),
+    ])
+    recibidoPor = StringField('Recibido por', filters=[_limpiar], validators=[
+        DataRequired(message='Indique el nombre de quien recibe los folios.'),
+        Length(max=120, message='Máximo 120 caracteres.'),
+    ])
+    submit = SubmitField('Registrar entrega')

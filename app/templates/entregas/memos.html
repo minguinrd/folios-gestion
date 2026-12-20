@@ -11,6 +11,11 @@
         <i class="fas fa-file-signature me-2 text-primary" aria-hidden="true"></i>Memorándums de entrega
     </h4>
     <div class="d-flex gap-2">
+        {% if puede('memos.crear') %}
+        <a href="{{ url_for('entregas.memo_nuevo') }}" class="btn btn-primary">
+            <i class="fas fa-plus me-1" aria-hidden="true"></i>Nuevo memorándum
+        </a>
+        {% endif %}
         {% if puede('memos.importar') %}
         <a href="{{ url_for('entregas.memos_importar') }}" class="btn btn-outline-success">
             <i class="fas fa-file-import me-1" aria-hidden="true"></i>Importar reservados

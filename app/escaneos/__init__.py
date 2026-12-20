@@ -1,3 +1,5 @@
+from datetime import date
+
 from flask import Blueprint, current_app, jsonify, render_template
 from flask_login import current_user
 
@@ -26,6 +28,10 @@ def subir():
              db.session.query(Folio.anioCert).distinct()
              .order_by(Folio.anioCert.desc()).all()]
     form.anio.choices = [(a, str(a)) for a in anios]
+    if not form.is_submitted() and date.today().year in anios:
+        # Como los listados: el año en curso, no el más alto (folios del año
+        # siguiente recibidos por adelantado no deben cambiar el default).
+        form.anio.data = date.today().year
     # Todos los tipos (también inactivos): un folio viejo puede ser de un tipo
     # ya desactivado y su escaneo debe poder subirse igual.
     tipos = TipoCertificado.query.order_by(TipoCertificado.name).all()

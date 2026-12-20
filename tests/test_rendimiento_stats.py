@@ -40,8 +40,9 @@ def test_dashboard_kpis_agregados_correctos(auth_client, app, tipo, centro, oper
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     numeros = [int(n) for n in re.findall(r'<h3 class="fw-bold mb-0[^"]*">(\d+)</h3>', html)]
-    assert len(numeros) == 6, f'KPIs encontrados: {numeros}'
-    total, digitados, escaneados, nulos, entregados, devueltos = numeros
+    assert len(numeros) == 7, f'KPIs encontrados: {numeros}'
+    total, digitados, escaneados, nulos, reservados, entregados, devueltos = numeros
+    assert reservados == 0  # sin memorándums en estos datos
     # Disponibles ya no es tarjeta: es la sección de arriba, desglosada por tipo.
     disponibles = int(re.search(r'id="disponibles-total"[^>]*>(\d+)<', html).group(1))
     assert dict(total=total, digitados=digitados, escaneados=escaneados, nulos=nulos,

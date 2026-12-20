@@ -69,6 +69,11 @@ def sembrar(db):
     # Encabezados (una fila por entrega/devolución), igual que tras restaurar un respaldo viejo.
     from app.services.movimientos import agrupar_sin_encabezado
     agrupar_sin_encabezado()
+    # Defunciones 2027 (5000–5059) para el recorrido de memorándums
+    # (test_ultimo_memorandos.py); los listados filtran por el año en curso.
+    for n in range(5000, 5060):
+        db.session.add(Folio(rangoId=10, anioCert=2027, tipoCert_id=tipos[0].id, folio=n,
+                             estado='disponible'))
     db.session.commit()
 
 

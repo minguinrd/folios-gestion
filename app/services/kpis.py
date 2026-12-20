@@ -10,7 +10,7 @@ from app.models.folio import ESTADOS_ENTREGABLES, Folio
 
 
 def conteos_folios(query):
-    """7 conteos (total, digitado, escaneado, nulo, disponible, entregado, devuelto).
+    """8 conteos (total, digitado, escaneado, nulo, disponible, reservado, entregado, devuelto).
 
     `entregado`/`devuelto` excluyen nulos, igual que los filtros de estado de
     los listados, para que las tarjetas coincidan con las filas visibles.
@@ -23,11 +23,13 @@ def conteos_folios(query):
         func.coalesce(func.sum(case(
             (and_(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo == False), 1), else_=0)), 0),
         func.coalesce(func.sum(case(
+            (and_(Folio.estado == 'reservado', Folio.nulo == False), 1), else_=0)), 0),
+        func.coalesce(func.sum(case(
             (and_(Folio.estado == 'entregado', Folio.nulo == False), 1), else_=0)), 0),
         func.coalesce(func.sum(case(
             (and_(Folio.estado == 'devuelto', Folio.nulo == False), 1), else_=0)), 0),
     ).one()
-    total, digitados, escaneados, nulos, disponibles, entregados, devueltos = row
+    total, digitados, escaneados, nulos, disponibles, reservados, entregados, devueltos = row
 
     return {
         'total': int(total or 0),
@@ -35,6 +37,7 @@ def conteos_folios(query):
         'escaneados': int(escaneados or 0),
         'nulos': int(nulos or 0),
         'disponibles': int(disponibles or 0),
+        'reservados': int(reservados or 0),
         'entregados': int(entregados or 0),
         'devueltos': int(devueltos or 0),
     }

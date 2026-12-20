@@ -112,6 +112,7 @@ def index():
         nulos=nulos,
         disponibles=disponibles,
         disponibles_tipo=disponibles_tipo,
+        reservados=kpis['reservados'],
         entregados=entregados,
         devueltos=devueltos,
         entregas_recientes=entregas_recientes,
@@ -255,6 +256,7 @@ def folios_por_tipo():
         'escaneado': (Folio.escaneado == True,),
         'nulo': (Folio.nulo == True,),
         'disponible': (Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo == False),
+        'reservado': (Folio.estado == 'reservado', Folio.nulo == False),
         'entregado': (Folio.estado == 'entregado', Folio.nulo == False),
         'devuelto': (Folio.estado == 'devuelto', Folio.nulo == False),
     }

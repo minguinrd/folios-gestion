@@ -690,3 +690,15 @@ def test_escaneo_exige_sesion(client, app, tipo, scans_dir):
     db.session.commit()
     _jpg(scans_dir / '2026' / str(tipo.id) / '4324.jpg')
     assert client.get(f'/folios/{folio.id}/escaneo').status_code in (302, 401)
+
+
+def test_subir_propone_el_anio_en_curso_aunque_haya_folios_del_siguiente(admin_client, tipo):
+    import re
+    from datetime import date
+    from tests.conftest import make_folio
+    hoy = date.today().year
+    make_folio(tipo, anio=hoy, numero=1)
+    make_folio(tipo, anio=hoy + 1, numero=2)
+    db.session.commit()
+    html = admin_client.get('/escaneos/subir').get_data(as_text=True)
+    assert re.search(rf'<option selected value="{hoy}">|<option value="{hoy}" selected>', html)

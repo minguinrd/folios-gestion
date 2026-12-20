@@ -12,6 +12,9 @@ SUBTITULO_DEFECTO = 'Bioestadística D1'
 # Vacío = estos valores (nunca se muestran en blanco).
 INSTITUCION_DEFECTO = 'Dirección Provincial de Salud Santiago 1'
 DEPARTAMENTO_DEFECTO = 'Departamento de Bioestadística'
+# Abreviatura de la institución: prefijo del número de memorándum (PREFIJO-AAAA-NNNN).
+MEMO_PREFIJO_DEFECTO = 'DPSS1'
+MEMO_PREFIJO_MAX = 12
 
 NOMBRE_MAX = 50
 SUFIJO_MAX = 50
@@ -50,6 +53,7 @@ class MarcaConfig(db.Model):
     subtitulo = db.Column(db.String(SUBTITULO_MAX), default=SUBTITULO_DEFECTO)
     institucion = db.Column(db.String(INSTITUCION_MAX))
     departamento = db.Column(db.String(DEPARTAMENTO_MAX))
+    memo_prefijo = db.Column(db.String(MEMO_PREFIJO_MAX))  # NULL = MEMO_PREFIJO_DEFECTO
     logo = db.Column(_IMAGEN)
     logo_mime = db.Column(db.String(50))
     favicon = db.Column(_IMAGEN)

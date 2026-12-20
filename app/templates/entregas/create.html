@@ -199,7 +199,8 @@
                 valor.textContent = s.sugerido;
                 const extra = document.createElement('span');
                 extra.className = 'text-muted';
-                extra.textContent = ' (tiene ' + s.pendientes + ' pendiente' + (s.pendientes === 1 ? '' : 's') + ')';
+                extra.textContent = ' (tiene ' + s.pendientes + ' pendiente' + (s.pendientes === 1 ? '' : 's')
+                    + (s.reservados ? ' y ' + s.reservados + ' reservado' + (s.reservados === 1 ? '' : 's') + ' en memos' : '') + ')';
                 li.append(nombre, valor, extra);
                 listaSug.appendChild(li);
             });
