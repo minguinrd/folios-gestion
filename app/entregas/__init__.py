@@ -70,10 +70,11 @@ def folios_disponibles():
     q = request.args.get('q', '').strip()
     tipo_id = request.args.get('tipo', type=int)
     anio = request.args.get('anio', type=int)
+    centro_id = request.args.get('centro', type=int)  # suma los reservados a ese centro
     # limit solo lo manda el create (sin búsqueda pide el total del tipo);
     # sin el parámetro se mantiene el tope de 100 que usa editar entrega.
     limit = min(max(request.args.get('limit', 100, type=int), 1), mov.MAX_FOLIOS_SELECT)
-    folios, total = mov.folios_disponibles(q, tipo_id, limit, anio)
+    folios, total = mov.folios_disponibles(q, tipo_id, limit, anio, centro_id)
     response = jsonify(folios)
     # El select puede quedar truncado (total > limit): el JS avisa al usuario.
     response.headers['X-Folios-Total'] = str(total)
@@ -89,7 +90,8 @@ def create():
     # choices solo en POST y solo para los folios enviados (validación):
     # en GET el select se llena vía JS contra /api/folios-disponibles.
     seleccionados = request.form.getlist('folio_ids', type=int) if request.method == 'POST' else []
-    form.folio_ids.choices = mov.choices_folios_entrega(seleccionados)
+    form.folio_ids.choices = mov.choices_folios_entrega(
+        seleccionados, request.form.get('centroId', type=int))
     form.centroId.choices = mov.choices_centros(
         None, placeholder='Seleccione el centro de salud')
 
@@ -290,6 +292,9 @@ def anular(id):
         flash(str(e), 'danger')
         return redirect(url_for('entregas.detalle', id=id))
     flash(f'Entrega #{id} anulada: {count} '
-          f'{plural(count, "folio vuelve a estar disponible", "folios vuelven a estar disponibles")}.',
-          'success')
+          f'{plural(count, "folio vuelve", "folios vuelven")} a su estado anterior '
+          '(disponible, o reservado si tiene memorándum).', 'success')
     return redirect(url_for('entregas.index'))
+
+
+from app.entregas import memos  # noqa: E402,F401  (rutas /entregas/memos)

@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+
+{% block title %}Importar reservados{% endblock %}
+{% from 'components/migas.html' import migas %}
+{% block migas %}{{ migas([('Entregas', url_for('entregas.index')), ('Memorándums', url_for('entregas.memos')), ('Importar reservados', none)]) }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0">
+        <i class="fas fa-file-import me-2 text-primary"></i>Importar reservados de Bioestadística
+    </h4>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('entregas.memos_plantilla') }}" class="btn btn-outline-success">
+            <i class="fas fa-download me-1"></i>Descargar plantilla
+        </a>
+        <a href="{{ url_for('entregas.memos') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i>Volver
+        </a>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <p class="text-muted mb-3">
+                    El Excel «Para soporte …» de Bioestadística, con estas columnas en la fila 1:
+                    <code>memo</code> (DPSS1-AAAA-NNNN), <code>folio</code>, <code>tipoCert</code>,
+                    <code>anioCert</code>, <code>fecha</code> (del memo, dd/mm/aaaa),
+                    <code>centro</code> (nombre exacto del centro), <code>estado</code>
+                    (siempre <code>reservado</code>) y <code>usuario</code> (quien hizo el memo).
+                    Una fila por folio (máx. 5000). Cada folio válido queda
+                    <strong>reservado</strong> con su memo y su centro; se rechaza la fila
+                    si el folio no está disponible, si ya está en otro memo o si el memo
+                    es de otro centro o está anulado.
+                </p>
+                <form method="POST" enctype="multipart/form-data" data-loading>
+                    {{ form.hidden_tag() }}
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            {{ form.archivo.label(class="form-label fw-semibold") }}
+                            {{ form.archivo(class="form-control", accept=".xlsx") }}
+                            {% for error in form.archivo.errors %}
+                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            {{ form.submit(class="btn btn-primary w-100") }}
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {% if preview %}
+        {% set invalidas = preview|selectattr('error')|list %}
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <div class="alert {% if total_validas %}alert-info{% else %}alert-danger{% endif %} mb-3" role="status" tabindex="-1">
+                    <i class="fas fa-list-check me-1"></i>
+                    <strong>{{ total_validas }}</strong> folio(s) se pueden reservar de <strong>{{ preview|length }}</strong>
+                    {%- if memos_archivo %} en <strong>{{ memos_archivo[:5]|join(', ') }}{{ ' y más' if memos_archivo|length > 5 else '' }}</strong>{% endif %}.
+                    {% if invalidas %}<strong>{{ invalidas|length }}</strong> fila(s) rechazada(s), con su motivo abajo.{% endif %}
+                    {% if invalidas|length > max_mostrar %}
+                        Se muestran las primeras {{ max_mostrar }}.
+                    {% endif %}
+                </div>
+
+                {% if invalidas %}
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:60px">#</th>
+                                <th>Memo</th>
+                                <th>Folio</th>
+                                <th>Fecha</th>
+                                <th>Centro</th>
+                                <th>Elaborado por</th>
+                                <th>Motivo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in invalidas[:max_mostrar] %}
+                            <tr>
+                                <td>{{ p.n }}</td>
+                                <td>{{ p.memo or '—' }}</td>
+                                <td class="col-folio">{{ p.etiqueta }}</td>
+                                <td>{{ p.fecha.strftime('%d/%m/%Y') if p.fecha else '—' }}</td>
+                                <td>
+                                    {% if p.centro %}
+                                        <span class="badge bg-info text-dark">{{ p.centro }}</span>
+                                    {% else %}
+                                        <span class="text-muted">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if p.elaborado %}
+                                        <span class="badge bg-secondary">{{ p.elaborado }}</span>
+                                    {% else %}
+                                        <span class="text-muted">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge bg-danger">{{ p.error }}</span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-success mb-0" role="status">
+                    <i class="fas fa-check-circle me-1"></i>
+                    Todas las filas del archivo son válidas; no hay filas
+                    inválidas que revisar.
+                </div>
+                {% endif %}
+
+                {% if total_validas %}
+                <form method="POST" action="{{ url_for('entregas.memos_importar_confirmar') }}" data-loading>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="payload" value="{{ payload_json }}">
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{{ url_for('entregas.memos') }}" class="btn btn-outline-secondary">Cancelar</a>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-file-import me-1"></i>Reservar folios válidos
+                        </button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

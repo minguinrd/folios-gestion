@@ -488,6 +488,13 @@ def cambiar_estado(id):
                 'folios/_form_estado.html', folio=folio))
         return redirect(url_for('folios.details', id=folio.id))
     nuevo = request.form.get('estado', '').strip()
+    if folio.estado == 'reservado':
+        # Su memo manda: liberarlo a mano dejaría el memo con un folio fantasma.
+        error = 'El folio está reservado en un memorándum: anule el memo para liberarlo.'
+        if quiere_json():
+            return jsonify(ok=False, error=error), 400
+        flash(error, 'danger')
+        return redirect(url_for('folios.details', id=folio.id))
     if nuevo not in ESTADOS_CORREGIBLES:
         if quiere_json():
             return jsonify(ok=False, error='Estado inválido.'), 400

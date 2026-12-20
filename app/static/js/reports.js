@@ -60,6 +60,8 @@
                 ? '<span class="badge bg-danger">Nulo</span>'
                 : f.estado === 'disponible'
                     ? '<span class="badge bg-secondary">Disponible</span>'
+                    : f.estado === 'reservado'
+                    ? '<span class="badge bg-primary">Reservado</span>'
                     : f.estado === 'entregado'
                         ? '<span class="badge bg-info text-dark">Entregado</span>'
                         : f.estado === 'devuelto'

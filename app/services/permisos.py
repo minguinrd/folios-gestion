@@ -31,6 +31,8 @@ PERMISOS = {
     'entregas.gestionar': ('Crear/editar entregas', 'edit'),
     'devoluciones.gestionar': ('Crear/editar devoluciones', 'edit'),
     'entregas.anular': ('Anular entregas registradas por error', 'admin'),
+    'memos.importar': ('Importar memorándums de entrega (reservados)', 'admin'),
+    'memos.anular': ('Anular memorándums de entrega', 'admin'),
     'devoluciones.anular': ('Anular devoluciones registradas por error', 'admin'),
     'folios.actualizar': ('Actualizar estado de folios', 'edit'),
     'folios.transferir': ('Transferir folios entre centros', 'admin'),

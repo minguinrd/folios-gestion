@@ -5,6 +5,7 @@
 {% macro estado_badge(estado, extra='') -%}
 {%- set mapa = {
     'disponible': ('bg-secondary', 'Disponible'),
+    'reservado': ('bg-primary', 'Reservado'),
     'entregado': ('bg-info text-dark', 'Entregado'),
     'devuelto': ('bg-success', 'Devuelto'),
     'perdido': ('bg-warning text-dark', 'Perdido'),

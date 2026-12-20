@@ -27,6 +27,8 @@ from app.models.entrega_folio import EntregaFolio
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.services.import_excel import COLUMNA_USUARIO, a_entero, a_fecha
+from app.services.memos import (estado_al_revertir_entrega, filtro_entregables,
+                                motivo_no_entregable)
 from app.services.queries import (anios_con_folios, numero_contiene, resolver_usuario_nombre,
                                   usuario_activo)
 from app.utils import plural
@@ -59,14 +61,13 @@ def choices_centros(actual_id, placeholder=None):
     return choices
 
 
-def choices_folios_entrega(folio_ids):
-    """Choices de creación de entrega: solo los folios enviados y disponibles."""
+def choices_folios_entrega(folio_ids, centro_id):
+    """Choices de creación de entrega: solo los folios enviados que se pueden
+    entregar a `centro_id` (filtro_entregables: memo desde 2027)."""
     if not folio_ids:
         return []
     folios = Folio.query.filter(
-        Folio.id.in_(folio_ids),
-        Folio.estado.in_(ESTADOS_ENTREGABLES),
-        Folio.nulo.is_(False),
+        Folio.id.in_(folio_ids), filtro_entregables(centro_id),
     ).order_by(Folio.folio, Folio.id).all()
     return [(f.id, f'Folio {f.folio}') for f in folios]
 
@@ -86,14 +87,15 @@ def choices_folios_devolucion(folio_ids, centro_id):
     return [(f.id, f'Folio {f.folio} - {f.tipo_cert.name}') for f in folios]
 
 
-def folios_disponibles(q, tipo_id=None, limit=100, anio=None):
+def folios_disponibles(q, tipo_id=None, limit=100, anio=None, centro_id=None):
     """(lista, total) de búsqueda para el select de nueva entrega.
 
-    `tipo_id` y `anio` son solo filtros de vista (no se validan en el POST).
+    `tipo_id` y `anio` son solo filtros de vista (no se validan en el POST);
+    `centro_id` suma los reservados en memos de ese centro.
     `total` es el conteo sin el límite: el JS detecta con él si el select
     quedó truncado y avisa al usuario.
     """
-    query = Folio.query.filter(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo.is_(False))
+    query = Folio.query.filter(filtro_entregables(centro_id))
     if tipo_id:
         query = query.filter_by(tipoCert_id=tipo_id)
     if anio:
@@ -226,7 +228,12 @@ def resolver_folios_para_importar(filas, *, estado, excluir_nulos=False):
                 preview[idx]['error'] = 'Folio repetido en el archivo.'
                 continue
             vistos.add(clave)
-            if folio.estado not in (ESTADOS_ENTREGABLES if estado == 'disponible' else (estado,)):
+            if estado == 'disponible':
+                motivo = motivo_no_entregable(folio, centro_id)
+                if motivo:
+                    preview[idx]['error'] = motivo
+                    continue
+            elif folio.estado != estado:
                 preview[idx]['error'] = f'El folio no está {estado}.'
                 continue
             if excluir_nulos and folio.nulo:
@@ -309,7 +316,7 @@ def liberar_en_blanco(*, folio_ids, fecha, actor, log_audit):
                 fechaEntrega=entrega.fechaEntrega,
                 recibidoPor=entrega.recibidoPor,
                 entregadoPorId=entrega.userId,
-                fechaDevolucion=fecha, userId=actor.id)
+                fechaDevolucion=fecha, userId=actor.id, memoId=folio.memoId)
             db.session.add(historial)
             datos = entrega.to_dict()
             db.session.delete(entrega)
@@ -364,6 +371,11 @@ def crear_movimiento(*, modelo, fecha_field, folio_ids, fecha, centro_id, user,
             continue
         if excluir_nulos and folio.nulo:
             continue
+        if modelo is EntregaFolio:
+            if motivo_no_entregable(folio, centro_id):
+                continue
+            if folio.estado != 'reservado':
+                folio.memoId = None  # memo de una devolución en blanco: queda en su historial
         registros.append(modelo(
             folio_id=folio_id,
             **{fecha_field: fecha},
@@ -509,11 +521,11 @@ def _no_reversibles(modelo, folios):
 
 def _revertir(modelo, folio):
     """Estado del folio al deshacer su movimiento: una entrega vuelve a
-    disponible (o devuelto vacío si ya tuvo una devolución en blanco); una
-    devolución, a entregado."""
+    reservado si tiene memo vigente, si no a disponible (o devuelto vacío si
+    ya tuvo una devolución en blanco); una devolución, a entregado."""
     if modelo is EntregaFolio:
         vacia = DevolucionVacia.query.filter_by(folio_id=folio.id).first()
-        folio.estado = 'devuelto_vacio' if vacia else 'disponible'
+        folio.estado = estado_al_revertir_entrega(folio, vacia is not None)
     else:
         folio.estado = 'entregado'
 
@@ -537,7 +549,7 @@ def candidatos_edicion(modelo, encabezado, tipo_id, anio):
         Folio.tipoCert_id == tipo_id, Folio.anioCert == anio)
     propios = base.join(modelo, modelo.folio_id == Folio.id).filter(columna_fk == encabezado.id)
     if modelo is EntregaFolio:
-        otros = base.filter(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo.is_(False))
+        otros = base.filter(filtro_entregables(encabezado.centroId))
     else:
         otros = base.join(EntregaFolio, EntregaFolio.folio_id == Folio.id).filter(
             EntregaFolio.centroId == encabezado.centroId, Folio.estado == 'entregado')
@@ -658,7 +670,13 @@ def editar_folios(*, modelo, encabezado, folio_ids, actor, log_audit, rangos=())
     if faltan:
         raise ErrorEdicion('Algún folio elegido ya no existe. Refresque la página.')
     if es_entrega:
-        ajenos = [f for i in agregar if (f := folios[i]).estado not in ESTADOS_ENTREGABLES or f.nulo]
+        motivos = {i: m for i in agregar if (m := motivo_no_entregable(folios[i], encabezado.centroId))}
+        if motivos:
+            n = len(motivos)
+            raise ErrorEdicion(f'{n} {plural(n, "folio no se puede", "folios no se pueden")} agregar '
+                               f'({_muestra(folios[i].folio for i in motivos)}): '
+                               f'{next(iter(motivos.values()))}')
+        ajenos = []
     else:
         ajenos = [f for i in agregar if (f := folios[i]).estado != 'entregado'
                   or f.entrega is None or f.entrega.centroId != encabezado.centroId]
@@ -678,6 +696,8 @@ def editar_folios(*, modelo, encabezado, folio_ids, actor, log_audit, rangos=())
         _revertir(modelo, folio)
     registros = []
     for i in agregar:
+        if es_entrega and folios[i].estado != 'reservado':
+            folios[i].memoId = None  # memo de una devolución en blanco: queda en su historial
         datos = {'fechaEntrega': encabezado.fecha, 'recibidoPor': encabezado.recibidoPor} \
             if es_entrega else {'fechaDevolucion': encabezado.fecha}
         registros.append(modelo(folio_id=i, centroId=encabezado.centroId,
@@ -725,7 +745,7 @@ def resumen_cambios(agregados, quitados, vuelven):
 
 # Cómo se registra cada movimiento (crear_movimiento): de qué estado a cuál.
 REGISTRO = {
-    EntregaFolio: dict(fecha_field='fechaEntrega', estado_origen=ESTADOS_ENTREGABLES,
+    EntregaFolio: dict(fecha_field='fechaEntrega', estado_origen=ESTADOS_ENTREGABLES + ('reservado',),
                        estado_destino='entregado', excluir_nulos=True,
                        tabla_audit='entrega_folios'),
     DevolucionFolio: dict(fecha_field='fechaDevolucion', estado_origen='entregado',
@@ -773,7 +793,8 @@ def registrar_importacion(modelo, items, *, actor, log_audit):
         raise ErrorImportacion('Centro de salud inválido.')
     mapa = {fid: (uid, fecha, cid) for fid, uid, fecha, cid in items}
     if modelo is EntregaFolio:
-        validos = [fid for fid, _ in choices_folios_entrega(list(mapa))]
+        folios = Folio.query.filter(Folio.id.in_(list(mapa))).all()
+        validos = [f.id for f in folios if motivo_no_entregable(f, mapa[f.id][2]) is None]
         vacio = 'Ningún folio sigue disponible para entrega.'
     else:
         validos = folios_devolubles({fid: cid for fid, (_, _, cid) in mapa.items()},
@@ -821,6 +842,9 @@ def editar_encabezado(modelo, encabezado, *, fecha, actor, log_audit, centro_id=
         if cambia_centro and devoluciones:
             raise ErrorEdicion('Hay folios de esta entrega ya devueltos: '
                                'no puede cambiarse el centro.')
+        if cambia_centro and any(r.folio.memoId for r in quedan):
+            raise ErrorEdicion('Hay folios de esta entrega con memorándum: el centro '
+                               'es el del memo y no puede cambiarse.')
         if cambia_centro and any(r.centroId != encabezado.centroId for r in quedan):
             raise ErrorEdicion('Hay folios de esta entrega transferidos a otro '
                                'centro: no puede cambiarse el centro.')

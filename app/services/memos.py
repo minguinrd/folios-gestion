@@ -1,0 +1,277 @@
+"""Memorándums de entrega (desde 2027): reservar, anular y la regla de entrega.
+
+Fase actual: Bioestadística numera el memo y manda a soporte el Excel de
+reservados (`memo | folio | tipoCert | anioCert | fecha | centro | estado |
+usuario`). Importarlo pone cada folio `reservado` con su memo; la entrega
+solo acepta reservados al centro de su memo (`motivo_no_entregable`), y desde
+ANIO_CON_MEMO un `disponible` sin memo ya no se entrega. Anular el memo
+devuelve sus reservados a `disponible` sin memo.
+"""
+
+import json
+from datetime import date
+
+from sqlalchemy import and_, or_, select
+
+from app.extensions import db
+from app.models.centro import Centro
+from app.models.folio import ESTADOS_ENTREGABLES, Folio
+from app.models.memo import ANIO_CON_MEMO, MEMO_RE, Memo
+from app.models.tipo_certificado import TipoCertificado
+from app.services.import_excel import COLUMNA_USUARIO, MAX_FOLIOS_POR_ARCHIVO, a_entero, a_fecha
+from app.utils import plural, utcnow
+
+HEADERS_RESERVADOS = ['memo', 'folio', 'tipoCert', 'anioCert', 'fecha', 'centro', 'estado',
+                      COLUMNA_USUARIO]
+
+
+class ErrorMemo(Exception):
+    """Operación sobre memos que no escribe nada (mensaje para el flash)."""
+
+
+# --------------------------------------------------------------- regla de entrega
+
+def motivo_no_entregable(folio, centro_id):
+    """None si `folio` puede entregarse a `centro_id`; si no, el motivo.
+
+    Reservado → solo al centro de su memo vigente. Disponible / devuelto
+    vacío → solo si es de un año anterior a ANIO_CON_MEMO. Nulo, nunca.
+    """
+    if folio.nulo:
+        return 'El folio está marcado como nulo.'
+    if folio.estado == 'reservado':
+        memo = folio.memo
+        if memo is None or memo.anulado:
+            return 'El folio está reservado sin un memo vigente.'
+        if memo.centroId != centro_id:
+            return f'Reservado en el memo {memo.numero} para {memo.centro.name}.'
+        return None
+    if folio.estado not in ESTADOS_ENTREGABLES:
+        return 'El folio no está disponible.'
+    if folio.anioCert >= ANIO_CON_MEMO:
+        return (f'Folio de {folio.anioCert}: debe estar reservado en un memorándum '
+                'para entregarse.')
+    return None
+
+
+def filtro_entregables(centro_id):
+    """Misma regla que motivo_no_entregable, como condición SQL sobre Folio."""
+    sin_memo = and_(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.anioCert < ANIO_CON_MEMO)
+    condicion = sin_memo
+    if centro_id:
+        memos_del_centro = select(Memo.id).where(Memo.centroId == centro_id,
+                                                 Memo.anulado.is_(False))
+        condicion = or_(sin_memo, and_(Folio.estado == 'reservado',
+                                       Folio.memoId.in_(memos_del_centro)))
+    return and_(Folio.nulo.is_(False), condicion)
+
+
+def estado_al_revertir_entrega(folio, hubo_devolucion_vacia):
+    """Al anular/quitar una entrega: con memo vigente vuelve a reservado."""
+    if folio.memo is not None and not folio.memo.anulado:
+        return 'reservado'
+    return 'devuelto_vacio' if hubo_devolucion_vacia else 'disponible'
+
+
+# ------------------------------------------------------------------- importación
+
+def _texto(valor):
+    return '' if valor is None else str(valor).strip()
+
+
+def resolver_reservados(filas):
+    """Filas del Excel de reservados → (preview, payload).
+
+    preview: una entrada por fila con 'error' (motivo en español) o None.
+    payload: [{'id', 'memo', 'fecha', 'centroId', 'elaboradoPor'}] de las
+    válidas. Se rechaza la fila si el folio no está disponible (o devuelto en
+    blanco), si ya está en otro memo, o si el memo es de otro centro o está
+    anulado; un memo es para UN solo centro (también dentro del archivo).
+    """
+    tipos = {t.name.strip().lower(): t.id
+             for t in TipoCertificado.query.filter_by(activo=True).all()}
+    centros = {c.name: c for c in Centro.query.all()}
+    numeros = {_texto(r.get('memo')).upper() for r in filas}
+    existentes = {m.numero: m for m in Memo.query.filter(Memo.numero.in_(numeros))} \
+        if numeros else {}
+
+    preview, pendientes = [], []
+    centro_en_archivo = {}  # memo → centro_id de su primera fila válida
+    for n, row in enumerate(filas, 1):
+        numero = _texto(row.get('memo')).upper()
+        num = a_entero(row.get('folio'))
+        anio = a_entero(row.get('anioCert'))
+        nombre = _texto(row.get('tipoCert'))
+        tipo_id = tipos.get(nombre.lower())
+        fecha = a_fecha(row.get('fecha'))
+        texto_centro = _texto(row.get('centro'))
+        estado = _texto(row.get('estado')).lower()
+        centro = centros.get(texto_centro)
+        error = None
+        if not MEMO_RE.match(numero):
+            error = f'Número de memo inválido: {numero or "vacío"} (use DPSS1-AAAA-NNNN).'
+        elif num is None or num < 1:
+            error = 'Número de folio inválido.'
+        elif anio is None or not 2000 <= anio <= 2100:
+            error = 'Año fuera de rango (2000-2100).'
+        elif tipo_id is None:
+            error = f'Tipo de certificado desconocido: {nombre or "vacío"}.'
+        elif fecha is None:
+            error = 'Fecha inválida (use dd/mm/aaaa).'
+        elif fecha > date.today():
+            error = 'La fecha no puede ser posterior a hoy.'
+        elif estado != 'reservado':
+            error = f'Estado «{estado or "vacío"}»: el archivo solo trae reservados.'
+        elif not texto_centro:
+            error = 'Centro de salud vacío.'
+        elif centro is None:
+            error = f'Centro de salud desconocido: {texto_centro}.'
+        elif not centro.activo:
+            error = f'Centro de salud inactivo: {texto_centro}.'
+        elif numero in existentes and existentes[numero].anulado:
+            error = f'El memo {numero} está anulado: su número no se reutiliza.'
+        elif numero in existentes and existentes[numero].centroId != centro.id:
+            error = f'El memo {numero} es de {existentes[numero].centro.name}.'
+        elif centro_en_archivo.setdefault(numero, centro.id) != centro.id:
+            error = f'El memo {numero} trae otro centro en una fila anterior: un memo es para un solo centro.'
+        preview.append({
+            'n': n, 'memo': numero or None,
+            'etiqueta': f'Folio {num if num is not None else "?"} - {nombre or "?"} {anio or ""}',
+            'fecha': fecha, 'centro': texto_centro or None,
+            'centro_id': centro.id if centro else None,
+            'elaborado': _texto(row.get(COLUMNA_USUARIO)) or None, 'error': error,
+        })
+        if error is None:
+            pendientes.append((len(preview) - 1, num, anio, tipo_id))
+
+    if pendientes:
+        encontrados = Folio.query.filter(
+            Folio.anioCert.in_({p[2] for p in pendientes}),
+            Folio.tipoCert_id.in_({p[3] for p in pendientes}),
+            Folio.folio.in_({p[1] for p in pendientes}),
+        ).all()
+        mapa = {(f.anioCert, f.tipoCert_id, f.folio): f for f in encontrados}
+        vistos = set()
+        for idx, num, anio, tipo_id in pendientes:
+            p = preview[idx]
+            folio = mapa.get((anio, tipo_id, num))
+            if folio is None:
+                p['error'] = 'El folio no existe.'
+                continue
+            if folio.id in vistos:
+                p['error'] = 'Folio repetido en el archivo.'
+                continue
+            vistos.add(folio.id)
+            p['error'] = motivo_no_reservable(folio, p['memo'])
+            if p['error'] is None:
+                p['id'] = folio.id
+
+    payload = [{'id': p['id'], 'memo': p['memo'], 'fecha': p['fecha'].isoformat(),
+                'centroId': p['centro_id'], 'elaboradoPor': p['elaborado']}
+               for p in preview if 'id' in p]
+    return preview, payload
+
+
+def motivo_no_reservable(folio, numero):
+    if folio.estado == 'reservado':
+        actual = folio.memo.numero if folio.memo else '¿?'
+        return ('Ya está reservado en este memo.' if actual == numero
+                else f'Ya está reservado en otro memo ({actual}).')
+    if folio.nulo:
+        return 'El folio está marcado como nulo.'
+    if folio.estado not in ESTADOS_ENTREGABLES:
+        return f'El folio no está disponible (estado: {folio.estado}).'
+    return None
+
+
+def parsear_payload(texto):
+    """Hidden del confirm → {memo: {'centroId', 'fecha', 'elaboradoPor', 'ids'}}.
+    Lanza ErrorMemo si el JSON no tiene la forma esperada (el hidden es editable)."""
+    invalido = ErrorMemo('Datos de importación inválidos. Repita la operación.')
+    try:
+        datos = json.loads(texto or '')
+    except (TypeError, ValueError):
+        raise invalido
+    if not isinstance(datos, list) or not datos or len(datos) > MAX_FOLIOS_POR_ARCHIVO:
+        raise invalido
+    grupos = {}
+    for d in datos:
+        if not isinstance(d, dict):
+            raise invalido
+        fid, cid, numero = d.get('id'), d.get('centroId'), str(d.get('memo') or '')
+        fecha = a_fecha(d.get('fecha'))
+        if (not isinstance(fid, int) or isinstance(fid, bool) or fid <= 0
+                or not isinstance(cid, int) or isinstance(cid, bool)
+                or not MEMO_RE.match(numero) or fecha is None or fecha > date.today()):
+            raise invalido
+        g = grupos.setdefault(numero, {'centroId': cid, 'fecha': fecha, 'ids': [],
+                                       'elaboradoPor': str(d.get('elaboradoPor') or '')[:120] or None})
+        if g['centroId'] != cid:
+            raise invalido
+        g['ids'].append(fid)
+    return grupos
+
+
+def reservar(grupos, *, actor, log_audit):
+    """Confirm de la importación: reserva los folios de cada memo (crea el
+    memo si es nuevo). Revalida contra la DB (el estado pudo cambiar desde la
+    vista previa): los folios que ya no se pueden reservar se omiten.
+    Devuelve (memos, reservados, omitidos). No hace commit."""
+    centros = {c.id: c for c in Centro.query.filter(
+        Centro.id.in_({g['centroId'] for g in grupos.values()}))}
+    memos = reservados = omitidos = 0
+    for numero, g in grupos.items():
+        centro = centros.get(g['centroId'])
+        if centro is None or not centro.activo:
+            raise ErrorMemo('Centro de salud inválido.')
+        memo = Memo.query.filter_by(numero=numero).first()
+        if memo is not None and (memo.anulado or memo.centroId != centro.id):
+            omitidos += len(g['ids'])
+            continue
+        # FOR UPDATE: una entrega concurrente no se cuela (SQLite lo ignora).
+        folios = db.session.query(Folio).filter(Folio.id.in_(g['ids'])).with_for_update().all()
+        aptos = [f for f in folios if motivo_no_reservable(f, numero) is None]
+        omitidos += len(g['ids']) - len(aptos)
+        if not aptos:
+            continue
+        if memo is None:
+            anio, secuencia = map(int, MEMO_RE.match(numero).groups())
+            memo = Memo(numero=numero, anio=anio, secuencia=secuencia, fecha=g['fecha'],
+                        centroId=centro.id, elaboradoPor=g['elaboradoPor'], userId=actor.id)
+            db.session.add(memo)
+            db.session.flush()
+            log_audit(actor.id, 'INSERT', 'memos', memo.id, None, memo.to_dict())
+        for f in aptos:
+            f.estado, f.memoId = 'reservado', memo.id
+        log_audit(actor.id, 'UPDATE', 'memos', memo.id, None,
+                  {'reservados': [f.id for f in aptos], 'estado': 'reservado'})
+        memos += 1
+        reservados += len(aptos)
+    return memos, reservados, omitidos
+
+
+# --------------------------------------------------------------------- anulación
+
+def anular(memo, *, actor, log_audit):
+    """Anula el memo: sus folios reservados vuelven a `disponible` sin memo.
+
+    Todo o nada: con algún folio ya entregado (o devuelto) no toca ninguno;
+    antes hay que anular esa entrega. El número queda usado. No hace commit.
+    Devuelve la cantidad de folios liberados."""
+    if memo.anulado:
+        raise ErrorMemo(f'El memo {memo.numero} ya está anulado.')
+    folios = db.session.query(Folio).filter(Folio.memoId == memo.id).with_for_update().all()
+    # Los devueltos en blanco solo guardan el memo como historial.
+    vigentes = [f for f in folios if f.estado != 'devuelto_vacio']
+    entregados = [f.folio for f in vigentes if f.estado != 'reservado']
+    if entregados:
+        n = len(entregados)
+        raise ErrorMemo(f'El memo {memo.numero} no se puede anular: {n} '
+                        f'{plural(n, "folio ya fue entregado", "folios ya fueron entregados")} '
+                        f'({", ".join(map(str, sorted(entregados)[:10]))}). Anule antes la entrega.')
+    for f in vigentes:
+        f.estado, f.memoId = 'disponible', None
+    memo.anulado, memo.anuladoAt = True, utcnow()
+    log_audit(actor.id, 'UPDATE', 'memos', memo.id, {'anulado': False},
+              {'anulado': True, 'liberados': [f.id for f in vigentes]})
+    return len(vigentes)

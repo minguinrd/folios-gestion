@@ -130,6 +130,17 @@
                             {{ estado_badge(folio.estado, 'fs-6') }}
                         </td>
                     </tr>
+                    {% if folio.memo %}
+                    <tr>
+                        <td class="text-muted">Memorándum</td>
+                        <td>
+                            <a href="{{ url_for('entregas.memo_detalle', id=folio.memo.id) }}" class="text-decoration-none">{{ folio.memo.numero }}</a>
+                            {% if folio.estado == 'reservado' %}<small class="text-muted">· para {{ folio.memo.centro.name }}</small>{% endif %}
+                            {% if folio.estado == 'devuelto_vacio' %}<small class="text-muted">· devuelto en blanco</small>{% endif %}
+                            {% if folio.memo.anulado %}<span class="badge bg-danger ms-1">Anulado</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% endif %}
                     <tr>
                         <td class="text-muted">Digitado</td>
                         <td><i class="fas {% if folio.digitado %}fa-check-circle text-success{% else %}fa-times-circle text-muted{% endif %} me-1"></i>{% if folio.digitado %}Sí{% else %}No{% endif %}</td>
@@ -313,7 +324,7 @@
                             {{ estado_badge('devuelto_vacio') }}
                         </div>
                         <div class="small mt-1">
-                            <i class="fas fa-paper-plane me-1 text-muted" aria-hidden="true"></i>Entregado el {{ d.fechaEntrega.strftime('%d/%m/%Y') }} — {{ d.entregado_por.username }}{% if d.recibidoPor %} · recibió {{ d.recibidoPor }}{% endif %}
+                            <i class="fas fa-paper-plane me-1 text-muted" aria-hidden="true"></i>Entregado el {{ d.fechaEntrega.strftime('%d/%m/%Y') }} — {{ d.entregado_por.username }}{% if d.recibidoPor %} · recibió {{ d.recibidoPor }}{% endif %}{% if d.memo %} · memo {{ d.memo.numero }}{% endif %}
                         </div>
                         <div class="small">
                             <i class="fas fa-undo me-1 text-muted" aria-hidden="true"></i>Devuelto vacío el {{ d.fechaDevolucion.strftime('%d/%m/%Y') }} — {{ d.usuario.username }}

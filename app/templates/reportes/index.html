@@ -46,6 +46,7 @@
                 <label class="form-label small fw-semibold" for="estado">Estado</label>
                 <select id="estado" name="estado" class="form-select form-select-sm">
                     <option value="">Todos</option>
+                    <option value="reservado" {% if current_estado == 'reservado' %}selected{% endif %}>Reservado</option>
                     <option value="entregado" {% if current_estado == 'entregado' %}selected{% endif %}>Entregado</option>
                     <option value="devuelto" {% if current_estado == 'devuelto' %}selected{% endif %}>Devuelto</option>
                     <option value="devuelto_vacio" {% if current_estado == 'devuelto_vacio' %}selected{% endif %}>Devuelto vacío</option>

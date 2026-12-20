@@ -1,0 +1,66 @@
+{#- Memorándum de entrega (modelo: memorandums/templates/modelo de memoramdum.pdf).
+    Lo renderiza WeasyPrint: sin JS ni recursos externos (el logo va en data-URI). -#}
+{%- set meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+                 'septiembre', 'octubre', 'noviembre', 'diciembre'] -%}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Memorándum {{ memo.numero }}</title>
+<style>
+    @page { size: letter; margin: 2cm 2.2cm 2.5cm;
+            @bottom-center { content: element(pie); } }
+    body { font-family: sans-serif; font-size: 11pt; color: #111; }
+    .institucion { text-align: center; font-weight: bold; font-size: 13pt; margin: 0 0 18px; }
+    .cabecera { display: flex; justify-content: space-between; margin-bottom: 18px; }
+    h1 { text-align: center; font-size: 13pt; letter-spacing: 1px; margin: 0 0 18px; }
+    p { line-height: 1.45; text-align: justify; }
+    table { width: 100%; border-collapse: collapse; margin: 18px 0 28px; }
+    th, td { border: 1px solid #444; padding: 6px 8px; font-size: 10pt; }
+    th { background: #e9ecef; }
+    td.num { text-align: right; }
+    tfoot td { font-weight: bold; }
+    .firmas { display: flex; justify-content: space-between; margin-top: 70px; text-align: center; }
+    .firma { width: 45%; border-top: 1px solid #111; padding-top: 6px; font-size: 10pt; }
+    .pie { position: running(pie); text-align: center; font-size: 8pt; color: #555; }
+</style>
+</head>
+<body>
+    {{ logo|safe }}
+    <p class="institucion">DIRECCIÓN PROVINCIAL DE SALUD SANTIAGO I</p>
+    <div class="cabecera">
+        <strong>N.º: {{ memo.numero }}</strong>
+        <span>Santiago, {{ memo.fecha.day }} de {{ meses[memo.fecha.month - 1] }} {{ memo.fecha.year }}</span>
+    </div>
+    <h1>MEMORÁNDUM DE ENTREGA</h1>
+    <p><strong>Al centro de salud:</strong> {{ memo.centro.name }}<br>
+       <strong>Asunto:</strong> Entrega de Certificados en Blanco – Año: {{ memo.anio }}</p>
+    <p>Por medio de la presente se hace constar la preparación y entrega formal del paquete de
+       certificados en blanco correspondiente al centro de salud antes indicado, conforme a las
+       Instrucciones para control y entrega de los Nacidos Vivos y Defunciones a los Centros de
+       Salud Públicos y Privados (DPS/DAS).</p>
+    <table>
+        <thead>
+            <tr><th>N.º</th><th>Tipo de Certificado</th><th>Año</th><th>Folio Desde</th><th>Folio Hasta</th><th>Cantidad</th></tr>
+        </thead>
+        <tbody>
+            {% for r in renglones %}
+            <tr><td>{{ loop.index }}</td><td>{{ r.tipo }}</td><td>{{ r.anio }}</td>
+                <td class="num">{{ r.desde }}</td><td class="num">{{ r.hasta }}</td><td class="num">{{ r.cantidad }}</td></tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr><td colspan="5" style="text-align:right">Total</td><td class="num">{{ renglones|sum(attribute='cantidad') }}</td></tr>
+        </tfoot>
+    </table>
+    <p>Sin otro particular, le saluda,<br>Atentamente,</p>
+    <div class="firmas">
+        <div class="firma">Dr. Víctor Tomás Méndez<br>Director Provincial DPS Santiago I</div>
+        <div class="firma">Ing. Extraña Esmeralda Carrión R.<br>Enc. Bioestadística, Santiago I</div>
+    </div>
+    <div class="pie">
+        Av. Imbert. #54, Baracoa. Santiago de Los Caballeros. República Dominicana<br>
+        Teléfono (809) 576-6000 · (809) 576-8766 · (809) 575-0175 · dpssantiago1@ministeriodesalud.gob.do
+    </div>
+</body>
+</html>

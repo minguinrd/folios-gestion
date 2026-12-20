@@ -48,7 +48,7 @@ def test_admin_anula_la_entrega_completa(admin_client, folio_entregado):
     assert sorted(log.datos_anteriores['folio_ids']) == sorted(f.id for f in folios)
     assert log.datos_anteriores['rangos'], 'el rastro guarda los rangos anulados'
     html = admin_client.get('/entregas/').get_data(as_text=True)
-    assert '3 folios vuelven a estar disponibles' in html
+    assert '3 folios vuelven a su estado anterior' in html
 
 
 def test_folio_con_devolucion_en_blanco_vuelve_a_devuelto_vacio(

@@ -34,6 +34,7 @@ TABLAS_ORDEN = (
     'centros',
     'tipo_certificados',
     'recepcion_folios',
+    'memos',         # folios.memoId → antes que folios
     'folios',
     'entregas',      # encabezados: antes que sus registros por folio
     'devoluciones',

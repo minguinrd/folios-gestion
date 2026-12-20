@@ -3,7 +3,8 @@ from app.utils import utcnow
 
 # Únicos estados válidos de un folio (el CHECK de la DB los hace cumplir).
 # `nulo`, `digitado` y `escaneado` son banderas aparte, no estados.
-ESTADOS_FOLIO = ('disponible', 'entregado', 'devuelto', 'perdido', 'devuelto_vacio')
+ESTADOS_FOLIO = ('disponible', 'entregado', 'devuelto', 'perdido', 'devuelto_vacio',
+                 'reservado')
 # Se pueden entregar: `devuelto_vacio` volvió en blanco de un centro y cuenta
 # como disponible en KPIs, filtros y Nueva entrega.
 ESTADOS_ENTREGABLES = ('disponible', 'devuelto_vacio')
@@ -34,6 +35,9 @@ class Folio(db.Model):
     escaneado = db.Column(db.Boolean, default=False)
     nulo = db.Column(db.Boolean, default=False)
     estado = db.Column(db.String(20), default='disponible')
+    # Memo que lo reservó (`reservado`) y con el que se entregó; tras una
+    # devolución en blanco queda como historial hasta que otro memo lo reserve.
+    memoId = db.Column(db.Integer, db.ForeignKey('memos.id'), nullable=True, index=True)
     createAt = db.Column(db.DateTime, default=utcnow)
     updateAt = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 

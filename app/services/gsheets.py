@@ -23,6 +23,7 @@ from app.models.defuncion_dato import DefuncionDato
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.devolucion_folio import DevolucionFolio
+from app.models.memo import Memo
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,7 @@ ENCABEZADOS = [
     'ID', 'Folio', 'Tipo Certificado', 'Año', 'Centro', 'Estado',
     'Digitado', 'Escaneado', 'Nulo',
     'Fecha Entrega', 'Entregado por', 'Fecha Devolución', 'Recibido Por',
+    'Memo',  # al final: la app de Bioestadística lee las columnas por nombre
 ]
 
 HOJA_BIRMM = 'BIRMM'
@@ -84,19 +86,34 @@ def _eager(query):
         selectinload(Folio.entrega).selectinload(EntregaFolio.usuario),
         selectinload(Folio.devolucion).selectinload(DevolucionFolio.centro),
         selectinload(Folio.devolucion).selectinload(DevolucionFolio.usuario),
+        selectinload(Folio.memo).selectinload(Memo.centro),
     )
 
 
 def fila_folio(f):
-    """Fila de 13 columnas: id + los mismos 12 campos/formato del Excel de reportes."""
+    """Fila de 14 columnas: id + los mismos 12 campos/formato del Excel de
+    reportes + Memo. Un reservado aún no tiene entrega: su Centro es el del memo."""
     entrega = f.entrega
     devolucion = f.devolucion
+    memo = f.memo
+    if entrega and entrega.centro:
+        centro = entrega.centro.name
+    elif f.estado == 'reservado' and memo:
+        centro = memo.centro.name
+    else:
+        centro = ''
+    if memo is None:
+        texto_memo = ''
+    elif f.estado == 'devuelto_vacio':
+        texto_memo = f'{memo.numero} (devuelto en blanco)'
+    else:
+        texto_memo = memo.numero
     return [
         str(f.id),
         str(f.folio),
         f.tipo_cert.name if f.tipo_cert else '',
         str(f.anioCert),
-        entrega.centro.name if entrega and entrega.centro else '',
+        centro,
         f.estado,
         'Sí' if f.digitado else 'No',
         'Sí' if f.escaneado else 'No',
@@ -105,6 +122,7 @@ def fila_folio(f):
         entrega.usuario.username if entrega and entrega.usuario else '-',
         devolucion.fechaDevolucion.strftime('%d/%m/%Y') if devolucion and devolucion.fechaDevolucion else '-',
         devolucion.usuario.username if devolucion and devolucion.usuario else '-',
+        texto_memo,
     ]
 
 

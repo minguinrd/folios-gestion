@@ -24,9 +24,12 @@ class DevolucionVacia(db.Model):
     entregadoPorId = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
     fechaDevolucion = db.Column(db.Date, nullable=False)
     userId = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
+    # Memo con el que se había entregado (historial; None antes de 2027).
+    memoId = db.Column(db.Integer, db.ForeignKey('memos.id'), nullable=True, index=True)
     created_at = db.Column(db.DateTime, default=utcnow)
 
     folio = db.relationship('Folio')
+    memo = db.relationship('Memo')
     centro = db.relationship('Centro')
     entregado_por = db.relationship('Usuario', foreign_keys=[entregadoPorId])
     usuario = db.relationship('Usuario', foreign_keys=[userId])

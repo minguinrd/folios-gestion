@@ -22,7 +22,7 @@
     let urlActual = '';
     let guardando = false; // evita enviar dos veces el mismo folio
     let consulta = 0; // solo la última búsqueda puede cargar el folio
-    const ESTADOS = {disponible: 'Disponible', entregado: 'Entregado', devuelto: 'Devuelto', perdido: 'Perdido', devuelto_vacio: 'Devuelto vacío'};
+    const ESTADOS = {disponible: 'Disponible', reservado: 'Reservado', entregado: 'Entregado', devuelto: 'Devuelto', perdido: 'Perdido', devuelto_vacio: 'Devuelto vacío'};
 
     function toast(msg, tipo) {
         if (window.AppToast) window.AppToast.mostrar(msg, tipo);

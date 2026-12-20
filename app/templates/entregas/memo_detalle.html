@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% from 'components/migas.html' import migas %}
+{% from 'components/movimiento_folios.html' import tabla_rangos %}
+{% from 'components/estados.html' import estado_badge %}
+
+{% block title %}Memo {{ memo.numero }}{% endblock %}
+{% block migas %}{{ migas([('Entregas', url_for('entregas.index')), ('Memorándums', url_for('entregas.memos')), (memo.numero, none)]) }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h4 class="fw-bold mb-0">
+        <i class="fas fa-file-signature me-2 text-primary" aria-hidden="true"></i>Memo {{ memo.numero }}
+        {% if memo.anulado %}<span class="badge bg-danger ms-2">Anulado</span>{% endif %}
+    </h4>
+    <div class="d-flex gap-2">
+        {% if not memo.anulado %}
+        <a href="{{ url_for('entregas.memo_pdf', id=memo.id) }}" class="btn btn-outline-danger" target="_blank" rel="noopener">
+            <i class="fas fa-file-pdf me-1" aria-hidden="true"></i>Memorándum PDF
+        </a>
+        {% endif %}
+        {% if puede('memos.anular') and not memo.anulado %}
+        <form method="POST" action="{{ url_for('entregas.memo_anular', id=memo.id) }}" class="d-inline"
+              data-confirm
+              data-title="¿Anular el memo {{ memo.numero }}?"
+              data-text="Sus folios reservados vuelven a estar disponibles, sin memo ni centro. El número no se vuelve a usar."
+              data-icon="danger">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-danger">
+                <i class="fas fa-ban me-1" aria-hidden="true"></i>Anular memo
+            </button>
+        </form>
+        {% endif %}
+        <a href="{{ url_for('entregas.memos') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Volver
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0 fw-semibold"><i class="fas fa-circle-info me-2 text-primary" aria-hidden="true"></i>Datos del memo</h6>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-5">Fecha</dt><dd class="col-7">{{ memo.fecha.strftime('%d/%m/%Y') }}</dd>
+                    <dt class="col-5">Centro</dt><dd class="col-7">{{ memo.centro.name }}</dd>
+                    <dt class="col-5">Elaborado por</dt><dd class="col-7">{{ memo.elaboradoPor or '—' }}</dd>
+                    <dt class="col-5">Importado por</dt><dd class="col-7">{{ memo.usuario.username }}</dd>
+                    {% if memo.anulado %}
+                    <dt class="col-5">Anulado</dt><dd class="col-7">{{ (memo.anuladoAt|localtime).strftime('%d/%m/%Y %H:%M') if memo.anuladoAt else '—' }}</dd>
+                    {% endif %}
+                    <dt class="col-5">Folios</dt>
+                    <dd class="col-7 mb-0">
+                        {% for estado, rs in por_estado.items() %}
+                        <div>{{ estado_badge(estado) }} {{ rs|sum(attribute='cantidad') }}</div>
+                        {% else %}
+                        <span class="text-muted">Sin folios</span>
+                        {% endfor %}
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        {% for estado, rs in por_estado.items() %}
+        <h6 class="fw-semibold mb-2">{{ estado_badge(estado) }}</h6>
+        {{ tabla_rangos(rs) }}
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
