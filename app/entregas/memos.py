@@ -26,6 +26,7 @@ from app.services import memos as svc
 from app.services.audit import log_audit
 from app.services import movimientos as mov
 from app.services.movimientos import choices_centros, rangos
+from app.services.permisos import puede
 from app.services.queries import anios_con_folios, get_or_404
 from app.utils import plural
 
@@ -112,7 +113,55 @@ def memo_nuevo():
 @permiso_requerido('memos.crear', hacia='blueprint')
 def memos_reservables():
     return jsonify(svc.folios_reservables(request.args.get('tipo', type=int),
-                                          request.args.get('anio', type=int)))
+                                          request.args.get('anio', type=int),
+                                          request.args.get('memo', type=int)))
+
+
+@entregas_bp.route('/memos/<int:id>/editar', methods=['GET', 'POST'])
+@login_required
+@permiso_requerido('memos.crear', hacia='blueprint')
+def memo_editar(id):
+    """Agrega o quita folios del memo (y su fecha). Si ya se entregó, su
+    entrega cambia igual: los folios de la entrega son siempre los del memo."""
+    memo = get_or_404(Memo, id)
+    entrega = svc.entrega_del_memo(memo)
+    if memo.anulado or (entrega and not puede('entregas.gestionar')):
+        flash(f'El memo {memo.numero} está anulado.' if memo.anulado else
+              'El memo ya se entregó: cambiar sus folios cambia la entrega y requiere '
+              'permiso para gestionar entregas.', 'danger')
+        return redirect(url_for('entregas.memo_detalle', id=id))
+    actuales = svc.folios_del_memo(memo)
+    form = MemoCreateForm()
+    form.submit.label.text = 'Guardar cambios'
+    seleccionados = (request.form.getlist('folio_ids', type=int) if request.method == 'POST'
+                     else [f.id for f in actuales])
+    form.folio_ids.choices = [(i, str(i)) for i in seleccionados]
+    form.centroId.choices = [(memo.centroId, memo.centro.name)]
+    if request.method == 'GET':
+        form.fecha.data, form.centroId.data = memo.fecha, memo.centroId
+        form.folio_ids.data = seleccionados
+    if form.validate_on_submit():
+        try:
+            agregados, quitados = svc.editar(memo, folio_ids=form.folio_ids.data,
+                                             fecha=form.fecha.data, actor=current_user,
+                                             log_audit=log_audit)
+            db.session.commit()
+        except svc.ErrorMemo as e:
+            db.session.rollback()
+            flash(str(e), 'danger')
+        else:
+            cambios = mov.resumen_cambios(agregados, quitados, 'disponible')
+            flash(f'Memorándum {memo.numero} actualizado{cambios}'
+                  f'{" (su entrega se ajustó igual)" if entrega and (agregados or quitados) else ""}.',
+                  'success')
+            return redirect(url_for('entregas.memo_detalle', id=id))
+    filas = [{'tipo': r['tipo_id'], 'anio': r['anio'], 'desde': r['desde'], 'hasta': r['hasta']}
+             for r in rangos(actuales)]
+    tipos = TipoCertificado.query.filter_by(activo=True).order_by(TipoCertificado.name).all()
+    return render_template('entregas/memo_nuevo.html', form=form, tipos=tipos, memo=memo,
+                           entrega=entrega, filas=filas, anios=anios_con_folios(),
+                           anio_defecto=filas[0]['anio'] if filas else date.today().year,
+                           proximo=memo.numero)
 
 
 def _datos_memo(memo):
@@ -132,6 +181,7 @@ def memo_detalle(id):
     if not form.is_submitted():
         form.fechaEntrega.data = date.today()
     return render_template('entregas/memo_detalle.html', memo=memo, total=len(folios),
+                           entrega=svc.entrega_del_memo(memo),
                            por_estado=por_estado, form_entrega=form)
 
 
@@ -139,9 +189,9 @@ def memo_detalle(id):
 @login_required
 @permiso_requerido('entregas.gestionar', hacia='blueprint')
 def memo_entregar(id):
-    """Registra la entrega de TODOS los folios reservados del memo a su centro
-    (una entrega parcial se hace en Nueva entrega). crear_movimiento aplica la
-    misma regla que cualquier entrega (motivo_no_entregable)."""
+    """Registra la entrega de TODOS los folios reservados del memo a su centro:
+    la única forma de entregar un reservado (una entrega por memo; después,
+    sus folios cambian editando el memo)."""
     memo = get_or_404(Memo, id)
     form = EntregaMemoForm()
     if not form.validate_on_submit():
@@ -150,6 +200,10 @@ def memo_entregar(id):
         return redirect(url_for('entregas.memo_detalle', id=id))
     if memo.anulado:
         flash(f'El memo {memo.numero} está anulado.', 'danger')
+        return redirect(url_for('entregas.memo_detalle', id=id))
+    if svc.entrega_del_memo(memo):
+        flash(f'El memo {memo.numero} ya se entregó: para cambiar sus folios, edite el memo.',
+              'warning')
         return redirect(url_for('entregas.memo_detalle', id=id))
     ids = [f.id for f in Folio.query.filter_by(memoId=memo.id, estado='reservado')
            .with_for_update()]
@@ -160,7 +214,8 @@ def memo_entregar(id):
         creados, omitidos = mov.crear_movimiento(
             modelo=EntregaFolio, folio_ids=ids, fecha=form.fechaEntrega.data,
             centro_id=memo.centroId, user=current_user, log_audit=log_audit,
-            extra={'recibidoPor': form.recibidoPor.data}, **mov.REGISTRO[EntregaFolio])
+            extra={'recibidoPor': form.recibidoPor.data}, memo=memo,
+            **mov.REGISTRO[EntregaFolio])
         db.session.commit()
     except IntegrityError:
         db.session.rollback()

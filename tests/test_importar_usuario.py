@@ -17,7 +17,6 @@ from openpyxl import Workbook, load_workbook
 
 from app.models.audit_log import AuditLog
 from app.models.devolucion_folio import DevolucionFolio
-from app.models.entrega_folio import EntregaFolio
 from app.models.recepcion_folio import RecepcionFolio
 from tests.conftest import make_folio, make_user
 
@@ -50,7 +49,6 @@ def otro_usuario(app):
 
 @pytest.mark.parametrize('url', [
     '/recepcion/plantilla',
-    '/entregas/plantilla',
     '/devoluciones/plantilla',
 ])
 def test_plantilla_incluye_columna_usuario(admin_client, url):
@@ -69,7 +67,6 @@ def test_plantilla_incluye_columna_usuario(admin_client, url):
 
 @pytest.mark.parametrize('url', [
     '/recepcion/importar',
-    '/entregas/importar',
     '/devoluciones/importar',
 ])
 def test_importar_sin_selector_de_usuario_visible(admin_client, url):
@@ -183,61 +180,6 @@ def test_recepcion_preview_muestra_responsable_por_fila(admin_client, tipo, otro
 # --- entregas: atribución mixta por fila y agrupación en el confirm ---
 
 
-def test_entregas_preview_lleva_usuario_por_folio(admin_client, tipo, centro, operador, otro_usuario):
-    make_folio(tipo, anio=Y, numero=1000)
-    make_folio(tipo, anio=Y, numero=1001)
-    resp = admin_client.post(
-        '/entregas/importar',
-        data={
-            'archivo': (make_xlsx(HEADERS_FOLIOS, [
-                [1000, tipo.name, Y, '2026-10-01', centro.name, 'otro'],
-                [1001, tipo.name, Y, '2026-10-01', centro.name, 'operador'],
-            ]), 'i.xlsx'),
-        },
-        content_type='multipart/form-data',
-    )
-    text = resp.get_data(as_text=True)
-    assert 'usuarioId' in text, 'el payload lleva usuarioId por folio'
-
-
-def test_entregas_confirm_agrupa_por_usuario(admin_client, tipo, centro, admin, operador, otro_usuario):
-    f1 = make_folio(tipo, anio=Y, numero=1000)
-    f2 = make_folio(tipo, anio=Y, numero=1001)
-    admin_client.post('/entregas/importar/confirmar', data={
-        'payload': json.dumps([
-            {'id': f1.id, 'usuarioId': otro_usuario.id, 'fecha': '2026-10-01',
-             'centroId': centro.id},
-            {'id': f2.id, 'usuarioId': operador.id, 'fecha': '2026-10-01',
-             'centroId': centro.id},
-        ]),
-    }, follow_redirects=True)
-
-    entregas = EntregaFolio.query.order_by(EntregaFolio.folio_id).all()
-    assert len(entregas) == 2
-    assert {e.userId for e in entregas} == {otro_usuario.id, operador.id}
-    logs = AuditLog.query.filter_by(tabla='entrega_folios', accion='INSERT').all()
-    assert len(logs) == 2
-    assert all(l.user_id == admin.id for l in logs), 'audit siempre al actor'
-
-
-def test_entregas_usuario_desconocido_marca_fila(admin_client, tipo, centro):
-    make_folio(tipo, anio=Y, numero=1000)
-    resp = admin_client.post(
-        '/entregas/importar',
-        data={
-            'archivo': (make_xlsx(HEADERS_FOLIOS,
-                                  [[1000, tipo.name, Y, '2026-10-01',
-                                    centro.name, 'fantasma']]),
-                        'i.xlsx'),
-        },
-        content_type='multipart/form-data',
-    )
-    assert 'Usuario desconocido: fantasma.' in resp.get_data(as_text=True)
-
-
-# --- devoluciones ---
-
-
 def test_devoluciones_columna_usuario_atribuye_a_otro(admin_client, folio_entregado, centro,
                                                       admin, otro_usuario):
     resp = admin_client.post(
@@ -284,21 +226,19 @@ def test_devoluciones_usuario_desconocido_marca_fila(admin_client, folio_entrega
 # --- defensas en el confirm (payload es editable) ---
 
 
-def test_confirm_payload_enteros_legado_rechazado(admin_client, tipo, centro):
+def test_confirm_payload_enteros_legado_rechazado(admin_client, folio_entregado):
     """La forma vieja (enteros sueltos) no puede llevar fecha → inválida."""
-    folio = make_folio(tipo, anio=Y, numero=1000)
-    resp = admin_client.post('/entregas/importar/confirmar', data={
-        'payload': json.dumps([folio.id]),
+    resp = admin_client.post('/devoluciones/importar/confirmar', data={
+        'payload': json.dumps([folio_entregado.id]),
     }, follow_redirects=True)
     assert 'inválidos' in resp.get_data(as_text=True)
-    assert EntregaFolio.query.count() == 0
+    assert DevolucionFolio.query.count() == 0
 
 
-def test_confirm_usuario_id_invalido_usa_al_actual(admin_client, tipo, centro, admin):
-    folio = make_folio(tipo, anio=Y, numero=1000)
-    admin_client.post('/entregas/importar/confirmar', data={
-        'payload': json.dumps([{'id': folio.id, 'usuarioId': 999999,
-                                'fecha': '2026-10-01',
+def test_confirm_usuario_id_invalido_usa_al_actual(admin_client, folio_entregado, centro, admin):
+    admin_client.post('/devoluciones/importar/confirmar', data={
+        'payload': json.dumps([{'id': folio_entregado.id, 'usuarioId': 999999,
+                                'fecha': '2026-10-02',
                                 'centroId': centro.id}]),
     }, follow_redirects=True)
-    assert EntregaFolio.query.one().userId == admin.id
+    assert DevolucionFolio.query.one().userId == admin.id

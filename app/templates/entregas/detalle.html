@@ -44,6 +44,9 @@
                 <dl class="row mb-0">
                     <dt class="col-5">Fecha</dt><dd class="col-7">{{ entrega.fecha.strftime('%d/%m/%Y') }}</dd>
                     <dt class="col-5">Centro</dt><dd class="col-7">{{ entrega.centro.name }}</dd>
+                    {% if entrega.memo %}
+                    <dt class="col-5">Memo</dt><dd class="col-7"><a href="{{ url_for('entregas.memo_detalle', id=entrega.memoId) }}">{{ entrega.memo.numero }}</a></dd>
+                    {% endif %}
                     <dt class="col-5">Recibido por</dt><dd class="col-7">{{ entrega.recibidoPor or '—' }}</dd>
                     <dt class="col-5">Registrado por</dt><dd class="col-7">{{ entrega.usuario.username }}</dd>
                     <dt class="col-5">Folios</dt><dd class="col-7 mb-0"><span class="badge bg-primary">{{ registros|length }}</span></dd>

@@ -5,7 +5,7 @@ confirmar, plantilla ×4 módulos) exigen @admin_required: un operador que llegu
 por URL recibe el flash de permisos y cae en el dashboard.
 """
 
-MODULOS = ['recepcion', 'entregas', 'devoluciones', 'centros']
+MODULOS = ['recepcion', 'devoluciones', 'centros']  # entregas: solo desde el memo
 
 
 # --- visibilidad del botón en los índices ---
@@ -59,7 +59,7 @@ def test_importar_con_rol_lectura_bloqueado(client, app):
     from tests.conftest import make_user
     make_user('lectura', 'lectura')
     client.post('/auth/login', data={'username': 'lectura', 'password': 'pass12345'})
-    resp = client.get('/entregas/importar', follow_redirects=True)
+    resp = client.get('/devoluciones/importar', follow_redirects=True)
     assert 'No tiene permisos' in resp.get_data(as_text=True)
 
 

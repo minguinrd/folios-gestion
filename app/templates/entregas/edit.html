@@ -16,7 +16,7 @@
 </div>
 
 <form method="POST" data-loading
-      data-confirm data-confirm-factura data-confirm-campos="fechaEntrega,centroId" data-icon="question"
+      data-confirm{% if not entrega.memo %} data-confirm-factura{% endif %} data-confirm-campos="fechaEntrega,centroId" data-icon="question"
       data-title="¿Guardar los cambios de la entrega #{{ entrega.id }}?">
     {{ form.hidden_tag() }}
 
@@ -27,8 +27,18 @@
         </div>
     </div>
 
+    {% if entrega.memo %}
+    {#- Los folios de una entrega con memo son los del memo: se cambian allí. -#}
+    <div class="alert alert-light border mb-3">
+        <i class="fas fa-file-signature me-1 text-primary" aria-hidden="true"></i>Los folios de esta entrega son los del
+        memo <a href="{{ url_for('entregas.memo_detalle', id=entrega.memoId) }}">{{ entrega.memo.numero }}</a>.
+        Para agregar o quitar folios,
+        <a href="{{ url_for('entregas.memo_editar', id=entrega.memoId) }}">edite el memo</a>: la entrega se ajusta igual.
+    </div>
+    {% else %}
     {{ editor_folios(url_for('entregas.api_folios_edicion', id=entrega.id), 'entrega', 'disponibles', 'disponibles',
                       'ya fueron devueltos (anule antes su devolución)', tipos, anios, anio_defecto, filas, originales) }}
+    {% endif %}
 
     <div class="d-flex justify-content-end gap-2">
         <a href="{{ url_for('entregas.detalle', id=entrega.id) }}" class="btn btn-outline-secondary">Cancelar</a>

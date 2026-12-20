@@ -61,13 +61,14 @@ def choices_centros(actual_id, placeholder=None):
     return choices
 
 
-def choices_folios_entrega(folio_ids, centro_id):
-    """Choices de creación de entrega: solo los folios enviados que se pueden
-    entregar a `centro_id` (filtro_entregables: memo desde 2027)."""
+def choices_folios_entrega(folio_ids):
+    """Choices de Nueva entrega: solo los folios enviados que se entregan sin
+    memo (filtro_entregables: años anteriores a 2027; lo reservado se entrega
+    desde su memo)."""
     if not folio_ids:
         return []
     folios = Folio.query.filter(
-        Folio.id.in_(folio_ids), filtro_entregables(centro_id),
+        Folio.id.in_(folio_ids), filtro_entregables(),
     ).order_by(Folio.folio, Folio.id).all()
     return [(f.id, f'Folio {f.folio}') for f in folios]
 
@@ -87,15 +88,14 @@ def choices_folios_devolucion(folio_ids, centro_id):
     return [(f.id, f'Folio {f.folio} - {f.tipo_cert.name}') for f in folios]
 
 
-def folios_disponibles(q, tipo_id=None, limit=100, anio=None, centro_id=None):
+def folios_disponibles(q, tipo_id=None, limit=100, anio=None):
     """(lista, total) de búsqueda para el select de nueva entrega.
 
-    `tipo_id` y `anio` son solo filtros de vista (no se validan en el POST);
-    `centro_id` suma los reservados en memos de ese centro.
+    `tipo_id` y `anio` son solo filtros de vista (no se validan en el POST).
     `total` es el conteo sin el límite: el JS detecta con él si el select
     quedó truncado y avisa al usuario.
     """
-    query = Folio.query.filter(filtro_entregables(centro_id))
+    query = Folio.query.filter(filtro_entregables())
     if tipo_id:
         query = query.filter_by(tipoCert_id=tipo_id)
     if anio:
@@ -344,7 +344,7 @@ def liberar_en_blanco(*, folio_ids, fecha, actor, log_audit):
 
 def crear_movimiento(*, modelo, fecha_field, folio_ids, fecha, centro_id, user,
                      estado_origen, estado_destino, excluir_nulos, tabla_audit,
-                     log_audit, actor=None, extra=None):
+                     log_audit, actor=None, extra=None, memo=None):
     """Registra un lote de entregas o devoluciones en una sola transacción.
 
     `estado_origen`: un estado o una tupla de ellos (entregar acepta
@@ -372,7 +372,7 @@ def crear_movimiento(*, modelo, fecha_field, folio_ids, fecha, centro_id, user,
         if excluir_nulos and folio.nulo:
             continue
         if modelo is EntregaFolio:
-            if motivo_no_entregable(folio, centro_id):
+            if motivo_no_entregable(folio, centro_id, memo):
                 continue
             if folio.estado != 'reservado':
                 folio.memoId = None  # memo de una devolución en blanco: queda en su historial
@@ -387,7 +387,7 @@ def crear_movimiento(*, modelo, fecha_field, folio_ids, fecha, centro_id, user,
     if registros:
         clase, fk = ENCABEZADOS[modelo]
         encabezado = clase(fecha=fecha, centroId=centro_id, userId=user.id,
-                           **(extra or {}))
+                           **(extra or {}), **({'memoId': memo.id} if memo else {}))
         db.session.add(encabezado)
         db.session.flush()
         log_audit((actor or user).id, 'INSERT', clase.__tablename__, encabezado.id,
@@ -549,7 +549,7 @@ def candidatos_edicion(modelo, encabezado, tipo_id, anio):
         Folio.tipoCert_id == tipo_id, Folio.anioCert == anio)
     propios = base.join(modelo, modelo.folio_id == Folio.id).filter(columna_fk == encabezado.id)
     if modelo is EntregaFolio:
-        otros = base.filter(filtro_entregables(encabezado.centroId))
+        otros = base.filter(filtro_entregables())
     else:
         otros = base.join(EntregaFolio, EntregaFolio.folio_id == Folio.id).filter(
             EntregaFolio.centroId == encabezado.centroId, Folio.estado == 'entregado')
@@ -650,6 +650,10 @@ def editar_folios(*, modelo, encabezado, folio_ids, actor, log_audit, rangos=())
                            + ('.' if es_entrega else '; para deshacerla entera use «Anular».'))
     quitar = set(actuales) - nuevos
     agregar = nuevos - set(actuales)
+    memo = getattr(encabezado, 'memo', None) if es_entrega else None
+    if memo is not None and (quitar or agregar):
+        raise ErrorEdicion(f'Los folios de esta entrega son los del memo {memo.numero}: '
+                           'agréguelos o quítelos editando el memo.')
     cruces = conflictos(modelo, encabezado, rangos=rangos, folio_ids=agregar)
     if cruces:
         raise ErrorEdicion(msg_conflictos(es_entrega, cruces))

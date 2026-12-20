@@ -224,49 +224,6 @@ def test_confirm_recepcion_fecha_futura_rechazada(admin_client, tipo):
         'el hidden editable con fecha futura no debe crear recepciones'
 
 
-def test_preview_entrega_fecha_futura_rechazada(admin_client, tipo, centro):
-    resp = post_importar(admin_client, '/entregas/importar',
-                         HEADERS_MOVIMIENTO,
-                         [[1000, tipo.name, Y, ddmmaa(MANANA), centro.name,
-                           'adminuser']])
-    text = resp.get_data(as_text=True)
-
-    assert MENSAJE in text
-    assert '<strong>0</strong> folio(s) válido(s) de <strong>1</strong>' in text
-    assert EntregaFolio.query.count() == 0
-
-
-def test_preview_entrega_fecha_hoy_valida(admin_client, tipo, centro):
-    make_folio(tipo, anio=Y, numero=1000)
-    db.session.commit()
-
-    resp = post_importar(admin_client, '/entregas/importar',
-                         HEADERS_MOVIMIENTO,
-                         [[1000, tipo.name, Y, ddmmaa(HOY), centro.name,
-                           'adminuser']])
-    text = resp.get_data(as_text=True)
-
-    assert '<strong>1</strong> folio(s) válido(s) de <strong>1</strong>' in text, \
-        'hoy debe seguir siendo fila válida en el preview'
-
-
-def test_confirm_entrega_fecha_futura_rechazada(admin_client, tipo, centro):
-    folio = make_folio(tipo, anio=Y, numero=1000)
-    db.session.commit()
-
-    resp = admin_client.post('/entregas/importar/confirmar', data={
-        'payload': json.dumps([{'id': folio.id,
-                                'fecha': MANANA.isoformat(),
-                                'centroId': centro.id}]),
-    }, follow_redirects=True)
-
-    assert 'inválidos' in resp.get_data(as_text=True)
-    assert EntregaFolio.query.count() == 0, \
-        'el hidden editable con fecha futura no debe crear entregas'
-    db.session.refresh(folio)
-    assert folio.estado == 'disponible'
-
-
 def test_preview_devolucion_fecha_futura_rechazada(admin_client, tipo, centro):
     resp = post_importar(admin_client, '/devoluciones/importar',
                          HEADERS_MOVIMIENTO,

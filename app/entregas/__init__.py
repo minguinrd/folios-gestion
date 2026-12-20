@@ -1,4 +1,3 @@
-import json
 from datetime import date
 
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
@@ -9,8 +8,7 @@ from app.models.centro import Centro
 from app.models.entrega import Entrega
 from app.models.entrega_folio import EntregaFolio
 from app.models.tipo_certificado import TipoCertificado
-from app.entregas.forms import EntregaCreateForm, EntregaEditForm, ImportarEntregaForm
-from app.services import import_excel
+from app.entregas.forms import EntregaCreateForm, EntregaEditForm
 from app.services import movimientos as mov
 from app.services.audit import log_audit
 from app.services.mensajes import REFRESQUE_INTENTE
@@ -21,9 +19,6 @@ from app.decorators import permiso_requerido
 
 entregas_bp = Blueprint('entregas', __name__, url_prefix='/entregas')
 
-HEADERS_FOLIOS = ['folio', 'tipoCert', 'anioCert', 'fecha', 'centro',
-                  import_excel.COLUMNA_USUARIO]
-MAX_PREVIA_MOSTRAR = 200
 
 
 @entregas_bp.route('/')
@@ -70,11 +65,10 @@ def folios_disponibles():
     q = request.args.get('q', '').strip()
     tipo_id = request.args.get('tipo', type=int)
     anio = request.args.get('anio', type=int)
-    centro_id = request.args.get('centro', type=int)  # suma los reservados a ese centro
     # limit solo lo manda el create (sin búsqueda pide el total del tipo);
     # sin el parámetro se mantiene el tope de 100 que usa editar entrega.
     limit = min(max(request.args.get('limit', 100, type=int), 1), mov.MAX_FOLIOS_SELECT)
-    folios, total = mov.folios_disponibles(q, tipo_id, limit, anio, centro_id)
+    folios, total = mov.folios_disponibles(q, tipo_id, limit, anio)
     response = jsonify(folios)
     # El select puede quedar truncado (total > limit): el JS avisa al usuario.
     response.headers['X-Folios-Total'] = str(total)
@@ -90,8 +84,7 @@ def create():
     # choices solo en POST y solo para los folios enviados (validación):
     # en GET el select se llena vía JS contra /api/folios-disponibles.
     seleccionados = request.form.getlist('folio_ids', type=int) if request.method == 'POST' else []
-    form.folio_ids.choices = mov.choices_folios_entrega(
-        seleccionados, request.form.get('centroId', type=int))
+    form.folio_ids.choices = mov.choices_folios_entrega(seleccionados)
     form.centroId.choices = mov.choices_centros(
         None, placeholder='Seleccione el centro de salud')
 
@@ -127,80 +120,6 @@ def create():
     return render_template('entregas/create.html', form=form, tipos=tipos,
                            anios=anios_con_folios(),
                            anio_defecto=date.today().year)
-
-
-@entregas_bp.route('/plantilla')
-@login_required
-@permiso_requerido('entregas.importar')
-def plantilla():
-    tipo = TipoCertificado.query.filter_by(activo=True) \
-        .order_by(TipoCertificado.name).first()
-    centro = Centro.query.filter_by(activo=True).order_by(Centro.name).first()
-    ejemplo = [1000, tipo.name if tipo else 'Tipo de certificado', 2026,
-               date.today().strftime('%d/%m/%Y'),
-               centro.name if centro else 'Nombre del centro',
-               current_user.username]
-    return import_excel.respuesta_plantilla(
-        'plantilla_entregas.xlsx', HEADERS_FOLIOS, ejemplo)
-
-
-@entregas_bp.route('/importar', methods=['GET', 'POST'])
-@login_required
-@permiso_requerido('entregas.importar')
-def importar():
-
-    form = ImportarEntregaForm()
-
-    if form.validate_on_submit():
-        try:
-            filas = import_excel.leer_filas(
-                form.archivo.data, HEADERS_FOLIOS,
-                import_excel.MAX_FOLIOS_POR_ARCHIVO)
-        except import_excel.ImportExcelError as e:
-            flash(str(e), 'danger')
-            return render_template('entregas/importar.html', form=form)
-
-        preview, payload = mov.resolver_folios_para_importar(
-            filas, estado='disponible', excluir_nulos=True)
-        total_validos = sum(1 for p in preview if p['error'] is None)
-        if not total_validos:
-            flash('Ningún folio del archivo está disponible para entrega.', 'danger')
-        centros_nombre = ', '.join(sorted(
-            {p['centro'] for p in preview if p['error'] is None and p['centro']}))
-        return render_template(
-            'entregas/importar.html', form=form, preview=preview,
-            payload_json=json.dumps(payload), total_validas=total_validos,
-            max_mostrar=MAX_PREVIA_MOSTRAR,
-            centros_nombre=centros_nombre,
-        )
-    return render_template('entregas/importar.html', form=form)
-
-
-@entregas_bp.route('/importar/confirmar', methods=['POST'])
-@login_required
-@permiso_requerido('entregas.importar')
-def importar_confirmar():
-
-    items, error = import_excel.parsear_confirmacion(request.form.get('payload'))
-    if error:
-        flash(error, 'danger')
-        return redirect(url_for('entregas.importar'))
-
-    try:
-        encabezados, count, omitidos = mov.registrar_importacion(
-            EntregaFolio, items, actor=current_user, log_audit=log_audit)
-        db.session.commit()
-    except mov.ErrorImportacion as e:  # rechaza antes de escribir nada
-        flash(str(e), e.categoria)
-        return redirect(url_for('entregas.importar'))
-    except IntegrityError:
-        db.session.rollback()
-        flash('Registro duplicado: el folio ya tiene una entrega registrada por otra '
-              'operación. ' + REFRESQUE_INTENTE, 'danger')
-        return redirect(url_for('entregas.index'))
-
-    flash(*mov.aviso_registro(EntregaFolio, encabezados, count, omitidos))
-    return redirect(url_for('entregas.index'))
 
 
 @entregas_bp.route('/<int:id>/api/folios')

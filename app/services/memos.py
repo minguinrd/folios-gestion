@@ -11,10 +11,13 @@ devuelve sus reservados a `disponible` sin memo.
 import json
 from datetime import date
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_
 
 from app.extensions import db
 from app.models.centro import Centro
+from app.models.devolucion_vacia import DevolucionVacia
+from app.models.entrega import Entrega
+from app.models.entrega_folio import EntregaFolio
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.memo import ANIO_CON_MEMO, MEMO_RE, Memo, prefijo_memo
 from app.models.tipo_certificado import TipoCertificado
@@ -31,21 +34,28 @@ class ErrorMemo(Exception):
 
 # --------------------------------------------------------------- regla de entrega
 
-def motivo_no_entregable(folio, centro_id):
+def motivo_no_entregable(folio, centro_id, memo=None):
     """None si `folio` puede entregarse a `centro_id`; si no, el motivo.
 
-    Reservado → solo al centro de su memo vigente. Disponible / devuelto
-    vacío → solo si es de un año anterior a ANIO_CON_MEMO. Nulo, nunca.
+    Reservado → solo entregando SU memo (`memo`; vigente, mismo centro): la
+    entrega de un memo se registra desde el memo, nunca desde Nueva entrega.
+    Disponible / devuelto vacío → solo sin memo y si es de un año anterior a
+    ANIO_CON_MEMO. Nulo, nunca.
     """
     if folio.nulo:
         return 'El folio está marcado como nulo.'
     if folio.estado == 'reservado':
-        memo = folio.memo
-        if memo is None or memo.anulado:
+        propio = folio.memo
+        if propio is None or propio.anulado:
             return 'El folio está reservado sin un memo vigente.'
-        if memo.centroId != centro_id:
-            return f'Reservado en el memo {memo.numero} para {memo.centro.name}.'
+        if memo is None or memo.id != propio.id:
+            return f'Reservado en el memo {propio.numero}: se entrega desde ese memo.'
+        if propio.centroId != centro_id:
+            return f'Reservado en el memo {propio.numero} para {propio.centro.name}.'
         return None
+    if memo is not None:
+        return 'El folio no está reservado en este memo.'
+
     if folio.estado not in ESTADOS_ENTREGABLES:
         return 'El folio no está disponible.'
     if folio.anioCert >= ANIO_CON_MEMO:
@@ -54,16 +64,11 @@ def motivo_no_entregable(folio, centro_id):
     return None
 
 
-def filtro_entregables(centro_id):
-    """Misma regla que motivo_no_entregable, como condición SQL sobre Folio."""
-    sin_memo = and_(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.anioCert < ANIO_CON_MEMO)
-    condicion = sin_memo
-    if centro_id:
-        memos_del_centro = select(Memo.id).where(Memo.centroId == centro_id,
-                                                 Memo.anulado.is_(False))
-        condicion = or_(sin_memo, and_(Folio.estado == 'reservado',
-                                       Folio.memoId.in_(memos_del_centro)))
-    return and_(Folio.nulo.is_(False), condicion)
+def filtro_entregables():
+    """Lo que se entrega SIN memo (Nueva entrega, editar una entrega sin memo):
+    misma regla que motivo_no_entregable(memo=None), como condición SQL."""
+    return and_(Folio.nulo.is_(False), Folio.estado.in_(ESTADOS_ENTREGABLES),
+                Folio.anioCert < ANIO_CON_MEMO)
 
 
 def estado_al_revertir_entrega(folio, hubo_devolucion_vacia):
@@ -320,15 +325,95 @@ def crear(*, centro_id, fecha, folio_ids, actor, log_audit):
     return memo
 
 
-def folios_reservables(tipo_id, anio):
-    """Para el formulario de Nuevo memorándum: los folios del tipo/año que se
-    pueden reservar (disponibles o devueltos en blanco, no nulos)."""
-    folios = Folio.query.filter(Folio.tipoCert_id == tipo_id, Folio.anioCert == anio,
-                                Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo.is_(False)) \
+def folios_reservables(tipo_id, anio, memo_id=None):
+    """Para Nuevo/Editar memorándum: los folios del tipo/año que se pueden
+    reservar (disponibles o devueltos en blanco, no nulos) y, al editar, los
+    que ya son del memo (salvo los devueltos en blanco, que son historial)."""
+    condicion = and_(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo.is_(False))
+    if memo_id:
+        condicion = or_(condicion, and_(Folio.memoId == memo_id,
+                                        Folio.estado != 'devuelto_vacio'))
+    folios = Folio.query.filter(Folio.tipoCert_id == tipo_id, Folio.anioCert == anio, condicion) \
         .order_by(Folio.folio, Folio.id).all()
     return [{'id': f.id, 'texto': f'Folio {f.folio} - {f.tipo_cert.name}', 'folio': f.folio,
              'anio': f.anioCert, 'tipo': f.tipoCert_id, 'tipo_nombre': f.tipo_cert.name}
             for f in folios]
+
+
+def folios_del_memo(memo):
+    """Folios vigentes del memo (los devueltos en blanco solo lo guardan como historial)."""
+    return Folio.query.filter(Folio.memoId == memo.id, Folio.estado != 'devuelto_vacio') \
+        .order_by(Folio.folio, Folio.id).all()
+
+
+def entrega_del_memo(memo):
+    return Entrega.query.filter_by(memoId=memo.id).first()
+
+
+def editar(memo, *, folio_ids, fecha, actor, log_audit):
+    """Deja el memo con exactamente `folio_ids` (y la fecha). Todo o nada.
+
+    La entrega de un memo tiene siempre sus mismos folios: si el memo ya se
+    entregó, un folio agregado entra a esa entrega (entregado, con su fecha y
+    quién recibió) y uno quitado sale de ella. Quitado vuelve al stock sin memo
+    (disponible, o devuelto vacío si ya tuvo una devolución en blanco). No se
+    quita un folio ya devuelto. Lanza ErrorMemo; no hace commit. Devuelve
+    (agregados, quitados).
+    """
+    from app.services.movimientos import rangos  # movimientos importa este módulo
+
+    if memo.anulado:
+        raise ErrorMemo(f'El memo {memo.numero} está anulado.')
+    folio_ids = list(dict.fromkeys(folio_ids))
+    if not folio_ids:
+        raise ErrorMemo('El memo debe quedar con al menos un folio; para deshacerlo '
+                        'entero use «Anular memo».')
+    actuales = {f.id: f for f in folios_del_memo(memo)}
+    quitar = [f for i, f in actuales.items() if i not in set(folio_ids)]
+    nuevos = [i for i in folio_ids if i not in actuales]
+    agregar = db.session.query(Folio).filter(Folio.id.in_(nuevos)).with_for_update().all() \
+        if nuevos else []
+    if len(agregar) != len(nuevos):
+        raise ErrorMemo('Algún folio elegido ya no existe. Refresque la página.')
+    no_aptos = sorted(f.folio for f in agregar if motivo_no_reservable(f, memo.numero))
+    if no_aptos:
+        raise ErrorMemo(f'No se pueden agregar {len(no_aptos)} '
+                        f'{plural(len(no_aptos), "folio que ya no está disponible", "folios que ya no están disponibles")} '
+                        f'({", ".join(map(str, no_aptos[:10]))}). Refresque la página.')
+    devueltos = sorted(f.folio for f in quitar if f.estado not in ('reservado', 'entregado'))
+    if devueltos:
+        raise ErrorMemo(f'No se pueden quitar {len(devueltos)} '
+                        f'{plural(len(devueltos), "folio que ya fue devuelto", "folios que ya fueron devueltos")} '
+                        f'({", ".join(map(str, devueltos[:10]))}).')
+
+    entrega = entrega_del_memo(memo)
+    anteriores = memo.to_dict() | {'rangos': rangos(list(actuales.values()))}
+    for f in quitar:
+        if f.estado == 'entregado' and f.entrega is not None:
+            log_audit(actor.id, 'DELETE', 'entrega_folios', f.entrega.id, f.entrega.to_dict(), None)
+            db.session.delete(f.entrega)
+        vacia = DevolucionVacia.query.filter_by(folio_id=f.id).first()
+        f.estado, f.memoId = ('devuelto_vacio' if vacia else 'disponible'), None
+    registros = []
+    for f in agregar:
+        f.memoId = memo.id
+        if entrega is None:
+            f.estado = 'reservado'
+            continue
+        f.estado = 'entregado'
+        registros.append(EntregaFolio(folio_id=f.id, fechaEntrega=entrega.fecha,
+                                      centroId=entrega.centroId, userId=entrega.userId,
+                                      recibidoPor=entrega.recibidoPor, entregaId=entrega.id))
+    db.session.add_all(registros)
+    memo.fecha = fecha
+    db.session.flush()
+    for r in registros:
+        log_audit(actor.id, 'INSERT', 'entrega_folios', r.id, None, r.to_dict())
+    final = folios_del_memo(memo)
+    log_audit(actor.id, 'UPDATE', 'memos', memo.id, anteriores,
+              memo.to_dict() | {'rangos': rangos(final), 'agregados': len(agregar),
+                                'quitados': len(quitar)})
+    return len(agregar), len(quitar)
 
 
 # --------------------------------------------------------------------- anulación

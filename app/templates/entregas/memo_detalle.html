@@ -18,6 +18,11 @@
             <i class="fas fa-file-pdf me-1" aria-hidden="true"></i>Memorándum PDF
         </a>
         {% endif %}
+        {% if puede('memos.crear') and not memo.anulado and (not entrega or puede('entregas.gestionar')) %}
+        <a href="{{ url_for('entregas.memo_editar', id=memo.id) }}" class="btn btn-outline-primary">
+            <i class="fas fa-pen me-1" aria-hidden="true"></i>Editar folios
+        </a>
+        {% endif %}
         {% if puede('memos.anular') and not memo.anulado %}
         <form method="POST" action="{{ url_for('entregas.memo_anular', id=memo.id) }}" class="d-inline"
               data-confirm
@@ -51,6 +56,10 @@
                     {% if memo.anulado %}
                     <dt class="col-5">Anulado</dt><dd class="col-7">{{ (memo.anuladoAt|localtime).strftime('%d/%m/%Y %H:%M') if memo.anuladoAt else '—' }}</dd>
                     {% endif %}
+                    {% if entrega %}
+                    <dt class="col-5">Entrega</dt>
+                    <dd class="col-7"><a href="{{ url_for('entregas.detalle', id=entrega.id) }}">#{{ entrega.id }}</a> · {{ entrega.fecha.strftime('%d/%m/%Y') }}</dd>
+                    {% endif %}
                     <dt class="col-5">Folios</dt>
                     <dd class="col-7 mb-0">
                         {% for estado, rs in por_estado.items() %}
@@ -63,14 +72,14 @@
             </div>
         </div>
         {% set n_reservados = (por_estado.get('reservado') or [])|sum(attribute='cantidad') %}
-        {% if n_reservados and not memo.anulado and puede('entregas.gestionar') %}
+        {% if n_reservados and not entrega and not memo.anulado and puede('entregas.gestionar') %}
         <div class="card border-0 shadow-sm mt-4" id="entregar-memo">
             <div class="card-header bg-white border-bottom">
                 <h6 class="mb-0 fw-semibold"><i class="fas fa-paper-plane me-2 text-primary" aria-hidden="true"></i>Entregar este memo</h6>
             </div>
             <div class="card-body">
                 <p class="small text-muted">Registra la entrega de sus {{ n_reservados }} folio(s) reservado(s) a
-                    <strong>{{ memo.centro.name }}</strong>. Para entregar solo una parte, use Nueva entrega.</p>
+                    <strong>{{ memo.centro.name }}</strong>. Se entrega el memo completo; para cambiar qué folios van, edite el memo.</p>
                 <form method="POST" action="{{ url_for('entregas.memo_entregar', id=memo.id) }}" data-loading
                       data-confirm data-icon="question"
                       data-title="¿Registrar la entrega del memo {{ memo.numero }}?"

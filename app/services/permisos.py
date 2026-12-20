@@ -19,7 +19,6 @@ PERMISOS = {
     'centros.importar': ('Importar centros desde Excel', 'admin'),
     'recepcion.ver': ('Ver recepción y exports', 'admin'),
     'recepcion.importar': ('Importar rangos de recepción', 'admin'),
-    'entregas.importar': ('Importar entregas', 'admin'),
     'devoluciones.importar': ('Importar devoluciones', 'admin'),
     'folios.importar': ('Importar folios desde Excel', 'admin'),
     'certificados.gestionar': ('Gestionar tipos de certificado', 'admin'),

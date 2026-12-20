@@ -16,6 +16,7 @@ class Entrega(db.Model):
         db.Index('idx_entregas_fecha', 'fecha'),
         db.Index('idx_entregas_centroId', 'centroId'),
         db.Index('idx_entregas_userId', 'userId'),
+        db.Index('idx_entregas_memoId', 'memoId'),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -23,11 +24,15 @@ class Entrega(db.Model):
     centroId = db.Column(db.Integer, db.ForeignKey('centros.id'), nullable=False)
     recibidoPor = db.Column(db.String(120), nullable=True)
     userId = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
+    # Memo que se entregó (desde 2027): sus folios son los del memo y se
+    # agregan/quitan editando el memo. None = entrega sin memo (años anteriores).
+    memoId = db.Column(db.Integer, db.ForeignKey('memos.id'), nullable=True)
     created_at = db.Column(db.DateTime, default=utcnow)
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
     centro = db.relationship('Centro')
     usuario = db.relationship('Usuario')
+    memo = db.relationship('Memo')
     folios = db.relationship('EntregaFolio', backref='encabezado', lazy='select')
 
     def to_dict(self):
@@ -39,4 +44,5 @@ class Entrega(db.Model):
             'recibidoPor': self.recibidoPor,
             'userId': self.userId,
             'usuario_nombre': self.usuario.username if self.usuario else None,
+            'memoId': self.memoId,
         }

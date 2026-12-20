@@ -225,7 +225,7 @@ def test_todas_las_pantallas_con_migas_renderizan(admin_client, admin, tipo, cen
         '/centros/importar', f'/centros/{centro.id}/objetivos',
         '/certificados/create', f'/certificados/{tipo.id}/edit',
         '/devoluciones/create', f'/devoluciones/{dev.devolucionId}/edit', '/devoluciones/importar',
-        '/entregas/create', f'/entregas/{folio_entregado.entrega.entregaId}/edit', '/entregas/importar',
+        '/entregas/create', f'/entregas/{folio_entregado.entrega.entregaId}/edit', '/entregas/memos/nuevo',
         f'/folios/{folio_entregado.id}', '/folios/importar', '/folios/transferencias',
         f'/permisos/{operador.id}', '/recepcion/create', f'/recepcion/{rec.id}/edit',
         '/recepcion/importar', '/usuarios/create', f'/usuarios/{operador.id}/edit',

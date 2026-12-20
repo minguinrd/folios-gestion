@@ -77,11 +77,11 @@ def _reservar(tipo, centro, numero='DPSS1-2027-0001', numeros=(5001, 5002), user
     return memo, folios
 
 
-def _entregar(folios, centro, user):
+def _entregar(folios, centro, user, memo=None):
     creados, _ = mov.crear_movimiento(
         modelo=EntregaFolio, folio_ids=[f.id for f in folios], fecha=date(2026, 12, 18),
         centro_id=centro.id, user=user, log_audit=_sin_audit,
-        extra={'recibidoPor': 'Ana'}, **mov.REGISTRO[EntregaFolio])
+        extra={'recibidoPor': 'Ana'}, memo=memo, **mov.REGISTRO[EntregaFolio])
     db.session.commit()
     return creados
 
@@ -152,13 +152,16 @@ def test_confirmar_revalida_si_el_folio_cambio(app, admin, tipo, centro):
 
 # --------------------------------------------------------------------- entrega
 
-def test_reservado_se_entrega_solo_al_centro_del_memo(app, admin, tipo, centro, otro_centro):
+def test_reservado_solo_se_entrega_desde_su_memo(app, admin, tipo, centro, otro_centro):
     memo, folios = _reservar(tipo, centro, user=admin)
-    assert _entregar(folios, otro_centro, admin) == 0
+    assert _entregar(folios, centro, admin) == 0                # Nueva entrega: sin memo
+    assert 'se entrega desde ese memo' in svc.motivo_no_entregable(folios[0], centro.id)
+    assert _entregar(folios, otro_centro, admin, memo) == 0
     assert {f.estado for f in folios} == {'reservado'}
 
-    assert _entregar(folios, centro, admin) == 2
+    assert _entregar(folios, centro, admin, memo) == 2
     assert {(f.estado, f.memoId) for f in folios} == {('entregado', memo.id)}
+    assert Entrega.query.one().memoId == memo.id
 
 
 def test_disponible_2027_no_se_entrega_y_2026_sigue_igual(app, admin, tipo, centro):
@@ -170,29 +173,24 @@ def test_disponible_2027_no_se_entrega_y_2026_sigue_igual(app, admin, tipo, cent
     assert (f27.estado, f26.estado) == ('disponible', 'entregado')
 
 
-def test_api_disponibles_suma_reservados_del_centro(admin_client, admin, tipo, centro, otro_centro):
+def test_nueva_entrega_no_ofrece_reservados_ni_2027(admin_client, admin, tipo, centro):
     _reservar(tipo, centro, user=admin)
     make_folio(tipo, anio=2027, numero=5003)  # disponible sin memo: no entregable
     db.session.commit()
     url = f'/entregas/api/folios-disponibles?tipo={tipo.id}&anio=2027'
     assert admin_client.get(url).get_json() == []
-    folios = admin_client.get(f'{url}&centro={centro.id}').get_json()
-    assert [f['folio'] for f in folios] == [5001, 5002]
-    assert admin_client.get(f'{url}&centro={otro_centro.id}').get_json() == []
+    assert admin_client.get(f'{url}&centro={centro.id}').get_json() == []
 
 
-def test_importar_entregas_rechaza_disponible_2027(admin_client, tipo, centro, admin):
-    from tests.test_importar_entregas import post_importar
-    make_folio(tipo, anio=2027, numero=7001)
-    db.session.commit()
-    resp = post_importar(admin_client, [[7001, tipo.name, 2027, '18/12/2026', centro.name,
-                                         admin.username]])
-    assert 'debe estar reservado en un memorándum' in resp.get_data(as_text=True)
+def test_ya_no_hay_importacion_de_entregas(admin_client):
+    assert admin_client.get('/entregas/importar').status_code == 404
+    assert admin_client.get('/entregas/plantilla').status_code == 404
+    assert 'Importar' not in admin_client.get('/entregas/').get_data(as_text=True).split('Memorándums')[0][-400:]
 
 
 def test_editar_entrega_no_cambia_el_centro_del_memo(app, admin, tipo, centro, otro_centro):
-    _, folios = _reservar(tipo, centro, user=admin)
-    _entregar(folios, centro, admin)
+    memo, folios = _reservar(tipo, centro, user=admin)
+    _entregar(folios, centro, admin, memo)
     entrega = Entrega.query.one()
     with pytest.raises(mov.ErrorEdicion, match='memorándum'):
         mov.editar_encabezado(EntregaFolio, entrega, fecha=entrega.fecha, centro_id=otro_centro.id,
@@ -201,7 +199,7 @@ def test_editar_entrega_no_cambia_el_centro_del_memo(app, admin, tipo, centro, o
 
 def test_anular_entrega_vuelve_a_reservado(app, admin, tipo, centro):
     memo, folios = _reservar(tipo, centro, user=admin)
-    _entregar(folios, centro, admin)
+    _entregar(folios, centro, admin, memo)
     mov.anular(EntregaFolio, Entrega.query.one(), actor=admin, log_audit=_sin_audit)
     db.session.commit()
     assert {(f.estado, f.memoId) for f in folios} == {('reservado', memo.id)}
@@ -209,7 +207,7 @@ def test_anular_entrega_vuelve_a_reservado(app, admin, tipo, centro):
 
 def test_devuelto_en_blanco_conserva_memo_y_pide_uno_nuevo(app, admin, tipo, centro):
     memo, folios = _reservar(tipo, centro, numeros=(5001,), user=admin)
-    _entregar(folios, centro, admin)
+    _entregar(folios, centro, admin, memo)
     mov.liberar_en_blanco(folio_ids=[folios[0].id], fecha=date(2026, 12, 19), actor=admin,
                           log_audit=_sin_audit)
     db.session.commit()
@@ -233,7 +231,7 @@ def test_anular_memo_libera_reservados(admin_client, admin, tipo, centro):
 
 def test_anular_memo_con_folio_entregado_no_toca_nada(app, admin, tipo, centro):
     memo, folios = _reservar(tipo, centro, user=admin)
-    _entregar(folios[:1], centro, admin)
+    _entregar(folios[:1], centro, admin, memo)
     with pytest.raises(svc.ErrorMemo, match='Anule antes la entrega'):
         svc.anular(memo, actor=admin, log_audit=_sin_audit)
     assert folios[1].estado == 'reservado' and not memo.anulado
@@ -445,3 +443,52 @@ def test_dashboard_cuenta_reservados(admin_client, admin, tipo, centro):
     assert 'data-kpi="reservado"' in html and 'Reservados: 2.' in html
     desglose = admin_client.get('/dashboard/api/folios_por_tipo?filter=reservado&anioCert=2027')
     assert desglose.get_json()['tipos'][0]['cantidad'] == 2
+
+
+# ------------------------------------------------------------ editar el memo
+
+def test_editar_memo_reservado_agrega_y_quita(app, admin, tipo, centro):
+    memo, folios = _reservar(tipo, centro, user=admin)
+    nuevo = make_folio(tipo, anio=2027, numero=5003)
+    db.session.commit()
+    assert svc.editar(memo, folio_ids=[folios[0].id, nuevo.id], fecha=memo.fecha,
+                      actor=admin, log_audit=_sin_audit) == (1, 1)
+    db.session.commit()
+    assert (nuevo.estado, nuevo.memoId) == ('reservado', memo.id)
+    assert (folios[1].estado, folios[1].memoId) == ('disponible', None)
+    with pytest.raises(svc.ErrorMemo, match='al menos un folio'):
+        svc.editar(memo, folio_ids=[], fecha=memo.fecha, actor=admin, log_audit=_sin_audit)
+
+
+def test_editar_memo_entregado_ajusta_su_entrega(app, admin, tipo, centro):
+    memo, folios = _reservar(tipo, centro, user=admin)
+    _entregar(folios, centro, admin, memo)
+    nuevo = make_folio(tipo, anio=2027, numero=5003)
+    db.session.commit()
+    svc.editar(memo, folio_ids=[folios[0].id, nuevo.id], fecha=memo.fecha,
+               actor=admin, log_audit=_sin_audit)
+    db.session.commit()
+    entrega = Entrega.query.one()
+    assert sorted(r.folio.folio for r in EntregaFolio.query.filter_by(entregaId=entrega.id)) == [5001, 5003]
+    assert nuevo.estado == 'entregado' and nuevo.entrega.recibidoPor == 'Ana'
+    assert (folios[1].estado, folios[1].memoId, folios[1].entrega) == ('disponible', None, None)
+
+
+def test_entrega_con_memo_no_edita_folios_por_su_cuenta(app, admin, tipo, centro):
+    memo, folios = _reservar(tipo, centro, user=admin)
+    _entregar(folios, centro, admin, memo)
+    entrega = Entrega.query.one()
+    with pytest.raises(mov.ErrorEdicion, match='editando el memo'):
+        mov.editar_folios(modelo=EntregaFolio, encabezado=entrega, folio_ids=[folios[0].id],
+                          actor=admin, log_audit=_sin_audit)
+
+
+def test_pagina_editar_memo(admin_client, admin, tipo, centro):
+    memo, folios = _reservar(tipo, centro, user=admin)
+    html = admin_client.get(f'/entregas/memos/{memo.id}/editar').get_data(as_text=True)
+    assert 'Editar memorándum DPSS1-2027-0001' in html and 'value="5001"' in html
+    resp = admin_client.post(f'/entregas/memos/{memo.id}/editar', data={
+        'fecha': '18/12/2026', 'centroId': centro.id, 'folio_ids': [folios[0].id]},
+        follow_redirects=True)
+    assert '1 quitado' in resp.get_data(as_text=True)
+    assert folios[1].memoId is None

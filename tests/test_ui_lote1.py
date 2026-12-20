@@ -138,7 +138,6 @@ def test_sincronizacion_fechas_formateadas(admin_client, app):
     '/folios/importar-nulos',
     '/centros/importar',
     '/recepcion/importar',
-    '/entregas/importar',
     '/devoluciones/importar',
     '/marca/',
     '/backup/',

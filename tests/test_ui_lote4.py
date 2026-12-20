@@ -187,7 +187,6 @@ def test_auditoria_buscador_indica_que_es_desta_pagina(admin_client):
     ('/folios/importar', '.xlsx'),
     ('/centros/importar', '.xlsx'),
     ('/recepcion/importar', '.xlsx'),
-    ('/entregas/importar', '.xlsx'),
     ('/devoluciones/importar', '.xlsx'),
     ('/escaneos/subir', 'image/jpeg'),
     ('/marca/', 'image/'),

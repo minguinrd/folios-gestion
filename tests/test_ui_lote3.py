@@ -24,7 +24,6 @@ def _login(app, username):
 # --- 1. Importar visible con grant solo-importar (sin gestión/crear) ---
 
 @pytest.mark.parametrize('grant, ruta, esperada', [
-    ('entregas.importar', '/entregas/', '/entregas/importar'),
     ('devoluciones.importar', '/devoluciones/', '/devoluciones/importar'),
     ('recepcion.ver', '/recepcion/', '/recepcion/importar'),  # permiso base p/ la ruta
 ])

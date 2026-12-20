@@ -12,9 +12,6 @@ from tests.test_importar_devoluciones import (
     Y,
     post_importar as post_devoluciones,
 )
-from tests.test_importar_entregas import (
-    post_importar as post_entregas,
-)
 from tests.test_importar_recepcion import (
     HEADERS as RECEPCION_HEADERS,
     post_importar as post_recepcion,
@@ -42,15 +39,6 @@ def test_recepcion_preview_cancelar_vuelve_al_indice(admin_client, tipo):
                           [['2026-10-01', 2026, tipo.name, 1, 5, 'adminuser']])
     assert resp.status_code == 200
     _afirma_cancelar(resp.get_data(as_text=True), '/recepcion/')
-
-
-def test_entregas_preview_cancelar_vuelve_al_indice(admin_client, tipo, centro):
-    make_folio(tipo, anio=Y, numero=1000)
-    resp = post_entregas(admin_client,
-                         [[1000, tipo.name, Y, '01/10/2026', centro.name,
-                           'adminuser']])
-    assert resp.status_code == 200
-    _afirma_cancelar(resp.get_data(as_text=True), '/entregas/')
 
 
 def test_devoluciones_preview_cancelar_vuelve_al_indice(
