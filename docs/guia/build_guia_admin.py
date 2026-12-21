@@ -129,7 +129,7 @@ señala qué filas son válidas y por qué falla cada una (tipo desconocido, ran
     ['Centros de salud', 'Centros → Importar', 'nombre, telefono, direccion', '500 filas'],
     ['Folios <b>digitados</b>', 'Folios → Validar → Validar Digitado', 'folio, anio, tipo (anio y tipo opcionales)', '5 000 filas'],
     ['Folios <b>nulos</b>', 'Folios → Validar → Validar Nulos', 'folio, anio, tipo (anio y tipo opcionales)', '5 000 filas'],
-    ['Memorándums (reservados de Bioestadística)', 'Memorándums → Importar reservados', 'memo, folio, tipoCert, anioCert, fecha, centro, estado, usuario', '5 000 filas'],
+    ['Memorándums (reservados de Bioestadística)', 'Memorándums → Importar reservados', 'memo, tipoCert, anioCert, folioInicial, folioFinal, fecha, centro, estado, usuario', '5 000 folios'],
     ['Devoluciones', 'Devoluciones → Importar', 'folio, tipoCert, anioCert, fecha, centro, usuario', '5 000 filas']])}
 <ul>
 <li>La columna <b>usuario</b> es el <i>nombre de usuario</i> de quien realizó el movimiento; una celda vacía o desconocida invalida la fila.</li>
@@ -145,9 +145,11 @@ en la <i>Guía del Operador</i>. Como administrador, además:</p>
 {leyenda(u('Nuevo memorándum') + ': crea uno en la aplicación (el número lo asigna el sistema).',
          u('Importar reservados') + ': carga el Excel de reservados que prepara Bioestadística.')}
 <ul>
-<li><b>Importar reservados:</b> el Excel trae una fila por folio con <code>memo, folio, tipoCert, anioCert, fecha, centro, estado, usuario</code>
-(<code>estado</code> = reservado). Se rechaza la fila si el folio no está disponible, si ya está en otro memorándum, si el memorándum es de otro
-centro o está anulado, si su prefijo no es el vigente o si el año del número no coincide con el de su fecha. Un memorándum es para <b>un solo</b> centro.</li>
+<li><b>Importar reservados:</b> el Excel trae una fila por <b>rango</b> de folios con <code>memo, tipoCert, anioCert, folioInicial, folioFinal, fecha, centro, estado, usuario</code>
+(<code>estado</code> = reservado; un folio suelto se escribe con inicial = final). La fila se acepta o se rechaza <b>entera</b>: se rechaza si algún folio
+del rango no existe, no está disponible, ya está en otro memorándum o viene en otra fila; si mezcla folios devueltos en blanco con disponibles
+(los devueltos en blanco van en una fila aparte); si el memorándum es de otro centro o está anulado, si su prefijo no es el vigente o si el año del
+número no coincide con el de su fecha. El motivo nombra los folios con problema. Un memorándum es para <b>un solo</b> centro.</li>
 <li><b>Anular un memorándum:</b> botón {u('Anular memo')} en su detalle. Es todo o nada y solo se puede si ninguno de sus folios se entregó: sus folios
 vuelven a estar disponibles, sin memorándum ni centro, y el número queda usado para siempre.</li>
 <li>Los permisos <code>memos.importar</code> y <code>memos.anular</code> son solo de administrador por defecto; <code>memos.crear</code> lo tienen también los operadores (sección 8).</li>
@@ -531,7 +533,7 @@ marks which rows are valid and why each failing one fails (unknown type, overlap
     ['Health centers', 'Centros → Importar', 'nombre, telefono, direccion', '500 rows'],
     ['<b>Keyed-in</b> folios', 'Folios → Validar → Validar Digitado', 'folio, anio, tipo (anio and tipo optional)', '5,000 rows'],
     ['<b>Void</b> folios', 'Folios → Validar → Validar Nulos', 'folio, anio, tipo (anio and tipo optional)', '5,000 rows'],
-    ['Delivery memos (Biostatistics reserved folios)', 'Memorándums → Importar reservados', 'memo, folio, tipoCert, anioCert, fecha, centro, estado, usuario', '5,000 rows'],
+    ['Delivery memos (Biostatistics reserved folios)', 'Memorándums → Importar reservados', 'memo, tipoCert, anioCert, folioInicial, folioFinal, fecha, centro, estado, usuario', '5,000 folios'],
     ['Returns', 'Devoluciones → Importar', 'folio, tipoCert, anioCert, fecha, centro, usuario', '5,000 rows']])}
 <ul>
 <li>The <b>usuario</b> column is the <i>username</i> of whoever carried out the movement; an empty or unknown cell invalidates the row.</li>
@@ -547,9 +549,11 @@ marks which rows are valid and why each failing one fails (unknown type, overlap
 {leyenda(u('Nuevo memorándum') + ' (New memo): creates one in the application (the system assigns the number).',
          u('Importar reservados') + ' (Import reserved folios): loads the reserved-folios Excel prepared by Biostatistics.')}
 <ul>
-<li><b>Importing reserved folios:</b> the Excel has one row per folio with <code>memo, folio, tipoCert, anioCert, fecha, centro, estado, usuario</code>
-(<code>estado</code> = reservado). A row is rejected if the folio is not available, is already in another memo, if the memo belongs to another
-center or is void, if its prefix is not the current one, or if the year in the number does not match its date. A memo is for <b>one</b> center only.</li>
+<li><b>Importing reserved folios:</b> the Excel has one row per folio <b>range</b> with <code>memo, tipoCert, anioCert, folioInicial, folioFinal, fecha, centro, estado, usuario</code>
+(<code>estado</code> = reservado; a single folio has start = end). Each row is accepted or rejected <b>as a whole</b>: it is rejected if any folio in
+the range does not exist, is not available, is already in another memo or appears in another row; if it mixes folios returned blank with available
+ones (blank-returned folios go in a separate row); if the memo belongs to another center or is void, if its prefix is not the current one, or if the
+year in the number does not match its date. The reason names the folios at fault. A memo is for <b>one</b> center only.</li>
 <li><b>Voiding a memo:</b> the {u('Anular memo')} button on its detail page. It is all or nothing and only possible if none of its folios has been delivered: its folios
 become available again, with no memo or center, and the number stays used forever.</li>
 <li>The <code>memos.importar</code> and <code>memos.anular</code> permissions are administrator-only by default; operators also have <code>memos.crear</code> (section 8).</li>
