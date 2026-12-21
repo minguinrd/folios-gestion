@@ -148,8 +148,8 @@ en la <i>Guía del Operador</i>. Como administrador, además:</p>
 <li><b>Importar reservados:</b> el Excel trae una fila por <b>rango</b> de folios con <code>memo, tipoCert, anioCert, folioInicial, folioFinal, fecha, centro, estado, usuario</code>
 (<code>estado</code> = reservado; un folio suelto se escribe con inicial = final). La fila se acepta o se rechaza <b>entera</b>: se rechaza si algún folio
 del rango no existe, no está disponible, ya está en otro memorándum o viene en otra fila; si mezcla folios devueltos en blanco con disponibles
-(los devueltos en blanco van en una fila aparte); si el memorándum es de otro centro o está anulado, si su prefijo no es el vigente o si el año del
-número no coincide con el de su fecha. El motivo nombra los folios con problema. Un memorándum es para <b>un solo</b> centro.</li>
+(los devueltos en blanco van en una fila aparte); si el memorándum es de otro centro o está anulado, si su prefijo no es el vigente o si la fecha no
+es del año del número ni de diciembre del anterior (por ejemplo, DPSS1-2027-0001 admite desde el 01/12/2026). El motivo nombra los folios con problema. Un memorándum es para <b>un solo</b> centro.</li>
 <li><b>Anular un memorándum:</b> botón {u('Anular memo')} en su detalle. Es todo o nada y solo se puede si ninguno de sus folios se entregó: sus folios
 vuelven a estar disponibles, sin memorándum ni centro, y el número queda usado para siempre.</li>
 <li>Los permisos <code>memos.importar</code> y <code>memos.anular</code> son solo de administrador por defecto; <code>memos.crear</code> lo tienen también los operadores (sección 8).</li>
@@ -553,7 +553,7 @@ marks which rows are valid and why each failing one fails (unknown type, overlap
 (<code>estado</code> = reservado; a single folio has start = end). Each row is accepted or rejected <b>as a whole</b>: it is rejected if any folio in
 the range does not exist, is not available, is already in another memo or appears in another row; if it mixes folios returned blank with available
 ones (blank-returned folios go in a separate row); if the memo belongs to another center or is void, if its prefix is not the current one, or if the
-year in the number does not match its date. The reason names the folios at fault. A memo is for <b>one</b> center only.</li>
+date is neither in the number's year nor in December of the previous one (for example, DPSS1-2027-0001 accepts dates from 01/12/2026). The reason names the folios at fault. A memo is for <b>one</b> center only.</li>
 <li><b>Voiding a memo:</b> the {u('Anular memo')} button on its detail page. It is all or nothing and only possible if none of its folios has been delivered: its folios
 become available again, with no memo or center, and the number stays used forever.</li>
 <li>The <code>memos.importar</code> and <code>memos.anular</code> permissions are administrator-only by default; operators also have <code>memos.crear</code> (section 8).</li>

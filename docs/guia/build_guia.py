@@ -247,7 +247,8 @@ apartados para ese centro y fuera de los disponibles. Entre a <b>Memorándums</b
          '<b>Cantidad:</b> calcula <b>Hasta</b> a partir de <b>Desde</b>, que propone el primer folio libre. También puede escribir Desde y Hasta.',
          'El renglón le dice cuántos folios del rango están libres (por ejemplo <i>«25 de 25 disponibles»</i>) y nombra los que no lo están.',
          u('Crear memorándum') + ' pide confirmación y guarda.')}
-<p>El <b>número</b> del memorándum (por ejemplo <i>DPSS1-2027-0001</i>) lo asigna la aplicación al guardar: es el siguiente del año.
+<p>El <b>número</b> del memorándum (por ejemplo <i>DPSS1-2027-0001</i>) lo asigna la aplicación al guardar: es el siguiente del <b>año de los folios</b>, por eso un memorándum lleva folios de un solo año.
+La fecha puede ser de ese año o de <b>diciembre del anterior</b>: en diciembre de 2027 ya se pueden hacer los primeros de 2028 (folios de 2028 → DPSS1-2028-0001).
 Al guardar se abre el detalle del memorándum.</p>
 <h2>El detalle del memorándum</h2>
 {fig('m02-memo-detalle.png', 'Detalle de un memorándum pendiente de entrega')}
@@ -531,7 +532,8 @@ set aside for that center and no longer counted as available. Go to <b>Memoránd
          '<b>Cantidad</b> (quantity): calculates <b>Hasta</b> (to) from <b>Desde</b> (from), which proposes the first free folio. You can also type Desde and Hasta.',
          'The row tells you how many folios of the range are free (for example <i>“25 de 25 disponibles”</i>, 25 of 25 available) and names any that are not.',
          u('Crear memorándum') + ' (Create memo) asks for confirmation and saves.')}
-<p>The memo <b>number</b> (for example <i>DPSS1-2027-0001</i>) is assigned by the application when saving: the next one of the year.
+<p>The memo <b>number</b> (for example <i>DPSS1-2027-0001</i>) is assigned by the application when saving: the next one of the <b>folios' year</b>, so a memo holds folios of a single year.
+The date can be in that year or in <b>December of the previous one</b>: in December 2027 the first 2028 memos can already be made (2028 folios → DPSS1-2028-0001).
 After saving, the memo detail page opens.</p>
 <h2>The memo detail page</h2>
 {fig('m02-memo-detalle.png', 'Detail of a memo pending delivery')}
