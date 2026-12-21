@@ -5,8 +5,10 @@ sistema de archivos. Sin logo el encabezado queda solo con los textos.
 """
 
 import logging
+import os
 from base64 import b64encode
 
+from flask import current_app
 from markupsafe import escape
 
 from app.models.marca import DEPARTAMENTO_DEFECTO, INSTITUCION_DEFECTO, get_marca
@@ -79,3 +81,10 @@ def pdf_de_plantilla(plantilla, titulo, **contexto):
     html = render_template(plantilla, encabezado=Markup(encabezado_pdf(escape(titulo))),
                            generado=datetime.now().strftime('%d/%m/%Y %H:%M'), **contexto)
     return pdf_bytes(html)
+
+
+def imagen_pdf(nombre):
+    """PNG de static/img como data-URI (WeasyPrint sin red ni disco)."""
+    ruta = os.path.join(current_app.static_folder, 'img', nombre)
+    with open(ruta, 'rb') as f:
+        return 'data:image/png;base64,' + b64encode(f.read()).decode('ascii')

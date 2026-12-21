@@ -27,8 +27,8 @@ from app.models.entrega_folio import EntregaFolio
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.tipo_certificado import TipoCertificado
 from app.services.import_excel import COLUMNA_USUARIO, a_entero, a_fecha
-from app.services.memos import (estado_al_revertir_entrega, filtro_entregables,
-                                motivo_no_entregable)
+from app.services.reglas_memo import (estado_al_revertir_entrega, filtro_entregables,
+                                      motivo_no_entregable)
 from app.services.queries import (anios_con_folios, mapas_importacion, numero_contiene,
                                   resolver_usuario_nombre,
                                   usuario_activo)

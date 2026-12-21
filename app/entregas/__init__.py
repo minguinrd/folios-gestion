@@ -1,6 +1,6 @@
 from datetime import date
 
-from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify, make_response
+from flask import render_template, redirect, url_for, flash, request, jsonify, make_response
 from flask_login import login_required, current_user
 from sqlalchemy.exc import IntegrityError
 from app.extensions import db
@@ -12,15 +12,14 @@ from app.models.tipo_certificado import TipoCertificado
 from app.entregas.forms import EntregaCreateForm, EntregaEditForm
 from app.services import memos as memos_svc
 from app.services import movimientos as mov
-from app.services.pdf import pdf_bytes
+from app.services.pdf import imagen_pdf, pdf_bytes
 from app.services.audit import log_audit
 from app.services.mensajes import REFRESQUE_INTENTE
 from app.services.queries import anio_solicitado, anios_con_folios, get_or_404
 from app.utils import plural, parsear_fecha, quiere_json
 from app.decorators import permiso_requerido
 
-
-entregas_bp = Blueprint('entregas', __name__, url_prefix='/entregas')
+from app.entregas.comun import _tras_registrar, entregas_bp  # noqa: F401  (create_app lo importa de aquí)
 
 
 
@@ -57,24 +56,11 @@ def detalle(id):
                            rangos=mov.rangos([r.folio for r in registros]))
 
 
-def _tras_registrar(count, omitidos, entrega):
-    """Aviso del registro y, si se creó la entrega, a su detalle: allí está su
-    conduce (el aviso lo ofrece). Sin entrega, al listado."""
-    mensaje, categoria = mov.aviso_registro(EntregaFolio, int(count > 0), count, omitidos)
-    if entrega is None:
-        flash(mensaje, categoria)
-        return redirect(url_for('entregas.index'))
-    flash(f'{mensaje} Imprima el conduce de entrega con el botón «Conduce de entrega».', categoria)
-    return redirect(url_for('entregas.detalle', id=entrega.id))
-
-
 @entregas_bp.route('/<int:id>/conduce')
 @login_required
 def conduce(id):
     """Conduce de entrega en PDF (modelo de Conduces/templates): sus rangos,
     el centro que recibe, quién entregó y quién recibió."""
-    from app.entregas.memos import imagen_pdf
-
     entrega = get_or_404(Entrega, id)
     renglones = mov.rangos([r.folio for r in mov.registros_de(EntregaFolio, id)])
     tipos_entrega = {r['tipo_id'] for r in renglones}

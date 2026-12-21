@@ -3,7 +3,7 @@
 Fase actual: Bioestadística numera el memo y manda a soporte el Excel de
 reservados (`memo | folio | tipoCert | anioCert | fecha | centro | estado |
 usuario`). Importarlo pone cada folio `reservado` con su memo; la entrega
-solo acepta reservados al centro de su memo (`motivo_no_entregable`), y desde
+solo acepta reservados al centro de su memo (`reglas_memo.motivo_no_entregable`), y desde
 ANIO_CON_MEMO un `disponible` sin memo ya no se entrega. Anular el memo
 devuelve sus reservados a `disponible` sin memo.
 """
@@ -19,8 +19,10 @@ from app.models.devolucion_vacia import DevolucionVacia
 from app.models.entrega import Entrega
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
-from app.models.memo import ANIO_CON_MEMO, MEMO_RE, Memo, prefijo_memo
+from app.models.memo import MEMO_RE, Memo, prefijo_memo
+from app.services import movimientos as mov
 from app.services.import_excel import COLUMNA_USUARIO, MAX_FOLIOS_POR_ARCHIVO, a_entero, a_fecha
+from app.services.movimientos import rangos
 from app.services.queries import mapas_importacion
 from app.utils import plural, utcnow
 
@@ -30,52 +32,6 @@ HEADERS_RESERVADOS = ['memo', 'folio', 'tipoCert', 'anioCert', 'fecha', 'centro'
 
 class ErrorMemo(Exception):
     """Operación sobre memos que no escribe nada (mensaje para el flash)."""
-
-
-# --------------------------------------------------------------- regla de entrega
-
-def motivo_no_entregable(folio, centro_id, memo=None):
-    """None si `folio` puede entregarse a `centro_id`; si no, el motivo.
-
-    Reservado → solo entregando SU memo (`memo`; vigente, mismo centro): la
-    entrega de un memo se registra desde el memo, nunca desde Nueva entrega.
-    Disponible / devuelto vacío → solo sin memo y si es de un año anterior a
-    ANIO_CON_MEMO. Nulo, nunca.
-    """
-    if folio.nulo:
-        return 'El folio está marcado como nulo.'
-    if folio.estado == 'reservado':
-        propio = folio.memo
-        if propio is None or propio.anulado:
-            return 'El folio está reservado sin un memo vigente.'
-        if memo is None or memo.id != propio.id:
-            return f'Reservado en el memo {propio.numero}: se entrega desde ese memo.'
-        if propio.centroId != centro_id:
-            return f'Reservado en el memo {propio.numero} para {propio.centro.name}.'
-        return None
-    if memo is not None:
-        return 'El folio no está reservado en este memo.'
-
-    if folio.estado not in ESTADOS_ENTREGABLES:
-        return 'El folio no está disponible.'
-    if folio.anioCert >= ANIO_CON_MEMO:
-        return (f'Folio de {folio.anioCert}: debe estar reservado en un memorándum '
-                'para entregarse.')
-    return None
-
-
-def filtro_entregables():
-    """Lo que se entrega SIN memo (Nueva entrega, editar una entrega sin memo):
-    misma regla que motivo_no_entregable(memo=None), como condición SQL."""
-    return and_(Folio.nulo.is_(False), Folio.estado.in_(ESTADOS_ENTREGABLES),
-                Folio.anioCert < ANIO_CON_MEMO)
-
-
-def estado_al_revertir_entrega(folio, hubo_devolucion_vacia):
-    """Al anular/quitar una entrega: con memo vigente vuelve a reservado."""
-    if folio.memo is not None and not folio.memo.anulado:
-        return 'reservado'
-    return 'devuelto_vacio' if hubo_devolucion_vacia else 'disponible'
 
 
 def centro_y_memo(f):
@@ -372,8 +328,6 @@ def entregar(memo, *, fecha, recibido_por, actor, log_audit):
     """Entrega TODOS los reservados del memo a su centro: la única forma de
     entregar un reservado (una entrega por memo; después sus folios cambian
     editando el memo). Lanza ErrorMemo; no hace commit. (creados, omitidos)."""
-    from app.services import movimientos as mov  # movimientos importa este módulo
-
     if memo.anulado:
         raise ErrorMemo(f'El memo {memo.numero} está anulado.')
     if entrega_del_memo(memo):
@@ -399,8 +353,6 @@ def editar(memo, *, folio_ids, fecha, actor, log_audit):
     quita un folio ya devuelto. Lanza ErrorMemo; no hace commit. Devuelve
     (agregados, quitados).
     """
-    from app.services.movimientos import rangos  # movimientos importa este módulo
-
     if memo.anulado:
         raise ErrorMemo(f'El memo {memo.numero} está anulado.')
     folio_ids = list(dict.fromkeys(folio_ids))

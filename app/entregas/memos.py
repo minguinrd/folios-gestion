@@ -3,18 +3,16 @@ el Excel de reservados de Bioestadística y anular. Viven en el blueprint de
 entregas para no sumar un ítem al menú lateral (ya está al límite)."""
 
 import json
-import os
-from base64 import b64encode
 from datetime import date
 
-from flask import current_app, flash, jsonify, make_response, redirect, render_template, request, url_for
+from flask import flash, jsonify, make_response, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app.decorators import permiso_requerido
-from app.entregas import entregas_bp
+from app.entregas.comun import _tras_registrar, entregas_bp
 from app.entregas.forms import EntregaMemoForm, ImportarMemoForm, MemoCreateForm
 from app.extensions import db
 from app.models.centro import Centro
@@ -25,7 +23,7 @@ from app.services import import_excel
 from app.services import memos as svc
 from app.services.audit import log_audit
 from app.services import movimientos as mov
-from app.services.pdf import pdf_bytes
+from app.services.pdf import imagen_pdf, pdf_bytes
 from app.services.movimientos import choices_centros, rangos
 from app.services.permisos import puede
 from app.services.queries import anios_con_folios, get_or_404
@@ -213,15 +211,7 @@ def memo_entregar(id):
         flash('Registro duplicado: algún folio ya tiene una entrega registrada por otra '
               'operación. Refresque e intente de nuevo.', 'danger')
         return redirect(url_for('entregas.memo_detalle', id=id))
-    from app.entregas import _tras_registrar
     return _tras_registrar(creados, omitidos, svc.entrega_del_memo(memo))
-
-
-def imagen_pdf(nombre):
-    """PNG de static/img como data-URI (WeasyPrint sin red ni disco)."""
-    ruta = os.path.join(current_app.static_folder, 'img', nombre)
-    with open(ruta, 'rb') as f:
-        return 'data:image/png;base64,' + b64encode(f.read()).decode('ascii')
 
 
 @entregas_bp.route('/memos/<int:id>/pdf')

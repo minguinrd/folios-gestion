@@ -17,6 +17,7 @@ from app.services import memos as svc
 from app.services import movimientos as mov
 from app.services.gsheets import ENCABEZADOS, fila_folio
 from app.services.memos import HEADERS_RESERVADOS
+from app.services.reglas_memo import motivo_no_entregable
 from tests.conftest import make_folio
 
 FECHA = '15/12/2026'
@@ -155,7 +156,7 @@ def test_confirmar_revalida_si_el_folio_cambio(app, admin, tipo, centro):
 def test_reservado_solo_se_entrega_desde_su_memo(app, admin, tipo, centro, otro_centro):
     memo, folios = _reservar(tipo, centro, user=admin)
     assert _entregar(folios, centro, admin) == 0                # Nueva entrega: sin memo
-    assert 'se entrega desde ese memo' in svc.motivo_no_entregable(folios[0], centro.id)
+    assert 'se entrega desde ese memo' in motivo_no_entregable(folios[0], centro.id)
     assert _entregar(folios, otro_centro, admin, memo) == 0
     assert {f.estado for f in folios} == {'reservado'}
 
@@ -168,7 +169,7 @@ def test_disponible_2027_no_se_entrega_y_2026_sigue_igual(app, admin, tipo, cent
     f27 = make_folio(tipo, anio=2027, numero=7001)
     f26 = make_folio(tipo, anio=2026, numero=7002)
     db.session.commit()
-    assert 'reservado en un memorándum' in svc.motivo_no_entregable(f27, centro.id)
+    assert 'reservado en un memorándum' in motivo_no_entregable(f27, centro.id)
     assert _entregar([f27, f26], centro, admin) == 1
     assert (f27.estado, f26.estado) == ('disponible', 'entregado')
 
@@ -214,7 +215,7 @@ def test_devuelto_en_blanco_conserva_memo_y_pide_uno_nuevo(app, admin, tipo, cen
     f = folios[0]
     assert (f.estado, f.memoId) == ('devuelto_vacio', memo.id)
     assert DevolucionVacia.query.one().memoId == memo.id
-    assert svc.motivo_no_entregable(f, centro.id)          # sin memo nuevo no sale
+    assert motivo_no_entregable(f, centro.id)          # sin memo nuevo no sale
     assert svc.motivo_no_reservable(f, 'DPSS1-2027-0002') is None  # otro memo sí lo toma
     assert fila_folio(f)[ENCABEZADOS.index('Memo')] == 'DPSS1-2027-0001 (devuelto en blanco)'
 
