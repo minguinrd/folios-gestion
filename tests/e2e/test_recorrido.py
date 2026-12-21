@@ -85,9 +85,27 @@ def test_dashboard_grafico_y_modal_kpi(pagina, base_url):
 
 
 def test_menu_lateral_cabe_en_la_ventana(pagina, base_url):
+    # Acordeón: al cargar solo abre la sección del ítem activo, así el menú del
+    # admin cabe sin desplazar; si el usuario abre todas, el menú se desplaza.
     pagina.goto(f'{base_url}/dashboard/')
+    abiertas = pagina.locator('.sidebar-grupo[open] > summary').all_inner_texts()
+    assert [t.strip().lower() for t in abiertas] == ['operación']
     alto = pagina.evaluate("document.getElementById('sidebar-wrapper').scrollHeight")
     assert 0 < alto <= 900, f'el menú mide {alto}px en una ventana de 900px'
+
+
+def test_menu_acordeon_abre_la_seccion_activa(pagina, base_url):
+    pagina.goto(f'{base_url}/auditoria/')
+    grupo = pagina.locator('.sidebar-grupo:has(a.active)')
+    assert grupo.locator('summary').inner_text().strip().lower() == 'control'
+    assert grupo.get_attribute('open') is not None
+    operacion = pagina.locator('.sidebar-grupo').first
+    assert operacion.get_attribute('open') is None
+    operacion.locator('summary').click()
+    expect(operacion.locator('a:has-text("Dashboard")')).to_be_visible()
+    pagina.goto(f'{base_url}/entregas/memos')
+    activo = pagina.locator('#sidebar-wrapper a.active')
+    assert activo.inner_text().strip() == 'Memorándums'
 
 
 def test_ocultar_y_mostrar_menu_no_desborda(pagina, base_url):

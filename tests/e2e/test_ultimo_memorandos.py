@@ -47,7 +47,7 @@ def _captura_si_falla(request, pagina):
 def test_hacer_memo_pdf_y_entregarlo(pagina, base_url):
     anio = __import__('datetime').date.today().year
     pagina.goto(f'{base_url}/entregas/')
-    pagina.click('text=Memorándums')
+    pagina.click('#sidebar-wrapper a:has-text("Memorándums")')  # ítem propio del menú
     pagina.click('text=Nuevo memorándum')
     expect(pagina.get_by_text(f'DPSS1-{anio}-0001')).to_be_visible()
 

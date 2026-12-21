@@ -31,13 +31,13 @@ def test_admin_entra_a_centros(admin_client, centro):
 
 
 def _menu_operacion(html):
-    seccion = html.split('>Operación</div>', 1)[1].split('sidebar-section', 1)[0]
+    seccion = html.split('>Operación<', 1)[1].split('sidebar-section', 1)[0]
     return re.findall(r'</i>\s*([^<]+?)\s*</a>', seccion)
 
 
 def test_orden_del_menu_operador(auth_client):
     html = auth_client.get('/dashboard/').get_data(as_text=True)
-    assert _menu_operacion(html) == ['Dashboard', 'Devoluciones', 'Entregas', 'Estados', 'Reportes']
+    assert _menu_operacion(html) == ['Dashboard', 'Devoluciones', 'Memorándums', 'Entregas', 'Estados', 'Reportes']
 
 
 def test_admin_conserva_orden_de_flujo(admin_client):

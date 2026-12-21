@@ -2,7 +2,7 @@
 
 {% block title %}Importar reservados{% endblock %}
 {% from 'components/migas.html' import migas %}
-{% block migas %}{{ migas([('Entregas', url_for('entregas.index')), ('Memorándums', url_for('entregas.memos')), ('Importar reservados', none)]) }}{% endblock %}
+{% block migas %}{{ migas([('Memorándums', url_for('entregas.memos')), ('Importar reservados', none)]) }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">

@@ -1,6 +1,9 @@
-{#- Menú agrupado por secciones. Cada ítem: (endpoint, url, ícono, texto, visible).
-    `clave` es la subcadena del endpoint que lo marca activo (blueprint).
-    Una sección sin ítems visibles no muestra su título. -#}
+{#- Menú en acordeón: cada sección es un <details> plegable (nativo, sin JS).
+    Al cargar se abre la sección del ítem activo (o Operación si ninguno lo
+    está); las demás quedan plegadas y el usuario las abre a mano.
+    Cada ítem: (clave, url, ícono, texto, visible); `clave` es el blueprint que
+    lo marca activo, salvo Memorándums (rutas entregas.memo*).
+    Una sección sin ítems visibles no se muestra. -#}
 {%- set es_admin = current_user.is_admin() -%}
 {#- Operación: el admin la ve en orden de flujo; el resto de roles empieza por
     lo que usa a diario (pedido) y después lo que solo da un grant. -#}
@@ -9,16 +12,19 @@
     'recepcion': ('recepcion', url_for('recepcion.index'), 'fa-inbox', 'Recepción Nivel Central', puede('recepcion.ver')),
     'folios': ('folios', url_for('folios.index'), 'fa-file-alt', 'Estados', true),
     'defunciones': ('defunciones', url_for('defunciones.index'), 'fa-notes-medical', 'BIRMM', puede('defunciones.capturar') or puede('defunciones.importar')),
+    'memos': ('memos', url_for('entregas.memos'), 'fa-file-signature', 'Memorándums', true),
     'entregas': ('entregas', url_for('entregas.index'), 'fa-paper-plane', 'Entregas', true),
     'devoluciones': ('devoluciones', url_for('devoluciones.index'), 'fa-undo', 'Devoluciones', true),
     'centros': ('centros', url_for('centros.index'), 'fa-hospital', 'Centros', puede('centros.gestionar') or puede('centros.importar')),
     'reportes': ('reportes', url_for('reportes.index'), 'fa-chart-bar', 'Reportes', true),
     'escaneos': ('escaneos', url_for('escaneos.subir'), 'fa-camera', 'Escaneos', puede('escaneos.subir')),
 } -%}
-{%- set orden = ['dashboard', 'recepcion', 'folios', 'defunciones', 'entregas', 'devoluciones', 'centros', 'reportes', 'escaneos']
+{%- set orden = ['dashboard', 'recepcion', 'folios', 'defunciones', 'memos', 'entregas', 'devoluciones', 'centros', 'reportes', 'escaneos']
     if es_admin else
-    ['dashboard', 'devoluciones', 'entregas', 'folios', 'reportes', 'recepcion', 'defunciones', 'centros', 'escaneos'] -%}
-{%- set ns = namespace(operacion=[]) -%}
+    ['dashboard', 'devoluciones', 'memos', 'entregas', 'folios', 'reportes', 'recepcion', 'defunciones', 'centros', 'escaneos'] -%}
+{%- set endpoint = request.endpoint or '' -%}
+{%- set activa = 'memos' if endpoint.startswith('entregas.memo') else endpoint.split('.')[0] -%}
+{%- set ns = namespace(operacion=[], abierta=none) -%}
 {%- for clave in orden %}{% set ns.operacion = ns.operacion + [operacion[clave]] %}{% endfor -%}
 {%- set secciones = [
     ('Operación', ns.operacion),
@@ -50,13 +56,18 @@
     </div>
 
     <nav aria-label="Menú principal">
+    {%- set ns.abierta = none -%}
+    {%- for titulo, items in secciones if ns.abierta is none -%}
+        {%- if items | selectattr(4) | selectattr(0, 'equalto', activa) | list %}{% set ns.abierta = titulo %}{% endif -%}
+    {%- endfor %}
     {% for titulo, items in secciones %}
         {% set visibles = items | selectattr(4) | list %}
         {% if visibles %}
-        <div class="sidebar-section">{{ titulo }}</div>
+        <details class="sidebar-grupo"{% if titulo == (ns.abierta or 'Operación') %} open{% endif %}>
+        <summary class="sidebar-section">{{ titulo }}<i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i></summary>
         <ul class="nav flex-column px-2 mb-2">
             {% for clave, url, icono, texto, _ in visibles %}
-            {% set activo = request.endpoint and request.endpoint.split('.')[0] == clave %}
+            {% set activo = clave == activa %}
             <li class="nav-item mb-1">
                 <a class="nav-link text-white-50 {% if activo %}active{% endif %}" href="{{ url }}"
                    {% if activo %}aria-current="page"{% endif %}>
@@ -65,6 +76,7 @@
             </li>
             {% endfor %}
         </ul>
+        </details>
         {% endif %}
     {% endfor %}
     </nav>

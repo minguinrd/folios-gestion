@@ -4,7 +4,7 @@
 
 {#- Nuevo memorándum y, con `memo`, Editar memorándum (sus folios y fecha). -#}
 {% block title %}{{ 'Editar ' ~ memo.numero if memo else 'Nuevo memorándum' }}{% endblock %}
-{% block migas %}{{ migas([('Entregas', url_for('entregas.index')), ('Memorándums', url_for('entregas.memos'))]
+{% block migas %}{{ migas([('Memorándums', url_for('entregas.memos'))]
     + ([(memo.numero, url_for('entregas.memo_detalle', id=memo.id)), ('Editar', none)] if memo else [('Nuevo memorándum', none)])) }}{% endblock %}
 
 {% block content %}

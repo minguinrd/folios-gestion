@@ -3,7 +3,7 @@
 {% from 'components/pagination.html' import render_pagination, render_conteo, boton_limpiar %}
 
 {% block title %}Memorándums de entrega{% endblock %}
-{% block migas %}{{ migas([('Entregas', url_for('entregas.index')), ('Memorándums', none)]) }}{% endblock %}
+{% block migas %}{{ migas([('Memorándums', none)]) }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">

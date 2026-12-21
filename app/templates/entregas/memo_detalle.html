@@ -4,7 +4,7 @@
 {% from 'components/estados.html' import estado_badge %}
 
 {% block title %}Memo {{ memo.numero }}{% endblock %}
-{% block migas %}{{ migas([('Entregas', url_for('entregas.index')), ('Memorándums', url_for('entregas.memos')), (memo.numero, none)]) }}{% endblock %}
+{% block migas %}{{ migas([('Memorándums', url_for('entregas.memos')), (memo.numero, none)]) }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
