@@ -339,6 +339,10 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.26.0 a 1.26.1:** sin migración (`pull` + `up -d`). Memorándums numerados
+desde 2027 (`anio_numeracion()`); los folios `devuelto_vacio` salen de la secuencia de
+renglones y solo se entregan en un renglón de puros vacíos.
+
 **De 1.25.0 a 1.26.0:** **con migraciones** `0021_encabezados`, `0022_memos`,
 `0023_memo_prefijo` y `0024_entrega_memo` (se aplican solas al arrancar; dump SQL
 antes, §7). `0021` crea los encabezados `entregas`/`devoluciones` y agrupa los
