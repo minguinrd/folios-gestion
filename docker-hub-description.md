@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.26.2
+    image: m809/folios-gestion:1.26.3
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,19 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.26.2); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.26.3); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.26.3 (sin migración): la **fecha de un memorándum** puede ser de su año o de
+**diciembre del anterior** (los primeros del año se hacen en diciembre), al importar, crear y editar;
+Nuevo memorándum numera con el **año de los folios** (uno solo por memo). En la importación, las filas
+con el mismo número forman **un solo memorándum**: misma fecha y todo o nada (si una fila falla, no
+se importa ninguna de ese memo).
 
 Novedades de 1.26.2 (sin migración): la **importación de memorándums** (reservados de
 Bioestadística) lee **rangos de folios**: una fila = `memo, tipoCert, anioCert, folioInicial,
@@ -351,7 +357,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.26.2` — versión fija, recomendada en
+- `m809/folios-gestion:1.26.3` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 
