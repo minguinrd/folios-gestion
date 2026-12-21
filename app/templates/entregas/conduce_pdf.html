@@ -39,6 +39,7 @@
     <p class="institucion">DIRECCIÓN PROVINCIAL DE SALUD SANTIAGO I</p>
     <h1>Conduce de Entrega de Certificados de Estadísticas Vitales</h1>
 
+    {% if entrega.memo %}<p class="linea"><strong>Memorándum:</strong> {{ entrega.memo.numero }} &nbsp; <strong>Entrega:</strong> #{{ entrega.id }}</p>{% endif %}
     <p class="linea"><strong>Tipo de Certificado:</strong>
         {% for t in tipos %}{{ t.name }} <span class="marca">{{ 'X' if t.id in tipos_entrega else '' }}</span>{% if not loop.last %}&nbsp; {% endif %}{% endfor %}
     </p>
@@ -47,7 +48,6 @@
         <span><strong>Fecha de Entrega:</strong> <span class="campo">{{ entrega.fecha.strftime('%d/%m/%Y') }}</span></span>
     </div>
     <p class="linea"><strong>Establecimiento o entidad que recibe:</strong> <span class="campo" style="min-width: 300px">{{ entrega.centro.name }}</span></p>
-    {% if entrega.memo %}<p class="linea"><strong>Memorándum:</strong> {{ entrega.memo.numero }} &nbsp; <strong>Entrega:</strong> #{{ entrega.id }}</p>{% endif %}
 
     <p class="seccion">REGISTRO DE FOLIO</p>
     <table>
@@ -75,7 +75,7 @@
             <div class="raya">Entregado por:</div>
         </div>
         <div class="firma">
-            <div class="valor">{{ entrega.recibidoPor or '' }}</div>
+            <div class="valor"></div>
             <div class="raya">Recibido por:</div>
             <div class="cedula">Cédula</div>
         </div>

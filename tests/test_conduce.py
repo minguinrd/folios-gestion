@@ -50,7 +50,8 @@ def test_conduce_pdf_con_rangos_centro_y_firmas(auth_client, tipo, centro, monke
     assert resp.status_code == 200 and resp.mimetype == 'application/pdf'
     html = capturado[0]
     assert 'Conduce de Entrega de Certificados de Estadísticas Vitales' in html
-    assert centro.name in html and '18/12/2026' in html and 'Ana Pérez' in html
+    assert centro.name in html and '18/12/2026' in html
+    assert 'Ana Pérez' not in html  # «Recibido por» se llena a mano
     assert f'{tipo.name} <span class="marca">X</span>' in html
     assert '<td class="c">3001</td><td class="c">3003</td>' in html   # rango consecutivo
     assert '<td class="c">3010</td><td class="c">3010</td>' in html
