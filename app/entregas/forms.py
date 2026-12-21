@@ -52,7 +52,7 @@ class EntregaEditForm(FlaskForm):
     submit = SubmitField('Guardar')
 
 
-class ImportarEntregaForm(FlaskForm):
+class ImportarMemoForm(FlaskForm):
     archivo = FileField('Archivo Excel (.xlsx)', validators=[
         FileRequired(message='Seleccione un archivo.'),
         FileAllowed(['xlsx'], message='El archivo debe ser un Excel (.xlsx).'),

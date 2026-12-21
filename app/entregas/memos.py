@@ -11,13 +11,13 @@ from flask import current_app, flash, jsonify, make_response, redirect, render_t
 from flask_login import current_user, login_required
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
 
 from app.decorators import permiso_requerido
 from app.entregas import entregas_bp
-from app.entregas.forms import EntregaMemoForm, ImportarEntregaForm, MemoCreateForm
+from app.entregas.forms import EntregaMemoForm, ImportarMemoForm, MemoCreateForm
 from app.extensions import db
 from app.models.centro import Centro
-from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
 from app.models.memo import Memo
 from app.models.tipo_certificado import TipoCertificado
@@ -25,6 +25,7 @@ from app.services import import_excel
 from app.services import memos as svc
 from app.services.audit import log_audit
 from app.services import movimientos as mov
+from app.services.pdf import pdf_bytes
 from app.services.movimientos import choices_centros, rangos
 from app.services.permisos import puede
 from app.services.queries import anios_con_folios, get_or_404
@@ -50,7 +51,7 @@ def memos():
     numero = request.args.get('numero', '').strip().upper()[:20]
     centro_id = request.args.get('centroId', type=int)
     estado = request.args.get('estado', '')
-    query = Memo.query
+    query = Memo.query.options(selectinload(Memo.centro))
     if numero:
         query = query.filter(Memo.numero.contains(numero))
     if centro_id:
@@ -228,14 +229,13 @@ def imagen_pdf(nombre):
 def memo_pdf(id):
     """Memorándum de entrega (modelo de memorandums/templates): un renglón por
     tramo consecutivo de tipo/año. Los devueltos en blanco no salen."""
-    from weasyprint import HTML
 
     memo = get_or_404(Memo, id)
     folios = [f for f in Folio.query.filter_by(memoId=memo.id)
               if f.estado != 'devuelto_vacio']
     html = render_template('entregas/memo_pdf.html', memo=memo, renglones=rangos(folios),
                            escudo=imagen_pdf('escudo_salud_publica.png'))
-    response = make_response(HTML(string=html).write_pdf())
+    response = make_response(pdf_bytes(html))
     response.headers['Content-Type'] = 'application/pdf'
     response.headers['Content-Disposition'] = f'inline; filename={memo.numero}.pdf'
     return response
@@ -276,7 +276,7 @@ def memos_plantilla():
 @login_required
 @permiso_requerido('memos.importar')
 def memos_importar():
-    form = ImportarEntregaForm()
+    form = ImportarMemoForm()
     if form.validate_on_submit():
         try:
             filas = import_excel.leer_filas(form.archivo.data, svc.HEADERS_RESERVADOS,

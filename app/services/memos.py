@@ -20,8 +20,8 @@ from app.models.entrega import Entrega
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.memo import ANIO_CON_MEMO, MEMO_RE, Memo, prefijo_memo
-from app.models.tipo_certificado import TipoCertificado
 from app.services.import_excel import COLUMNA_USUARIO, MAX_FOLIOS_POR_ARCHIVO, a_entero, a_fecha
+from app.services.queries import mapas_importacion
 from app.utils import plural, utcnow
 
 HEADERS_RESERVADOS = ['memo', 'folio', 'tipoCert', 'anioCert', 'fecha', 'centro', 'estado',
@@ -113,9 +113,7 @@ def resolver_reservados(filas):
     blanco), si ya está en otro memo, o si el memo es de otro centro o está
     anulado; un memo es para UN solo centro (también dentro del archivo).
     """
-    tipos = {t.name.strip().lower(): t.id
-             for t in TipoCertificado.query.filter_by(activo=True).all()}
-    centros = {c.name: c for c in Centro.query.all()}
+    tipos, centros = mapas_importacion()
     prefijo = prefijo_memo()
     numeros = {_texto(r.get('memo')).upper() for r in filas}
     existentes = {m.numero: m for m in Memo.query.filter(Memo.numero.in_(numeros))} \

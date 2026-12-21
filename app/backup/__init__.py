@@ -12,7 +12,7 @@ vive en `app.services.backup`; aquí solo se orquesta.
 
 import json
 
-from flask import Blueprint, Response, redirect, render_template, request, session, url_for, flash
+from flask import Blueprint, Response, redirect, render_template, session, url_for, flash
 from flask_login import current_user
 from sqlalchemy.exc import SQLAlchemyError
 

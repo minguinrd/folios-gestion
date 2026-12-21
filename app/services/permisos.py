@@ -84,11 +84,3 @@ def puede(clave, user=None):
         return True
     return clave in grants_de(user)
 
-
-def permisos_de(user):
-    """Catálogo completo con el estado efectivo de cada clave para el usuario."""
-    grants = grants_de(user)
-    return {
-        clave: (etiqueta, puede(clave, user))
-        for clave, (etiqueta, _kind) in PERMISOS.items()
-    }

@@ -264,8 +264,7 @@ def importar():
             flash(str(e), 'danger')
             return render_template('devoluciones/importar.html', form=form)
 
-        preview, payload = mov.resolver_folios_para_importar(
-            filas, estado='entregado')
+        preview, payload = mov.resolver_folios_para_importar(filas)
         total_validos = sum(1 for p in preview if p['error'] is None)
         if not total_validos:
             flash('Ningún folio del archivo es válido para devolución.', 'danger')

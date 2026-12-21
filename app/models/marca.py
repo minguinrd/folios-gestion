@@ -1,9 +1,13 @@
 """Marca visible de la aplicación (nombre, subtítulo, institución, logo y favicon)."""
 
+import logging
+
 from sqlalchemy.dialects import mysql
 
 from app.extensions import db
 from app.utils import utcnow
+
+logger = logging.getLogger(__name__)
 
 NOMBRE_DEFECTO = 'Gestión de Folios'
 SUFIJO_DEFECTO = 'D1 Santiago'
@@ -137,6 +141,8 @@ def marca_template_dict():
             if data['tiene_favicon']:
                 data['favicon_url'] = url_for('marca.favicon')
     except Exception:
+        # Respaldo a propósito: las páginas de error deben renderizar sin DB.
+        logger.warning('Marca por defecto: no se pudo leer marca_config', exc_info=True)
         data = defecto
 
     if en_request:

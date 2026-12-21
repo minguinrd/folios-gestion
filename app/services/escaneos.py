@@ -259,17 +259,21 @@ def validar_carpeta(user_id):
                 reporte['marcados'] += 1
 
     # Desmarcar: solo años cuya carpeta existe y sin archivo correspondiente.
-    sin_carpeta = set()
-    for folio in Folio.query.filter_by(escaneado=True).all():
-        if folio.anioCert not in anios_con_carpeta:
-            sin_carpeta.add(folio.anioCert)
-            continue
-        if folio.id in con_archivo or (folio.anioCert, folio.folio) in protegidos:
-            continue
-        log_audit(user_id, 'UPDATE', 'folios', folio.id,
+    # Solo columnas: los escaneados pueden ser decenas de miles de folios.
+    sin_carpeta, desmarcar = set(), []
+    for fid, anio, numero in db.session.query(Folio.id, Folio.anioCert, Folio.folio) \
+            .filter(Folio.escaneado.is_(True)):
+        if anio not in anios_con_carpeta:
+            sin_carpeta.add(anio)
+        elif fid not in con_archivo and (anio, numero) not in protegidos:
+            desmarcar.append(fid)
+    for fid in desmarcar:
+        log_audit(user_id, 'UPDATE', 'folios', fid,
                   {'escaneado': True}, {'escaneado': False})
-        folio.escaneado = False
-        reporte['desmarcados'] += 1
+    for i in range(0, len(desmarcar), 1000):  # lotes: tope de parámetros de SQLite
+        Folio.query.filter(Folio.id.in_(desmarcar[i:i + 1000])) \
+            .update({'escaneado': False}, synchronize_session='fetch')
+    reporte['desmarcados'] = len(desmarcar)
 
     reporte['anios_sin_carpeta'] = sorted(sin_carpeta)
     if reporte['marcados'] or reporte['desmarcados']:

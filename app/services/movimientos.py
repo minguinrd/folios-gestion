@@ -29,7 +29,8 @@ from app.models.tipo_certificado import TipoCertificado
 from app.services.import_excel import COLUMNA_USUARIO, a_entero, a_fecha
 from app.services.memos import (estado_al_revertir_entrega, filtro_entregables,
                                 motivo_no_entregable)
-from app.services.queries import (anios_con_folios, numero_contiene, resolver_usuario_nombre,
+from app.services.queries import (anios_con_folios, mapas_importacion, numero_contiene,
+                                  resolver_usuario_nombre,
                                   usuario_activo)
 from app.utils import plural
 
@@ -126,10 +127,10 @@ def folios_entregados_a(centro_id, tipo_id=None):
              'tipo_nombre': f.tipo_cert.name} for f in folios]
 
 
-def resolver_folios_para_importar(filas, *, estado, excluir_nulos=False):
+def resolver_folios_para_importar(filas):
     """Resuelve filas {folio, tipoCert, anioCert, fecha, centro, usuario} de un .xlsx.
 
-    Compartido por importar de entregas y devoluciones. Devuelve
+    Importar devoluciones (desde 2027 no hay importar entregas). Devuelve
     (preview, payload): preview tiene una entrada por fila con 'error' en
     español o None, la fecha, el centro y el responsable ('usuario'); payload
     es la lista de {'id': folio_id, 'usuarioId': uid, 'fecha': iso,
@@ -140,13 +141,11 @@ def resolver_folios_para_importar(filas, *, estado, excluir_nulos=False):
 
     El centro TAMBIÉN viene por fila (columna obligatoria `centro`) y se
     compara EXACTAMENTE con Centro.name: vacío, desconocido o inactivo deja
-    la fila inválida. Para devoluciones (estado='entregado') solo pasa el
-    folio si el centro de su fila lo tiene entregado. El folio no es único
+    la fila inválida. Solo pasa el folio si el centro de su fila lo tiene
+    entregado, en una fecha no posterior a la de la devolución. El folio no es único
     solo por número: se busca por (anioCert, tipoCert_id, folio).
     """
-    tipos = {t.name.strip().lower(): t.id
-             for t in TipoCertificado.query.filter_by(activo=True).all()}
-    centros = {c.name: c for c in Centro.query.all()}
+    tipos, centros = mapas_importacion()
 
     preview = []
     pendientes = []  # (índice en preview, folio, anio, tipo_id, centro_id)
@@ -209,7 +208,7 @@ def resolver_folios_para_importar(filas, *, estado, excluir_nulos=False):
         mapa = {(f.anioCert, f.tipoCert_id, f.folio): f for f in encontrados}
 
         entregado_en = {}  # (folio_id, centro_id) → fecha de la entrega
-        if estado == 'entregado' and encontrados:
+        if encontrados:
             entregado_en = {
                 (e.folio_id, e.centroId): e.fechaEntrega for e in EntregaFolio.query.filter(
                     EntregaFolio.folio_id.in_([f.id for f in encontrados]),
@@ -228,21 +227,13 @@ def resolver_folios_para_importar(filas, *, estado, excluir_nulos=False):
                 preview[idx]['error'] = 'Folio repetido en el archivo.'
                 continue
             vistos.add(clave)
-            if estado == 'disponible':
-                motivo = motivo_no_entregable(folio, centro_id)
-                if motivo:
-                    preview[idx]['error'] = motivo
-                    continue
-            elif folio.estado != estado:
-                preview[idx]['error'] = f'El folio no está {estado}.'
+            if folio.estado != 'entregado':
+                preview[idx]['error'] = 'El folio no está entregado.'
                 continue
-            if excluir_nulos and folio.nulo:
-                preview[idx]['error'] = 'El folio está marcado como nulo.'
-                continue
-            if estado == 'entregado' and (folio.id, centro_id) not in entregado_en:
+            if (folio.id, centro_id) not in entregado_en:
                 preview[idx]['error'] = 'Ese centro no lo tiene entregado.'
                 continue
-            if estado == 'entregado' and preview[idx]['fecha'] < entregado_en[(folio.id, centro_id)]:
+            if preview[idx]['fecha'] < entregado_en[(folio.id, centro_id)]:
                 preview[idx]['error'] = MSG_DEVOLUCION_ANTES_ENTREGA + '.'
                 continue
             preview[idx]['id'] = folio.id
@@ -782,7 +773,7 @@ class ErrorImportacion(Exception):
 
 
 def registrar_importacion(modelo, items, *, actor, log_audit):
-    """Confirm de importar entregas/devoluciones: `items` de parsear_confirmacion
+    """Confirm de importar devoluciones: `items` de parsear_confirmacion
     [(folio_id, usuario_id, fecha, centro_id)] → (encabezados, folios, omitidos).
 
     El payload viaja en un hidden editable y el estado pudo cambiar desde la
@@ -796,16 +787,10 @@ def registrar_importacion(modelo, items, *, actor, log_audit):
     if any(cid not in centros or not centros[cid].activo for cid in cids):
         raise ErrorImportacion('Centro de salud inválido.')
     mapa = {fid: (uid, fecha, cid) for fid, uid, fecha, cid in items}
-    if modelo is EntregaFolio:
-        folios = Folio.query.filter(Folio.id.in_(list(mapa))).all()
-        validos = [f.id for f in folios if motivo_no_entregable(f, mapa[f.id][2]) is None]
-        vacio = 'Ningún folio sigue disponible para entrega.'
-    else:
-        validos = folios_devolubles({fid: cid for fid, (_, _, cid) in mapa.items()},
-                                    fechas={fid: f for fid, (_, f, _) in mapa.items()})
-        vacio = 'Ningún folio sigue entregado a su centro.'
+    validos = folios_devolubles({fid: cid for fid, (_, _, cid) in mapa.items()},
+                                fechas={fid: f for fid, (_, f, _) in mapa.items()})
     if not validos:
-        raise ErrorImportacion(vacio, 'warning')
+        raise ErrorImportacion('Ningún folio sigue entregado a su centro.', 'warning')
     grupos = {}
     for fid in validos:
         uid, fecha, cid = mapa[fid]

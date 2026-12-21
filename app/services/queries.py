@@ -29,6 +29,16 @@ def usuario_activo(raw, fallback):
     return usuario
 
 
+def mapas_importacion():
+    """({nombre de tipo activo en minúsculas: id}, {nombre exacto de centro: Centro})
+    para resolver las celdas de un .xlsx importado."""
+    from app.models.centro import Centro
+    from app.models.tipo_certificado import TipoCertificado
+    tipos = {t.name.strip().lower(): t.id
+             for t in TipoCertificado.query.filter_by(activo=True).all()}
+    return tipos, {c.name: c for c in Centro.query.all()}
+
+
 def resolver_usuario_nombre(nombre):
     """Username de una celda Excel → (usuario, error).
 
