@@ -24,7 +24,8 @@ PERMISOS = [
     ('recepcion.crear', 'Crear recepciones', 'Create receptions', 'a'),
     ('recepcion.gestionar', 'Editar/eliminar recepciones', 'Edit/delete receptions', 'a'),
     ('recepcion.importar', 'Importar rangos de recepción', 'Import reception ranges', 'a'),
-    ('entregas.importar', 'Importar entregas', 'Import deliveries', 'a'),
+    ('memos.importar', 'Importar memorándums de entrega (reservados)', 'Import delivery memos (reserved folios)', 'a'),
+    ('memos.anular', 'Anular memorándums de entrega', 'Void delivery memos', 'a'),
     ('devoluciones.importar', 'Importar devoluciones', 'Import returns', 'a'),
     ('folios.importar', 'Importar folios (digitado / nulos)', 'Import folios (keyed in / void)', 'a'),
     ('certificados.gestionar', 'Gestionar tipos de certificado', 'Manage certificate types', 'a'),
@@ -34,6 +35,7 @@ PERMISOS = [
     ('escaneos.subir', 'Subir y validar escaneos', 'Upload and validate scans', 'a'),
     ('defunciones.capturar', 'Capturar BIRMM (edad y pregunta 14)', 'Enter BIRMM data (age and question 14)', 'a'),
     ('defunciones.importar', 'Importar BIRMM desde Excel', 'Import BIRMM from Excel', 'a'),
+    ('memos.crear', 'Crear memorándums de entrega', 'Create delivery memos', 'e'),
     ('entregas.gestionar', 'Crear/editar entregas', 'Create/edit deliveries', 'e'),
     ('devoluciones.gestionar', 'Crear/editar devoluciones', 'Create/edit returns', 'e'),
     ('folios.actualizar', 'Actualizar el estado de folios', 'Update folio status', 'e'),
@@ -58,14 +60,15 @@ def contenido_es():
 <p>Un <b>administrador</b> puede hacer todo lo que hace un operador (registrar entregas y devoluciones, consultar folios, reportes y
 centros; vea la <i>Guía del Operador</i>) y además <b>prepara y mantiene</b> el sistema: registra los folios que llegan, da de alta
 centros, usuarios y tipos de certificado, controla quién puede hacer qué, y vela por que los datos estén correctos y respaldados.</p>
-{fig('a01-menu-admin.png', 'Menú lateral de un administrador: tres secciones')}
-{leyenda('<b>Operación.</b> Además de Dashboard, Folios, BIRMM, Entregas, Devoluciones, Centros y Reportes, usted ve ' + u('Recepción') + ' y ' + u('Escaneos') + '.',
+{fig('a01-menu-admin.png', 'Menú lateral de un administrador: tres secciones en acordeón')}
+<p>Cada sección se abre o se cierra con un clic en su título. Al cargar una pantalla solo queda abierta la sección donde está.</p>
+{leyenda('<b>Operación.</b> Además de Dashboard, Estados (la lista de folios), BIRMM, Memorándums, Entregas, Devoluciones, Centros y Reportes, usted ve ' + u('Recepción Nivel Central') + ' y ' + u('Escaneos') + '.',
          '<b>Control.</b> ' + u('Auditoría') + ' (quién hizo qué) e ' + u('Inspecciones') + ' (errores detectados en los datos).',
          '<b>Administración.</b> ' + ', '.join(u(x) for x in ['Usuarios', 'Permisos', 'Certificados', 'Marca', 'Copias', 'Sincronización']) + '.')}
 <h2>Los tres roles</h2>
 {tabla(['Rol', 'Qué puede hacer'], [
     ['<b>Administrador</b>', 'Todo. Es el único rol que ve por defecto los módulos de Administración y Control.'],
-    ['<b>Operador</b>', 'Consultar; registrar entregas y devoluciones; corregir el estado de un folio; marcarlo como perdido; transferirlo; comentar; exportar.'],
+    ['<b>Operador</b>', 'Consultar; crear memorándums de entrega; registrar entregas y devoluciones; corregir el estado de un folio; marcarlo como perdido; transferirlo; comentar; exportar.'],
     ['<b>Lectura</b>', 'Solo consultar y exportar. No puede registrar ni modificar nada.']])}
 <p>Además, los <b>permisos</b> (sección 8) permiten darle a un usuario concreto una función extra sin convertirlo en administrador.</p>
 {caja('aviso', 'Con más poder, más responsabilidad', 'Lo que usted hace afecta a todos: un rango mal registrado, una restauración o un usuario mal configurado se notan de inmediato. El sistema anota todo en la auditoría con su nombre. Mantenga pocos administradores y no comparta su cuenta.')}
@@ -118,7 +121,7 @@ señala qué filas son válidas y por qué falla cada una (tipo desconocido, ran
        'Llénelo, guárdelo como <b>.xlsx</b> y súbalo con ' + u('Validar archivo') + '.',
        '<b>Revise la vista previa.</b> Verde = se importará; rojo = tiene un error y se omitirá (el motivo aparece en la fila).',
        'Si está conforme, pulse ' + u('Confirmar importación') + '. Si no, ' + u('Cancelar') + ' y corrija el archivo: no se ha guardado nada.')}
-{fig('a09-entregas-importar.png', 'Pantalla de importación (aquí, de entregas): plantilla y archivo', chica=False)}
+{fig('a09-memos-importar.png', 'Pantalla de importación (aquí, de reservados para memorándums): plantilla y archivo', chica=False)}
 {leyenda(u('Descargar plantilla') + '.', 'Selector del archivo Excel (.xlsx) y botón ' + u('Validar archivo') + '.')}
 <h2>Qué se puede importar</h2>
 {tabla(['Qué', 'Dónde', 'Columnas de la fila 1', 'Límite'], [
@@ -126,12 +129,29 @@ señala qué filas son válidas y por qué falla cada una (tipo desconocido, ran
     ['Centros de salud', 'Centros → Importar', 'nombre, telefono, direccion', '500 filas'],
     ['Folios <b>digitados</b>', 'Folios → Validar → Validar Digitado', 'folio, anio, tipo (anio y tipo opcionales)', '5 000 filas'],
     ['Folios <b>nulos</b>', 'Folios → Validar → Validar Nulos', 'folio, anio, tipo (anio y tipo opcionales)', '5 000 filas'],
-    ['Entregas', 'Entregas → Importar', 'folio, tipoCert, anioCert, fecha, centro, usuario', '5 000 filas'],
+    ['Memorándums (reservados de Bioestadística)', 'Memorándums → Importar reservados', 'memo, folio, tipoCert, anioCert, fecha, centro, estado, usuario', '5 000 filas'],
     ['Devoluciones', 'Devoluciones → Importar', 'folio, tipoCert, anioCert, fecha, centro, usuario', '5 000 filas']])}
 <ul>
 <li>La columna <b>usuario</b> es el <i>nombre de usuario</i> de quien realizó el movimiento; una celda vacía o desconocida invalida la fila.</li>
 <li>El <b>centro</b> debe escribirse exactamente como en la lista de centros, y las <b>fechas</b> como dd/mm/aaaa (o como fecha de Excel); no pueden ser futuras.</li>
 <li>Los nombres de columna deben ser <b>exactamente</b> los de la plantilla. Si falta alguno, el archivo se rechaza completo.</li>
+</ul>
+{caja('aviso', 'Las entregas ya no se importan', 'Desde los folios de 2027 una entrega se hace solo a través de su memorándum (ver abajo), por eso la importación de entregas se retiró. Las devoluciones se siguen importando.')}
+<h2>Memorándums de entrega</h2>
+<p>Desde los folios de <b>2027</b>, antes de entregar se <b>reservan</b> folios para un centro en un <b>memorándum de entrega</b> (número
+<i>PREFIJO-AAAA-NNNN</i>, por ejemplo DPSS1-2027-0001). Los operadores los crean y los entregan desde <b>Memorándums</b>; cómo hacerlo está
+en la <i>Guía del Operador</i>. Como administrador, además:</p>
+{fig('a30-memos-lista.png', 'Listado de memorándums de un administrador')}
+{leyenda(u('Nuevo memorándum') + ': crea uno en la aplicación (el número lo asigna el sistema).',
+         u('Importar reservados') + ': carga el Excel de reservados que prepara Bioestadística.')}
+<ul>
+<li><b>Importar reservados:</b> el Excel trae una fila por folio con <code>memo, folio, tipoCert, anioCert, fecha, centro, estado, usuario</code>
+(<code>estado</code> = reservado). Se rechaza la fila si el folio no está disponible, si ya está en otro memorándum, si el memorándum es de otro
+centro o está anulado, si su prefijo no es el vigente o si el año del número no coincide con el de su fecha. Un memorándum es para <b>un solo</b> centro.</li>
+<li><b>Anular un memorándum:</b> botón {u('Anular memo')} en su detalle. Es todo o nada y solo se puede si ninguno de sus folios se entregó: sus folios
+vuelven a estar disponibles, sin memorándum ni centro, y el número queda usado para siempre.</li>
+<li>Los permisos <code>memos.importar</code> y <code>memos.anular</code> son solo de administrador por defecto; <code>memos.crear</code> lo tienen también los operadores (sección 8).</li>
+<li>Cada entrega genera su <b>conduce de entrega</b> en PDF (botón {u('Conduce de entrega')} en el detalle de la entrega).</li>
 </ul>
 <h2>Marcar folios como digitados o nulos</h2>
 <p>En <b>Folios</b>, el menú ${{V}} agrupa estas operaciones. Son las más usadas del día a día de un administrador.</p>
@@ -148,7 +168,7 @@ señala qué filas son válidas y por qué falla cada una (tipo desconocido, ran
 <li>La columna <i>Ya digitado</i> indica los que ya tenían la marca (no se tocan).</li>
 </ul>
 {caja('nota', 'Todo importado queda auditado', 'Cada folio marcado, cada centro o rango creado, deja un registro en la auditoría con su usuario. Si una importación salió mal, la auditoría muestra exactamente qué cambió.')}
-""".replace('${{V}}', u('Validar'))))
+""".replace('${V}', u('Validar'))))
 
     s.append(('4', 'Escaneos', f"""
 <p>Cuando un folio se escanea, su imagen (un archivo <b>JPG</b>) se sube al sistema y el folio queda marcado como <b>Escaneado</b>. Hay dos maneras:
@@ -238,7 +258,7 @@ Desde ahí también cambia el rol o desactiva la cuenta.</p>
 <p>Desactivar no borra al usuario ni su historial: solo impide entrar. Su sesión abierta <b>se corta en el acto</b>, aunque estuviera conectado. Se reactiva editándolo.</p>
 {caja('aviso', 'Protecciones del sistema', 'No puede desactivar su propia cuenta ni cambiarse el rol desde esta pantalla, y el sistema nunca permite desactivar ni degradar al <b>último administrador activo</b> (así no se queda sin acceso). Un usuario que no es administrador pero tiene el permiso <code>usuarios.gestionar</code> no puede crear ni modificar administradores.')}
 {caja('consejo', 'Si pierde el acceso de administrador', 'Quien administre el servidor puede restablecer una contraseña desde la línea de comandos: <code>docker compose exec app python reset_password.py &lt;usuario&gt;</code> (imprime la nueva contraseña si no se indica una).')}
-""".replace('${{A}}', u('Aprobar'))))
+""".replace('${A}', u('Aprobar'))))
 
     s.append(('8', 'Permisos', f"""
 <p>El rol define lo que un usuario puede hacer por defecto. Los <b>permisos</b> sirven para darle <b>una función extra</b> a una persona concreta sin hacerla administradora; por ejemplo,
@@ -313,10 +333,11 @@ las cabeceras de los PDF.</p>
          '<b>Logo</b> y <b>Favicon</b> (ícono de la pestaña): PNG, JPG o WEBP, de hasta <b>512 KB</b>. No se admiten SVG (por seguridad).', u('Guardar') + '.')}
 <ul>
 <li>El logo aparece también en la cabecera de los PDF de Reportes, Recepción y Centros.</li>
+<li><b>Abreviatura de la institución (memorándums)</b>: el prefijo del número de los memorándums de entrega (<i>PREFIJO-AAAA-NNNN</i>). Vacío = <b>DPSS1</b>. Cambiarlo no reinicia la secuencia del año, y la importación de reservados exige el prefijo vigente.</li>
 <li>Los botones ${{Q}} y ${{QF}} (a la derecha) vuelven a la imagen predeterminada.</li>
 <li>Los cambios se aplican a <b>todos los usuarios</b> al instante. Si alguien no los ve, que recargue con Ctrl + F5.</li>
 </ul>
-""".replace('${{Q}}', u('Quitar logo')).replace('${{QF}}', u('Quitar favicon'))))
+""".replace('${Q}', u('Quitar logo')).replace('${QF}', u('Quitar favicon'))))
 
     s.append(('13', 'Sincronización con Google Sheets', f"""
 <p>Este módulo mantiene una <b>hoja de cálculo de Google</b> al día con la tabla de folios, útil para quienes prefieren consultar o filtrar en Sheets.
@@ -396,6 +417,8 @@ mientras tanto, se <b>omite</b> y el mensaje final lo cuenta.</p>
 <h2>Problemas comunes</h2>
 {tabla(['Qué ve', 'Causa y solución'], [
     ['Un centro no aparece en Nueva entrega', 'Está <b>Inactivo</b>. Edítelo y marque Activo.'],
+    ['No se pueden entregar folios de 2027', 'Desde 2027 se entregan solo con memorándum: créelo (o impórtelo) en Memorándums y entréguelo desde su detalle o desde Nueva entrega.'],
+    ['«El memo … no se puede anular: N folios ya fueron entregados…»', 'Un memorándum con folios entregados no se anula: anule antes su entrega, o corrija el memorándum con «Editar folios».'],
     ['«No se puede eliminar/editar la recepción: N folios están en uso»', 'Algunos folios del rango ya se entregaron, devolvieron, escanearon o tienen comentarios. Resuélvalos primero o no toque el rango.'],
     ['«El rango se solapa con la recepción existente…»', 'Ya registró folios de ese año y tipo en esos números. Revise la lista de recepciones.'],
     ['En una importación, una fila sale «Ambiguo»', 'El número existe en varios años o tipos. Complete las columnas <code>anio</code> y <code>tipo</code>.'],
@@ -438,15 +461,16 @@ def contenido_en():
 <p>An <b>administrator</b> can do everything an operator does (record deliveries and returns, look up folios, reports and centers; see the
 <i>Operator User Guide</i>) and also <b>sets up and maintains</b> the system: records incoming folios, creates centers, users and certificate
 types, controls who can do what, and makes sure the data is correct and backed up.</p>
-{fig('a01-menu-admin.png', 'An administrator’s side menu: three sections')}
-{leyenda('<b>Operación</b> (Operations). Besides Dashboard, Folios, BIRMM, Entregas, Devoluciones, Centros and Reportes, you also see ' + u('Recepción') + ' (Reception) and ' + u('Escaneos') + ' (Scans).',
+{fig('a01-menu-admin.png', 'An administrator’s side menu: three accordion sections')}
+<p>Each section opens or closes with a click on its title. When a page loads, only the section of the current screen is open.</p>
+{leyenda('<b>Operación</b> (Operations). Besides Dashboard, Estados (the folio list), BIRMM, Memorándums (delivery memos), Entregas, Devoluciones, Centros and Reportes, you also see ' + u('Recepción Nivel Central') + ' (Reception) and ' + u('Escaneos') + ' (Scans).',
          '<b>Control.</b> ' + u('Auditoría') + ' (the audit log: who did what) and ' + u('Inspecciones') + ' (inspections: errors detected in the data).',
          '<b>Administración</b> (Administration). ' + ', '.join(u(x) for x in ['Usuarios', 'Permisos', 'Certificados', 'Marca', 'Copias', 'Sincronización']) + ' (Users, Permissions, Certificates, Branding, Backups, Sync).')}
 {caja('nota', 'The screen is in Spanish', 'The application is displayed in Spanish. Button and field names in this guide, written like ' + u('Nueva Recepción') + ', are exactly what you will see on screen; the English meaning is given next to them.')}
 <h2>The three roles</h2>
 {tabla(['Role', 'What it can do'], [
     ['<b>Administrador</b> (Administrator)', 'Everything. It is the only role that sees the Administration and Control modules by default.'],
-    ['<b>Operador</b> (Operator)', 'Look things up; record deliveries and returns; correct a folio’s status; mark it lost; transfer it; comment; export.'],
+    ['<b>Operador</b> (Operator)', 'Look things up; create delivery memos; record deliveries and returns; correct a folio’s status; mark it lost; transfer it; comment; export.'],
     ['<b>Lectura</b> (Read-only)', 'Look up and export only. Cannot record or change anything.']])}
 <p>In addition, <b>permissions</b> (section 8) let you give one specific user an extra function without making them an administrator.</p>
 {caja('aviso', 'More power, more responsibility', 'What you do affects everyone: a wrongly recorded range, a restore or a badly configured user shows up immediately. The system records everything in the audit log under your name. Keep the number of administrators small and never share your account.')}
@@ -499,7 +523,7 @@ marks which rows are valid and why each failing one fails (unknown type, overlap
        'Fill it in, save it as <b>.xlsx</b> and upload it with ' + u('Validar archivo') + ' (Validate file).',
        '<b>Review the preview.</b> Green = will be imported; red = has an error and will be skipped (the reason is shown on the row).',
        'If you are happy with it, click ' + u('Confirmar importación') + '. If not, ' + u('Cancelar') + ' and fix the file: nothing has been saved.')}
-{fig('a09-entregas-importar.png', 'Import screen (here, deliveries): template and file')}
+{fig('a09-memos-importar.png', 'Import screen (here, reserved folios for memos): template and file')}
 {leyenda(u('Descargar plantilla') + '.', 'Excel (.xlsx) file selector and the ' + u('Validar archivo') + ' button.')}
 <h2>What can be imported</h2>
 {tabla(['What', 'Where', 'Columns in row 1', 'Limit'], [
@@ -507,12 +531,29 @@ marks which rows are valid and why each failing one fails (unknown type, overlap
     ['Health centers', 'Centros → Importar', 'nombre, telefono, direccion', '500 rows'],
     ['<b>Keyed-in</b> folios', 'Folios → Validar → Validar Digitado', 'folio, anio, tipo (anio and tipo optional)', '5,000 rows'],
     ['<b>Void</b> folios', 'Folios → Validar → Validar Nulos', 'folio, anio, tipo (anio and tipo optional)', '5,000 rows'],
-    ['Deliveries', 'Entregas → Importar', 'folio, tipoCert, anioCert, fecha, centro, usuario', '5,000 rows'],
+    ['Delivery memos (Biostatistics reserved folios)', 'Memorándums → Importar reservados', 'memo, folio, tipoCert, anioCert, fecha, centro, estado, usuario', '5,000 rows'],
     ['Returns', 'Devoluciones → Importar', 'folio, tipoCert, anioCert, fecha, centro, usuario', '5,000 rows']])}
 <ul>
 <li>The <b>usuario</b> column is the <i>username</i> of whoever carried out the movement; an empty or unknown cell invalidates the row.</li>
 <li>The <b>centro</b> must be typed exactly as in the list of centers, and <b>dates</b> as dd/mm/yyyy (or as an Excel date); they cannot be in the future.</li>
 <li>Column names must be <b>exactly</b> those of the template. If one is missing, the whole file is rejected.</li>
+</ul>
+{caja('aviso', 'Deliveries are no longer imported', 'From the 2027 folios onward a delivery is made only through its memo (see below), so the delivery import was removed. Returns can still be imported.')}
+<h2>Delivery memos</h2>
+<p>From the <b>2027</b> folios onward, folios are first <b>reserved</b> for a center in a <b>delivery memo</b> (<i>memorándum de entrega</i>, numbered
+<i>PREFIX-YYYY-NNNN</i>, for example DPSS1-2027-0001). Operators create and deliver them from <b>Memorándums</b>; how to do it is in the
+<i>Operator Guide</i>. As an administrator you can also:</p>
+{fig('a30-memos-lista.png', 'An administrator’s list of delivery memos')}
+{leyenda(u('Nuevo memorándum') + ' (New memo): creates one in the application (the system assigns the number).',
+         u('Importar reservados') + ' (Import reserved folios): loads the reserved-folios Excel prepared by Biostatistics.')}
+<ul>
+<li><b>Importing reserved folios:</b> the Excel has one row per folio with <code>memo, folio, tipoCert, anioCert, fecha, centro, estado, usuario</code>
+(<code>estado</code> = reservado). A row is rejected if the folio is not available, is already in another memo, if the memo belongs to another
+center or is void, if its prefix is not the current one, or if the year in the number does not match its date. A memo is for <b>one</b> center only.</li>
+<li><b>Voiding a memo:</b> the {u('Anular memo')} button on its detail page. It is all or nothing and only possible if none of its folios has been delivered: its folios
+become available again, with no memo or center, and the number stays used forever.</li>
+<li>The <code>memos.importar</code> and <code>memos.anular</code> permissions are administrator-only by default; operators also have <code>memos.crear</code> (section 8).</li>
+<li>Every delivery produces its <b>delivery slip</b> (<i>conduce de entrega</i>) as a PDF (the {u('Conduce de entrega')} button on the delivery detail page).</li>
 </ul>
 <h2>Marking folios as keyed in or void</h2>
 <p>In <b>Folios</b>, the {u('Validar')} (Validate) menu groups these operations. They are the ones an administrator uses most day to day.</p>
@@ -694,6 +735,7 @@ the PDF headers.</p>
          '<b>Logo</b> and <b>Favicon</b> (tab icon): PNG, JPG or WEBP, up to <b>512 KB</b>. SVG is not allowed (for security).', u('Guardar') + '.')}
 <ul>
 <li>The logo also appears in the header of the Reports, Reception and Centers PDFs.</li>
+<li><b>Abreviatura de la institución (memorándums)</b> (institution abbreviation): the prefix of the delivery memo numbers (<i>PREFIX-YYYY-NNNN</i>). Empty = <b>DPSS1</b>. Changing it does not restart the year’s sequence, and importing reserved folios requires the current prefix.</li>
 <li>The {u('Quitar logo')} and {u('Quitar favicon')} buttons (on the right) go back to the default image.</li>
 <li>Changes apply to <b>all users</b> at once. If someone does not see them, ask them to reload with Ctrl + F5.</li>
 </ul>
@@ -777,6 +819,8 @@ marked void in the meantime, it is <b>skipped</b> and the final message counts i
 <h2>Common problems</h2>
 {tabla(['What you see', 'Cause and fix'], [
     ['A center does not appear in New delivery', 'It is <b>Inactivo</b>. Edit it and tick Activo.'],
+    ['2027 folios cannot be delivered', 'From 2027 they are delivered only with a memo: create (or import) it in Memorándums and deliver it from its detail page or from Nueva entrega.'],
+    ['“El memo … no se puede anular: N folios ya fueron entregados…” (the memo cannot be voided: N folios were delivered)', 'A memo with delivered folios cannot be voided: void its delivery first, or fix the memo with “Editar folios”.'],
     ['“No se puede eliminar/editar la recepción: N folios están en uso”', 'Some folios in the range were already delivered, returned, scanned or have comments. Deal with them first, or leave the range alone.'],
     ['“El rango se solapa con la recepción existente…” (the range overlaps…)', 'You already recorded folios of that year and type at those numbers. Check the list of receptions.'],
     ['In an import, a row shows “Ambiguo”', 'The number exists in several years or types. Fill in the <code>anio</code> and <code>tipo</code> columns.'],

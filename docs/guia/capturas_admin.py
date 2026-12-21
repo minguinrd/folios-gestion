@@ -5,7 +5,8 @@ la base real), pero entra como `admin` y ejecuta acciones reales —crear una
 recepción, un centro, un usuario, subir escaneos— para que la auditoría y los
 listados tengan contenido. Los Excel de ejemplo se generan al vuelo.
 
-    venv/bin/python docs/guia/capturas_admin.py
+    venv/bin/python docs/guia/capturas_admin.py          # todas
+    venv/bin/python docs/guia/capturas_admin.py memos    # solo menú y memorándums
 """
 import os
 import re
@@ -61,7 +62,7 @@ def main():
             ctx = nav.new_context(viewport={'width': 1366, 'height': 820}, locale='es-DO',
                                   device_scale_factor=1.5)
             page = ctx.new_page()
-            capturar(page, base, directorio)
+            (capturar_memos if sys.argv[1:] == ['memos'] else capturar)(page, base, directorio)
             nav.close()
     finally:
         proc.terminate()
@@ -82,9 +83,7 @@ def capturar(page, base, tmp):
     page.wait_for_url(re.compile(r'/dashboard/'))
 
     # 1. Menú de administrador
-    foto(page, 'a01-menu-admin', [('nav .sidebar-section:nth-of-type(1)', 1, 'dentro'),
-                                  ('nav .sidebar-section:nth-of-type(2)', 2, 'dentro'),
-                                  ('nav .sidebar-section:nth-of-type(3)', 3, 'dentro')])
+    menu_admin(page)
 
     # 2. Recepción: lista y nueva recepción
     ir(page, base, '/recepcion/')
@@ -189,9 +188,8 @@ def capturar(page, base, tmp):
     ir(page, base, '/certificados/1/edit')
     foto(page, 'a29-certificado-captura', [('[name=captura_defuncion]', 1, 'arriba')])
 
-    # 6. Importar entregas (formato del archivo)
-    ir(page, base, '/entregas/importar')
-    foto(page, 'a09-entregas-importar', [('a[href*="plantilla"]', 1, 'abajo'), ('[name=archivo]', 2, 'abajo')])
+    # 6. Memorándums: listado e importación de reservados
+    memos_admin(page, base)
 
     # 7. Centros
     ir(page, base, '/centros/')
@@ -268,6 +266,32 @@ def capturar(page, base, tmp):
     foto(page, 'a24-sincronizacion', [('form[action*="sincronizar"] button', 1, 'abajo'),
                                       ('[name=activo]', 2, 'dentro'),
                                       ('[name=frecuencia_minutos]', 3, 'dentro')])
+
+
+def menu_admin(page):
+    # Acordeón: cada sección es un <details>; al cargar solo está abierta la activa.
+    foto(page, 'a01-menu-admin', [('nav details:nth-of-type(1) > summary', 1, 'dentro'),
+                                  ('nav details:nth-of-type(2) > summary', 2, 'dentro'),
+                                  ('nav details:nth-of-type(3) > summary', 3, 'dentro')])
+
+
+def memos_admin(page, base):
+    ir(page, base, '/entregas/memos')
+    foto(page, 'a30-memos-lista', [('a[href$="/memos/nuevo"]', 1, 'abajo'),
+                                   ('a[href$="/memos/importar"]', 2, 'abajo')])
+    ir(page, base, '/entregas/memos/importar')
+    foto(page, 'a09-memos-importar', [('a[href*="plantilla"]', 1, 'abajo'), ('[name=archivo]', 2, 'abajo')])
+
+
+def capturar_memos(page, base, tmp):
+    """Solo lo que cambió con los memorándums: menú en acordeón y Memorándums."""
+    page.goto(f'{base}/auth/login')
+    page.fill('input[name=username]', 'admin')
+    page.fill('input[name=password]', CLAVE)
+    page.click('[type=submit]')
+    page.wait_for_url(re.compile(r'/dashboard/'))
+    menu_admin(page)
+    memos_admin(page, base)
 
 
 if __name__ == '__main__':
