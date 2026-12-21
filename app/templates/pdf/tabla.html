@@ -1,0 +1,3 @@
+{% extends 'pdf/base.html' %}
+{% from 'pdf/_tabla.html' import tabla %}
+{% block contenido %}{{ tabla(columnas, filas) }}{% endblock %}

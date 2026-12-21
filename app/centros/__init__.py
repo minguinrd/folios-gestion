@@ -5,6 +5,8 @@ from flask import (Blueprint, render_template, redirect, url_for, flash,
                    make_response, request, abort, jsonify)
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
+from sqlalchemy.exc import IntegrityError
+
 from app.extensions import db
 from app.models.centro import Centro
 from app.models.folio import Folio
@@ -15,7 +17,7 @@ from app.models.tipo_certificado import TipoCertificado
 from app.centros.forms import CentroForm, ImportarCentroForm
 from app.services import import_excel
 from app.services.audit import log_audit
-from app.services.pdf import encabezado_pdf, logo_pdf, textos_institucionales
+from app.services.pdf import pdf_de_plantilla
 from app.services.queries import get_or_404
 from app.services.sugeridos import parametros as parametros_sugeridos, sugerencias_centro
 from app.services.excel import neutralizar_formulas
@@ -23,8 +25,7 @@ from app.decorators import permiso_requerido
 from app.extensions import login_manager
 from app.services.permisos import puede
 from app.utils import plural
-from markupsafe import escape
-from datetime import datetime, date
+from datetime import date
 from io import BytesIO
 from sqlalchemy import func
 from sqlalchemy.orm import selectinload
@@ -103,6 +104,57 @@ def _datos_del_centro(centro_id):
     pendientes = [e for e in entregas if e.folio_id not in folios_devueltos_ids]
 
     return entregas, pendientes, devueltos
+
+
+def _secciones_detalle(entregas, pendientes, devueltos, hoy):
+    """{vista: (hoja Excel, título PDF, texto sin filas, columnas, filas)}:
+    los mismos datos para el Excel y el PDF del detalle."""
+    def dmy(f):
+        return f.strftime('%d/%m/%Y')
+
+    def tipo(folio):
+        return folio.tipo_cert.name if folio.tipo_cert else ''
+
+    def usuario(registro):
+        return registro.usuario.username if registro.usuario else ''
+
+    def devolucion(folio):
+        return folio.devolucion
+
+    return {
+        'pendientes': (
+            'Pendientes', 'Pendientes de Devolución', 'No hay folios pendientes',
+            ['Folio', 'Tipo Certificado', 'Fecha Entrega', 'Entregado por', 'Días en Centro'],
+            [[e.folio.folio, tipo(e.folio), dmy(e.fechaEntrega), usuario(e),
+              (hoy - e.fechaEntrega).days] for e in pendientes],
+        ),
+        'todos': (
+            'Todos Entregados', 'Todos Entregados', 'No hay entregas registradas',
+            ['Folio', 'Tipo Certificado', 'Estado', 'F. Entrega', 'Entregado por',
+             'F. Devolución', 'Recibido Por'],
+            [[e.folio.folio, tipo(e.folio), e.folio.estado, dmy(e.fechaEntrega), usuario(e),
+              (dmy(devolucion(e.folio).fechaDevolucion)
+               if devolucion(e.folio) and devolucion(e.folio).fechaDevolucion else '-'),
+              (devolucion(e.folio).usuario.username
+               if devolucion(e.folio) and devolucion(e.folio).usuario else '-')]
+             for e in entregas],
+        ),
+        'devueltos': (
+            'Devueltos', 'Devueltos', 'No hay devoluciones registradas',
+            ['Folio', 'Tipo Certificado', 'F. Entrega', 'F. Devolución',
+             'Recibido Por', 'Días en Centro'],
+            [[d.folio.folio, tipo(d.folio),
+              dmy(d.folio.entrega.fechaEntrega) if d.folio.entrega else '-',
+              dmy(d.fechaDevolucion), usuario(d),
+              (d.fechaDevolucion - d.folio.entrega.fechaEntrega).days if d.folio.entrega else 0]
+             for d in devueltos],
+        ),
+    }
+
+
+def _con_dias(fila):
+    """Última columna (días) con su unidad, como la muestra el PDF."""
+    return [*fila[:-1], f'{fila[-1]} días']
 
 
 def _ultimos_por_centro():
@@ -563,7 +615,7 @@ def importar_confirmar():
             db.session.commit()
             existentes.add(clave)
             creados += 1
-        except Exception:
+        except IntegrityError:
             db.session.rollback()
             fallidos.append(f"{item['nombre']}: conflicto al guardar.")
 
@@ -632,73 +684,19 @@ def export_lista_excel():
 @centros_bp.route('/export/pdf')
 @login_required
 def export_lista_pdf():
-    from weasyprint import HTML
-
     centros = Centro.query.order_by(Centro.name).all()
     ultima_entrega, ultima_devolucion = _ultimos_por_centro()
 
-    encabezado = encabezado_pdf('Gestión de Centros de Salud')
-    html_content = f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <style>
-            @page {{ size: landscape; margin: 1.5cm; }}
-            body {{ font-family: Arial, sans-serif; margin: 20px; font-size: 10px; }}
-            h1 {{ color: #0d6efd; text-align: center; font-size: 16px; }}
-            h2 {{ color: #333; text-align: center; font-size: 13px; margin-top: 5px; }}
-            h3 {{ color: #666; text-align: center; font-size: 11px; margin-top: 5px; }}
-            table {{ width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 10px; }}
-            th, td {{ border: 1px solid #ddd; padding: 5px 6px; text-align: left; }}
-            th {{ background-color: #0d6efd; color: white; font-size: 10px; }}
-            tr:nth-child(even) {{ background-color: #f2f2f2; }}
-            .header {{ text-align: center; margin-bottom: 20px; }}
-            .date {{ color: #666; font-size: 10px; text-align: right; margin-bottom: 10px; }}
-        </style>
-    </head>
-    <body>
-        {encabezado}
-        <p class="date">Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')}</p>
-        <table>
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>Nombre</th>
-                    <th>Teléfono</th>
-                    <th>Dirección</th>
-                    <th>Última entrega</th>
-                    <th>Última devolución</th>
-                    <th>Estado</th>
-                </tr>
-            </thead>
-            <tbody>
-    """
+    def dmy(f):
+        return f.strftime('%d/%m/%Y') if f else '-'
 
-    filas = []
-    for c in centros:
-        e = ultima_entrega.get(c.id)
-        d = ultima_devolucion.get(c.id)
-        filas.append(f"""
-                <tr>
-                    <td>{c.id}</td>
-                    <td>{escape(c.name)}</td>
-                    <td>{escape(c.telefono or '-')}</td>
-                    <td>{escape(c.direccion or '-')}</td>
-                    <td>{e.strftime('%d/%m/%Y') if e else '-'}</td>
-                    <td>{d.strftime('%d/%m/%Y') if d else '-'}</td>
-                    <td>{'Activo' if c.activo else 'Inactivo'}</td>
-                </tr>
-        """)
-
-    html_content += ''.join(filas)
-    html_content += """
-            </tbody>
-        </table>
-    </body>
-    </html>
-    """
-
-    pdf = HTML(string=html_content).write_pdf()
+    filas = [[c.id, c.name, c.telefono or '-', c.direccion or '-',
+              dmy(ultima_entrega.get(c.id)), dmy(ultima_devolucion.get(c.id)),
+              'Activo' if c.activo else 'Inactivo'] for c in centros]
+    pdf = pdf_de_plantilla(
+        'pdf/tabla.html', 'Gestión de Centros de Salud', letra_tabla='10px', filas=filas,
+        columnas=['#', 'Nombre', 'Teléfono', 'Dirección', 'Última entrega',
+                  'Última devolución', 'Estado'])
 
     response = make_response(pdf)
     response.headers['Content-Type'] = 'application/pdf'
@@ -716,8 +714,6 @@ def export_excel(id):
     vista = _vista_detalle()
 
     entregas, pendientes, devueltos = _datos_del_centro(id)
-
-    hoy = date.today()
 
     wb = Workbook()
 
@@ -741,52 +737,11 @@ def export_excel(id):
             max_length = max(len(str(cell.value or '')) for cell in col)
             ws.column_dimensions[col[0].column_letter].width = max_length + 2
 
-    secciones = {
-        'pendientes': (
-            'Pendientes',
-            ['Folio', 'Tipo Certificado', 'Fecha Entrega', 'Entregado por', 'Días en Centro'],
-            [[e.folio.folio,
-              e.folio.tipo_cert.name if e.folio.tipo_cert else '',
-              e.fechaEntrega.strftime('%d/%m/%Y'),
-              e.usuario.username if e.usuario else '',
-              (hoy - e.fechaEntrega).days]
-             for e in pendientes],
-        ),
-        'todos': (
-            'Todos Entregados',
-            ['Folio', 'Tipo Certificado', 'Estado', 'F. Entrega', 'Entregado por',
-             'F. Devolución', 'Recibido Por'],
-            [[e.folio.folio,
-              e.folio.tipo_cert.name if e.folio.tipo_cert else '',
-              e.folio.estado,
-              e.fechaEntrega.strftime('%d/%m/%Y'),
-              e.usuario.username if e.usuario else '',
-              (e.folio.devolucion.fechaDevolucion.strftime('%d/%m/%Y')
-               if e.folio.devolucion and e.folio.devolucion.fechaDevolucion else '-'),
-              (e.folio.devolucion.usuario.username
-               if e.folio.devolucion and e.folio.devolucion.usuario else '-')]
-             for e in entregas],
-        ),
-        'devueltos': (
-            'Devueltos',
-            ['Folio', 'Tipo Certificado', 'F. Entrega', 'F. Devolución',
-             'Recibido Por', 'Días en Centro'],
-            [[d.folio.folio,
-              d.folio.tipo_cert.name if d.folio.tipo_cert else '',
-              (d.folio.entrega.fechaEntrega.strftime('%d/%m/%Y')
-               if d.folio.entrega else '-'),
-              d.fechaDevolucion.strftime('%d/%m/%Y'),
-              d.usuario.username if d.usuario else '',
-              (d.fechaDevolucion - d.folio.entrega.fechaEntrega).days
-              if d.folio.entrega else 0]
-             for d in devueltos],
-        ),
-    }
-
+    secciones = _secciones_detalle(entregas, pendientes, devueltos, date.today())
     # vista → solo esa hoja; sin vista → las 3 (export completo, como siempre).
     for i, clave in enumerate(VISTAS_DETALLE if vista is None else (vista,)):
-        titulo, headers, filas = secciones[clave]
-        add_sheet(titulo, headers, filas, activa=(i == 0))
+        hoja, _titulo_pdf, _vacio, headers, filas = secciones[clave]
+        add_sheet(hoja, headers, filas, activa=(i == 0))
 
     output = BytesIO()
     neutralizar_formulas(wb)  # nunca escribir '=...' como fórmula (inyección al abrir)
@@ -811,136 +766,16 @@ def export_pdf(id):
     # importación revienta con OSError en el venv local y el 400 nunca se vería.
     vista = _vista_detalle()
 
-    from weasyprint import HTML
-
     entregas, pendientes, devueltos = _datos_del_centro(id)
-
-    hoy = date.today()
-
-    def build_pendientes_rows():
-        filas = []
-        for e in pendientes:
-            dias = (hoy - e.fechaEntrega).days
-            filas.append(f"""
-                <tr>
-                    <td>{e.folio.folio}</td>
-                    <td>{escape(e.folio.tipo_cert.name) if e.folio.tipo_cert else ''}</td>
-                    <td>{e.fechaEntrega.strftime('%d/%m/%Y')}</td>
-                    <td>{escape(e.usuario.username) if e.usuario else ''}</td>
-                    <td>{dias} días</td>
-                </tr>
-            """)
-        if not filas:
-            return '<tr><td colspan="5" style="text-align:center">No hay folios pendientes</td></tr>'
-        return ''.join(filas)
-
-    def build_entregas_rows():
-        filas = []
-        for e in entregas:
-            folio = e.folio
-            fecha_dev = folio.devolucion.fechaDevolucion.strftime('%d/%m/%Y') if folio.devolucion and folio.devolucion.fechaDevolucion else '-'
-            recv_por = folio.devolucion.usuario.username if folio.devolucion and folio.devolucion.usuario else '-'
-            filas.append(f"""
-                <tr>
-                    <td>{folio.folio}</td>
-                    <td>{escape(folio.tipo_cert.name) if folio.tipo_cert else ''}</td>
-                    <td>{escape(folio.estado)}</td>
-                    <td>{e.fechaEntrega.strftime('%d/%m/%Y')}</td>
-                    <td>{escape(e.usuario.username) if e.usuario else ''}</td>
-                    <td>{fecha_dev}</td>
-                    <td>{escape(recv_por)}</td>
-                </tr>
-            """)
-        if not filas:
-            return '<tr><td colspan="7" style="text-align:center">No hay entregas registradas</td></tr>'
-        return ''.join(filas)
-
-    def build_devueltos_rows():
-        filas = []
-        for d in devueltos:
-            dias = (d.fechaDevolucion - d.folio.entrega.fechaEntrega).days if d.folio.entrega else 0
-            fecha_ent = d.folio.entrega.fechaEntrega.strftime('%d/%m/%Y') if d.folio.entrega else '-'
-            filas.append(f"""
-                <tr>
-                    <td>{d.folio.folio}</td>
-                    <td>{escape(d.folio.tipo_cert.name) if d.folio.tipo_cert else ''}</td>
-                    <td>{fecha_ent}</td>
-                    <td>{d.fechaDevolucion.strftime('%d/%m/%Y')}</td>
-                    <td>{escape(d.usuario.username) if d.usuario else ''}</td>
-                    <td>{dias} días</td>
-                </tr>
-            """)
-        if not filas:
-            return '<tr><td colspan="6" style="text-align:center">No hay devoluciones registradas</td></tr>'
-        return ''.join(filas)
-
-    def seccion_pdf(titulo, total, headers, rows):
-        thead = ''.join(f'<th>{header}</th>' for header in headers)
-        return (f'<div class="section-title">{titulo} ({total})</div>\n'
-                f'<table>\n<thead>\n<tr>{thead}</tr>\n</thead>\n'
-                f'<tbody>\n{rows}\n</tbody>\n</table>')
-
-    secciones = {
-        'pendientes': seccion_pdf(
-            'Pendientes de Devolución', len(pendientes),
-            ['Folio', 'Tipo Certificado', 'Fecha Entrega', 'Entregado por',
-             'Días en Centro'],
-            build_pendientes_rows()),
-        'todos': seccion_pdf(
-            'Todos Entregados', len(entregas),
-            ['Folio', 'Tipo Certificado', 'Estado', 'F. Entrega',
-             'Entregado por', 'F. Devolución', 'Recibido Por'],
-            build_entregas_rows()),
-        'devueltos': seccion_pdf(
-            'Devueltos', len(devueltos),
-            ['Folio', 'Tipo Certificado', 'F. Entrega', 'F. Devolución',
-             'Recibido Por', 'Días en Centro'],
-            build_devueltos_rows()),
-    }
+    secciones = _secciones_detalle(entregas, pendientes, devueltos, date.today())
     # vista → solo esa sección; sin vista → las 3 (export completo, como siempre).
-    cuerpo = ''.join(secciones[clave] for clave in
-                     (VISTAS_DETALLE if vista is None else (vista,)))
-
-    logo = logo_pdf()
-    institucion, departamento = textos_institucionales()
-    html_content = f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <style>
-            @page {{ size: landscape; margin: 1.5cm; }}
-            body {{ font-family: Arial, sans-serif; margin: 20px; font-size: 10px; }}
-            h1 {{ color: #0d6efd; text-align: center; font-size: 16px; }}
-            h2 {{ color: #333; text-align: center; font-size: 13px; margin-top: 5px; }}
-            h3 {{ color: #666; text-align: center; font-size: 11px; margin-top: 5px; }}
-            table {{ width: 100%; border-collapse: collapse; margin-top: 10px; margin-bottom: 20px; font-size: 9px; }}
-            th, td {{ border: 1px solid #ddd; padding: 5px 6px; text-align: left; }}
-            th {{ background-color: #0d6efd; color: white; font-size: 9px; }}
-            tr:nth-child(even) {{ background-color: #f2f2f2; }}
-            .section-title {{ font-size: 12px; font-weight: bold; color: #0d6efd; margin-top: 15px; margin-bottom: 5px; }}
-            .info-table td {{ border: none; padding: 2px 10px; }}
-            .info-table tr td:first-child {{ font-weight: bold; color: #666; }}
-        </style>
-    </head>
-    <body>
-        {logo}
-        <h1>{institucion}</h1>
-        <h2>{departamento}</h2>
-        <h3>Detalle del Centro: {escape(centro.name)}</h3>
-        <p style="color:#666; font-size:10px; text-align:right;">Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')}</p>
-
-        <table class="info-table">
-            <tr><td>Nombre:</td><td>{escape(centro.name)}</td></tr>
-            <tr><td>Teléfono:</td><td>{escape(centro.telefono) if centro.telefono else '-'}</td></tr>
-            <tr><td>Dirección:</td><td>{escape(centro.direccion) if centro.direccion else '-'}</td></tr>
-        </table>
-
-        {cuerpo}
-    </body>
-    </html>
-    """
-
-    pdf = HTML(string=html_content).write_pdf()
+    pdf = pdf_de_plantilla(
+        'pdf/centro_detalle.html', f'Detalle del Centro: {centro.name}', centro=centro,
+        secciones=[{'titulo': titulo, 'vacio': vacio, 'columnas': columnas,
+                    'filas': [_con_dias(f) if columnas[-1] == 'Días en Centro' else f
+                              for f in filas]}
+                   for _hoja, titulo, vacio, columnas, filas in
+                   (secciones[c] for c in (VISTAS_DETALLE if vista is None else (vista,)))])
 
     response = make_response(pdf)
     response.headers['Content-Type'] = 'application/pdf'

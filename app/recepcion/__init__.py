@@ -1,11 +1,10 @@
 import json
-from datetime import date, datetime
+from datetime import date
 from io import BytesIO
 
 from flask import (Blueprint, render_template, redirect, url_for, flash, request,
                    make_response, jsonify)
 from flask_login import login_required, current_user
-from markupsafe import escape
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from app.extensions import db
@@ -21,14 +20,14 @@ from app.models.folio_comentario import FolioComentario
 from app.models.transferencia_folio import TransferenciaFolio
 from app.recepcion.forms import (
     RecepcionLoteForm,
-    EditarRecepcionForm, ImportarRecepcionForm, RecepcionForm,
+    EditarRecepcionForm, ImportarRecepcionForm,
     detectar_solape, MAX_FOLIOS_POR_RECEPCION, FOLIO_MAX,
 )
 from app.services import import_excel
 from app.services.audit import log_audit
 from app.services.excel import neutralizar_formulas
 from app.services.mensajes import msg_solape, INTENTE_DE_NUEVO
-from app.services.pdf import encabezado_pdf
+from app.services.pdf import pdf_de_plantilla
 from app.services.queries import (anio_solicitado, anios_con_folios, get_or_404, resolver_usuario_nombre,
                                   usuario_activo)
 from app.utils import plural, quiere_json
@@ -201,72 +200,14 @@ def export_excel():
 @login_required
 @permiso_requerido('recepcion.ver')
 def export_pdf():
-    from weasyprint import HTML
-
-    recepciones = _recepciones_para_exportar()
-
-    encabezado = encabezado_pdf('Recepción Nivel Central')
-    html_content = f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <style>
-            @page {{ size: landscape; margin: 1.5cm; }}
-            body {{ font-family: Arial, sans-serif; margin: 20px; font-size: 10px; }}
-            h1 {{ color: #0d6efd; text-align: center; font-size: 16px; }}
-            h2 {{ color: #333; text-align: center; font-size: 13px; margin-top: 5px; }}
-            h3 {{ color: #666; text-align: center; font-size: 11px; margin-top: 5px; }}
-            table {{ width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 9px; }}
-            th, td {{ border: 1px solid #ddd; padding: 5px 6px; text-align: left; }}
-            th {{ background-color: #0d6efd; color: white; font-size: 9px; }}
-            tr:nth-child(even) {{ background-color: #f2f2f2; }}
-            .header {{ text-align: center; margin-bottom: 20px; }}
-            .date {{ color: #666; font-size: 10px; text-align: right; margin-bottom: 10px; }}
-        </style>
-    </head>
-    <body>
-        {encabezado}
-        <p class="date">Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')}</p>
-        <table>
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>Fecha</th>
-                    <th>Año Cert.</th>
-                    <th>Tipo</th>
-                    <th>Folio Inicial</th>
-                    <th>Folio Final</th>
-                    <th>Total Folios</th>
-                    <th>Registrado Por</th>
-                </tr>
-            </thead>
-            <tbody>
-    """
-
-    filas = []
-    for r in recepciones:
-        filas.append(f"""
-                <tr>
-                    <td>{r.id}</td>
-                    <td>{r.fecha.strftime('%d/%m/%Y') if r.fecha else '-'}</td>
-                    <td>{r.anioCert}</td>
-                    <td>{escape(r.tipo_cert.name) if r.tipo_cert else ''}</td>
-                    <td>{r.folioInicial}</td>
-                    <td>{r.folioFinal}</td>
-                    <td>{r.folioFinal - r.folioInicial + 1}</td>
-                    <td>{escape(r.usuario.username) if r.usuario else ''}</td>
-                </tr>
-        """)
-
-    html_content += ''.join(filas)
-    html_content += """
-            </tbody>
-        </table>
-    </body>
-    </html>
-    """
-
-    pdf = HTML(string=html_content).write_pdf()
+    filas = [[r.id, r.fecha.strftime('%d/%m/%Y') if r.fecha else '-', r.anioCert,
+              r.tipo_cert.name if r.tipo_cert else '', r.folioInicial, r.folioFinal,
+              r.folioFinal - r.folioInicial + 1, r.usuario.username if r.usuario else '']
+             for r in _recepciones_para_exportar()]
+    pdf = pdf_de_plantilla(
+        'pdf/tabla.html', 'Recepción Nivel Central', filas=filas,
+        columnas=['#', 'Fecha', 'Año Cert.', 'Tipo', 'Folio Inicial', 'Folio Final',
+                  'Total Folios', 'Registrado Por'])
 
     response = make_response(pdf)
     response.headers['Content-Type'] = 'application/pdf'

@@ -1,0 +1,15 @@
+{#- Tabla de un PDF: `columnas` (encabezados) y `filas` (listas de valores). -#}
+{% macro tabla(columnas, filas, vacio=none) -%}
+<table>
+    <thead>
+        <tr>{% for c in columnas %}<th>{{ c }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+        {%- for fila in filas %}
+        <tr>{% for v in fila %}<td>{{ v }}</td>{% endfor %}</tr>
+        {%- else %}{% if vacio %}
+        <tr><td colspan="{{ columnas|length }}" style="text-align:center">{{ vacio }}</td></tr>
+        {%- endif %}{% endfor %}
+    </tbody>
+</table>
+{%- endmacro %}

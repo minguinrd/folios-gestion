@@ -12,6 +12,7 @@ from app.models.tipo_certificado import TipoCertificado
 from app.entregas.forms import EntregaCreateForm, EntregaEditForm
 from app.services import memos as memos_svc
 from app.services import movimientos as mov
+from app.services.pdf import pdf_bytes
 from app.services.audit import log_audit
 from app.services.mensajes import REFRESQUE_INTENTE
 from app.services.queries import anio_solicitado, anios_con_folios, get_or_404
@@ -72,7 +73,6 @@ def _tras_registrar(count, omitidos, entrega):
 def conduce(id):
     """Conduce de entrega en PDF (modelo de Conduces/templates): sus rangos,
     el centro que recibe, quién entregó y quién recibió."""
-    from weasyprint import HTML
     from app.entregas.memos import imagen_pdf
 
     entrega = get_or_404(Entrega, id)
@@ -84,7 +84,7 @@ def conduce(id):
     html = render_template('entregas/conduce_pdf.html', entrega=entrega, renglones=renglones,
                            tipos=tipos, tipos_entrega=tipos_entrega,
                            escudo=imagen_pdf('escudo_salud_publica.png'))
-    response = make_response(HTML(string=html).write_pdf())
+    response = make_response(pdf_bytes(html))
     response.headers['Content-Type'] = 'application/pdf'
     response.headers['Content-Disposition'] = f'inline; filename=conduce-entrega-{entrega.id}.pdf'
     return response

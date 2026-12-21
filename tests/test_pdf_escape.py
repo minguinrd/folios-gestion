@@ -95,3 +95,14 @@ def test_defunciones_pdf_real(admin_client, tipo, folio_entregado):
     resp = admin_client.get('/defunciones/export/pdf')
     assert resp.status_code == 200
     assert resp.data.startswith(b'%PDF')
+
+
+
+def test_pdf_bytes_rechaza_file_y_http(tmp_path, caplog):
+    from app.services.pdf import pdf_bytes
+    secreto = tmp_path / 'secreto.png'
+    secreto.write_bytes(b'x')
+    pdf = pdf_bytes(f'<img src="{secreto.as_uri()}"><img src="http://127.0.0.1:9/x.png">')
+    assert pdf.startswith(b'%PDF')
+    rechazos = [r.getMessage() for r in caplog.records if 'disallowed protocol' in r.getMessage()]
+    assert len(rechazos) == 2

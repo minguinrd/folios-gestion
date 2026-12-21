@@ -14,9 +14,7 @@ from app.extensions import db
 from app.services.excel import celda_segura
 from app.services.kpis import conteos_folios
 from app.services.queries import anio_solicitado, anios_con_folios
-from app.services.pdf import encabezado_pdf
-from markupsafe import escape
-from datetime import datetime
+from app.services.pdf import pdf_de_plantilla
 from io import BytesIO
 
 reportes_bp = Blueprint('reportes', __name__, url_prefix='/reportes')
@@ -288,7 +286,6 @@ def respuesta_pdf(query, anio, volver, columnas=None, fila=None, nombre='folios'
     """PDF de los folios de `query`; si excede el tope redirige a `volver`."""
     columnas = columnas or COLUMNAS_REPORTE
     fila = fila or fila_reporte
-    from weasyprint import HTML
 
     # WeasyPrint arma todo el documento en memoria: decenas de miles de filas
     # superan el timeout de gunicorn (120 s) y la RAM del worker.
@@ -301,51 +298,8 @@ def respuesta_pdf(query, anio, volver, columnas=None, fila=None, nombre='folios'
     query = _add_eager_loading(query).options(*opciones)
     folios = query.order_by(Folio.folio, Folio.id).all()
 
-    encabezado = encabezado_pdf(f'{titulo} - Año {anio or "Todos"}')
-    thead = ''.join(f'<th>{columna}</th>' for columna in columnas)
-    html_content = f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <style>
-            @page {{ size: landscape; margin: 1.5cm; }}
-            body {{ font-family: Arial, sans-serif; margin: 20px; font-size: 10px; }}
-            h1 {{ color: #0d6efd; text-align: center; font-size: 16px; }}
-            h2 {{ color: #333; text-align: center; font-size: 13px; margin-top: 5px; }}
-            h3 {{ color: #666; text-align: center; font-size: 11px; margin-top: 5px; }}
-            table {{ width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 9px; }}
-            th, td {{ border: 1px solid #ddd; padding: 5px 6px; text-align: left; }}
-            th {{ background-color: #0d6efd; color: white; font-size: 9px; }}
-            tr:nth-child(even) {{ background-color: #f2f2f2; }}
-            .header {{ text-align: center; margin-bottom: 20px; }}
-            .date {{ color: #666; font-size: 10px; text-align: right; margin-bottom: 10px; }}
-        </style>
-    </head>
-    <body>
-        {encabezado}
-        <p class="date">Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')}</p>
-        <table>
-            <thead>
-                <tr>{thead}</tr>
-            </thead>
-            <tbody>
-    """
-
-    filas = []
-    for f in folios:
-        filas.append('<tr>' + ''.join(
-            f'<td>{escape(str(valor))}</td>' for valor in fila(f))
-            + '</tr>')
-
-    html_content += ''.join(filas)
-    html_content += """
-            </tbody>
-        </table>
-    </body>
-    </html>
-    """
-
-    pdf = HTML(string=html_content).write_pdf()
+    pdf = pdf_de_plantilla('pdf/tabla.html', f'{titulo} - Año {anio or "Todos"}',
+                           columnas=columnas, filas=[fila(f) for f in folios])
 
     response = make_response(pdf)
     response.headers['Content-Type'] = 'application/pdf'

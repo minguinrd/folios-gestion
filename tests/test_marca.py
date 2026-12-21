@@ -226,7 +226,7 @@ def test_pdf_detalle_centro_usa_institucion(admin_client, app, centro, monkeypat
     capturado = {}
 
     class HTMLFalso:
-        def __init__(self, string):
+        def __init__(self, string, **kwargs):
             capturado['html'] = string
 
         def write_pdf(self):
