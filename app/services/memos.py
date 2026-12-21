@@ -112,9 +112,9 @@ def resolver_reservados(filas):
             error = 'Fecha inválida (use dd/mm/aaaa).'
         elif fecha > date.today():
             error = 'La fecha no puede ser posterior a hoy.'
-        elif int(MEMO_RE.match(numero).group(2)) != fecha.year:
+        elif not fecha_admitida(int(MEMO_RE.match(numero).group(2)), fecha):
             error = (f'El año del memo {numero} no coincide con su fecha '
-                     f'({fecha.strftime("%d/%m/%Y")}).')
+                     f'({fecha.strftime("%d/%m/%Y")}): {msg_fecha(int(MEMO_RE.match(numero).group(2)))}')
         elif estado != 'reservado':
             error = f'Estado «{estado or "vacío"}»: el archivo solo trae reservados.'
         elif not texto_centro:
@@ -274,6 +274,16 @@ def reservar(grupos, *, actor, log_audit):
 
 # ------------------------------------------------------------- crear en la app
 
+def fecha_admitida(anio, fecha):
+    """La fecha de un memo del año `anio`: de ese año o de diciembre del
+    anterior (los primeros de enero se hacen en diciembre)."""
+    return fecha.year == anio or (fecha.year == anio - 1 and fecha.month == 12)
+
+
+def msg_fecha(anio):
+    return f'la fecha debe ser de {anio} o de diciembre de {anio - 1}.'
+
+
 def anio_numeracion():
     """Año con el que se numera un memo nuevo: el en curso, pero nunca antes
     de ANIO_CON_MEMO (la medida empieza ahí: la serie arranca en PREFIJO-2027-0001)."""
@@ -291,7 +301,7 @@ def siguiente_numero(anio):
 
 
 def crear(*, centro_id, fecha, folio_ids, actor, log_audit):
-    """Hace un memo en la app: numera (siguiente_numero de anio_numeracion()) y
+    """Hace un memo en la app: numera (siguiente_numero del año de los folios) y
     reserva los folios para el centro. Todo o nada: si algún folio ya no se
     puede reservar, no crea nada y lo dice. No hace commit; un número
     duplicado por una creación simultánea sale como IntegrityError al flush."""
@@ -310,7 +320,14 @@ def crear(*, centro_id, fecha, folio_ids, actor, log_audit):
         raise ErrorMemo(f'{n} {plural(n, "folio ya no está disponible", "folios ya no están disponibles")} '
                         f'({", ".join(map(str, no_aptos[:10]))}{" …" if n > 10 else ""}). '
                         'Refresque la página.')
-    anio = anio_numeracion()
+    # El número toma el año de los folios (nunca antes de ANIO_CON_MEMO).
+    anios = {max(f.anioCert, ANIO_CON_MEMO) for f in folios}
+    if len(anios) > 1:
+        raise ErrorMemo('Un memorándum lleva folios de un solo año: '
+                        f'vienen de {", ".join(map(str, sorted({f.anioCert for f in folios})))}.')
+    anio = anios.pop()
+    if not fecha_admitida(anio, fecha):
+        raise ErrorMemo(f'Memorándum de {anio}: {msg_fecha(anio)}')
     numero, secuencia = siguiente_numero(anio)
     memo = Memo(numero=numero, anio=anio, secuencia=secuencia, fecha=fecha, centroId=centro.id,
                 elaboradoPor=actor.username, userId=actor.id)
@@ -393,6 +410,8 @@ def editar(memo, *, folio_ids, fecha, actor, log_audit):
     """
     if memo.anulado:
         raise ErrorMemo(f'El memo {memo.numero} está anulado.')
+    if not fecha_admitida(memo.anio, fecha):
+        raise ErrorMemo(f'Memorándum {memo.numero}: {msg_fecha(memo.anio)}')
     folio_ids = list(dict.fromkeys(folio_ids))
     if not folio_ids:
         raise ErrorMemo('El memo debe quedar con al menos un folio; para deshacerlo '

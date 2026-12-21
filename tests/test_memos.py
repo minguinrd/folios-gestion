@@ -452,12 +452,44 @@ def test_sugerido_descuenta_los_reservados_del_centro(app, admin, tipo, centro, 
     assert (r['objetivo'], r['reservados'], r['sugerido']) == (10, 3, 7)
 
 
-def test_importar_rechaza_memo_de_otro_anio_que_su_fecha(admin_client, tipo, centro):
+def test_importar_admite_fecha_de_diciembre_del_anio_anterior(admin_client, tipo, centro):
     make_folio(tipo, anio=2027, numero=5001)
+    make_folio(tipo, anio=2027, numero=5002)
     db.session.commit()
-    html = _importar(admin_client, [_fila('DPSS1-2027-0001', 5001, centro)])  # fecha 15/12/2026
-    assert 'El año del memo DPSS1-2027-0001 no coincide con su fecha (15/12/2026)' in html
-    assert Memo.query.count() == 0
+    html = _importar(admin_client, [_fila('DPSS1-2027-0001', 5001, centro),   # fecha 15/12/2026
+                                    _fila('DPSS1-2028-0001', 5002, centro)])
+    assert ('El año del memo DPSS1-2028-0001 no coincide con su fecha (15/12/2026): '
+            'la fecha debe ser de 2028 o de diciembre de 2027.') in html
+    assert [m.numero for m in Memo.query.all()] == ['DPSS1-2027-0001']
+
+
+def test_fecha_admitida():
+    assert svc.fecha_admitida(2027, date(2027, 1, 1)) and svc.fecha_admitida(2027, date(2027, 12, 31))
+    assert svc.fecha_admitida(2027, date(2026, 12, 1))
+    assert not svc.fecha_admitida(2027, date(2026, 11, 30))
+    assert not svc.fecha_admitida(2027, date(2028, 1, 1))
+
+
+def test_crear_numera_con_el_anio_de_los_folios(app, admin, tipo, centro):
+    f28 = make_folio(tipo, anio=2028, numero=8001)
+    f27 = make_folio(tipo, anio=2027, numero=8002)
+    db.session.commit()
+    with pytest.raises(svc.ErrorMemo, match='folios de un solo año: vienen de 2027, 2028'):
+        svc.crear(centro_id=centro.id, fecha=date(2027, 12, 10), folio_ids=[f28.id, f27.id],
+                  actor=admin, log_audit=_sin_audit)
+    with pytest.raises(svc.ErrorMemo, match='debe ser de 2028 o de diciembre de 2027'):
+        svc.crear(centro_id=centro.id, fecha=date(2027, 11, 30), folio_ids=[f28.id],
+                  actor=admin, log_audit=_sin_audit)
+    memo = svc.crear(centro_id=centro.id, fecha=date(2027, 12, 10), folio_ids=[f28.id],
+                     actor=admin, log_audit=_sin_audit)
+    assert (memo.numero, memo.anio) == ('DPSS1-2028-0001', 2028)
+
+
+def test_editar_memo_valida_la_fecha(app, admin, tipo, centro):
+    memo, folios = _reservar(tipo, centro, numeros=(5001,), user=admin)
+    ids = [f.id for f in folios]
+    with pytest.raises(svc.ErrorMemo, match='debe ser de 2027 o de diciembre de 2026'):
+        svc.editar(memo, folio_ids=ids, fecha=date(2026, 11, 1), actor=admin, log_audit=_sin_audit)
 
 
 # ---------------------------------------------------- reportes y dashboard
