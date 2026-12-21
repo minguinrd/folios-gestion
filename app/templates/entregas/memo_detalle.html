@@ -58,7 +58,8 @@
                     {% endif %}
                     {% if entrega %}
                     <dt class="col-5">Entrega</dt>
-                    <dd class="col-7"><a href="{{ url_for('entregas.detalle', id=entrega.id) }}">#{{ entrega.id }}</a> · {{ entrega.fecha.strftime('%d/%m/%Y') }}</dd>
+                    <dd class="col-7"><a href="{{ url_for('entregas.detalle', id=entrega.id) }}">#{{ entrega.id }}</a> · {{ entrega.fecha.strftime('%d/%m/%Y') }}
+                        · <a href="{{ url_for('entregas.conduce', id=entrega.id) }}" target="_blank" rel="noopener">Conduce</a></dd>
                     {% endif %}
                     <dt class="col-5">Folios</dt>
                     <dd class="col-7 mb-0">

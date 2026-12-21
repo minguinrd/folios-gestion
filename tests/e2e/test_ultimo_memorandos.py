@@ -72,4 +72,8 @@ def test_hacer_memo_pdf_y_entregarlo(pagina, base_url):
     pagina.click('#entregar-memo [type=submit]')
     pagina.click('.swal2-confirm')
     expect(pagina.locator('.app-toast').last).to_contain_text('1 entrega registrada con 25 folios')
+    pagina.wait_for_url(re.compile(r'/entregas/\d+$'))   # detalle de la entrega, con su conduce
+    expect(pagina.locator('#conduce-pdf')).to_be_visible()
+    pagina.goto(pagina.url.rsplit('/', 1)[0] + '/memos')
+    pagina.click('a:has-text("DPSS1-")')
     expect(pagina.locator('#entregar-memo')).to_have_count(0)

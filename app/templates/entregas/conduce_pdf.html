@@ -1,0 +1,84 @@
+{#- Conduce de entrega (modelo: Conduces/templates/coduce de entrega.pdf).
+    Lo renderiza WeasyPrint: sin JS ni recursos externos (el logo va en data-URI).
+    Al menos FILAS_MIN renglones, como el modelo impreso; más si la entrega los tiene. -#}
+{%- set FILAS_MIN = 15 -%}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Conduce de entrega #{{ entrega.id }}</title>
+<style>
+    @page { size: letter; margin: 1.2cm 1.6cm 1.5cm; }
+    body { font-family: 'Calibri', 'Carlito', 'Liberation Sans', 'DejaVu Sans', sans-serif;
+           font-size: 10pt; color: #111; }
+    /* Encabezado igual al del memorándum (memo_pdf.html). */
+    .escudo { display: block; height: 78px; margin: 0 auto 4px; }
+    .institucion { text-align: center; font-family: 'Arial', 'Liberation Sans', sans-serif;
+                   font-weight: bold; font-size: 12pt; margin: 0 0 18px; }
+    h1 { font-size: 12.5pt; text-decoration: underline; margin: 0 0 14px; }
+    .linea { margin: 0 0 12px; }
+    .campo { display: inline-block; min-width: 140px; border-bottom: 1px solid #111; padding: 0 4px; }
+    .marca { display: inline-block; min-width: 22px; border-bottom: 1px solid #111; text-align: center; font-weight: bold; }
+    .fila { display: flex; justify-content: space-between; }
+    .seccion { font-weight: bold; margin: 16px 0 6px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #111; padding: 3px 6px; height: 13pt; font-size: 9.5pt; }
+    th { font-size: 8.5pt; text-align: center; }
+    td.c { text-align: center; }
+    td.n { text-align: right; }
+    tfoot td { font-weight: bold; }
+    .firmas { display: flex; justify-content: space-between; margin-top: 34px; }
+    .firma { width: 46%; }
+    .firma .raya { border-top: 1px solid #111; padding-top: 3px; font-weight: bold; }
+    .firma .valor { min-height: 14pt; padding-left: 2px; }
+    .firma .cedula { border-top: 1px solid #111; margin-top: 22px; padding-top: 3px; font-weight: bold; }
+</style>
+</head>
+<body>
+    <img class="escudo" src="{{ escudo }}" alt="">
+    <p class="institucion">DIRECCIÓN PROVINCIAL DE SALUD SANTIAGO I</p>
+    <h1>Conduce de Entrega de Certificados de Estadísticas Vitales</h1>
+
+    <p class="linea"><strong>Tipo de Certificado:</strong>
+        {% for t in tipos %}{{ t.name }} <span class="marca">{{ 'X' if t.id in tipos_entrega else '' }}</span>{% if not loop.last %}&nbsp; {% endif %}{% endfor %}
+    </p>
+    <div class="fila linea">
+        <span><strong>Año del Certificado:</strong> <span class="campo">{{ renglones|map(attribute='anio')|unique|sort|join(', ') }}</span></span>
+        <span><strong>Fecha de Entrega:</strong> <span class="campo">{{ entrega.fecha.strftime('%d/%m/%Y') }}</span></span>
+    </div>
+    <p class="linea"><strong>Establecimiento o entidad que recibe:</strong> <span class="campo" style="min-width: 300px">{{ entrega.centro.name }}</span></p>
+    {% if entrega.memo %}<p class="linea"><strong>Memorándum:</strong> {{ entrega.memo.numero }} &nbsp; <strong>Entrega:</strong> #{{ entrega.id }}</p>{% endif %}
+
+    <p class="seccion">REGISTRO DE FOLIO</p>
+    <table>
+        <thead>
+            <tr><th style="width:9%">No.</th><th style="width:20%">DESDE</th><th style="width:20%">HASTA</th>
+                <th style="width:12%">CANTIDAD</th><th>TIPO DE FORMULARIO</th></tr>
+        </thead>
+        <tbody>
+            {% for r in renglones %}
+            <tr><td class="c">{{ loop.index }}</td><td class="c">{{ r.desde }}</td><td class="c">{{ r.hasta }}</td>
+                <td class="n">{{ r.cantidad }}</td><td>{{ r.tipo }}</td></tr>
+            {% endfor %}
+            {% for i in range(renglones|length + 1, FILAS_MIN + 1) %}
+            <tr><td class="c">{{ i }}</td><td></td><td></td><td></td><td></td></tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr><td colspan="3" class="n">Total</td><td class="n">{{ renglones|sum(attribute='cantidad') }}</td><td></td></tr>
+        </tfoot>
+    </table>
+
+    <div class="firmas">
+        <div class="firma">
+            <div class="valor">{{ entrega.usuario.name or entrega.usuario.username }}</div>
+            <div class="raya">Entregado por:</div>
+        </div>
+        <div class="firma">
+            <div class="valor">{{ entrega.recibidoPor or '' }}</div>
+            <div class="raya">Recibido por:</div>
+            <div class="cedula">Cédula</div>
+        </div>
+    </div>
+</body>
+</html>

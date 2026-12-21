@@ -11,6 +11,9 @@
         <i class="fas fa-paper-plane me-2 text-primary" aria-hidden="true"></i>Entrega #{{ entrega.id }}
     </h4>
     <div class="d-flex gap-2">
+        <a href="{{ url_for('entregas.conduce', id=entrega.id) }}" class="btn btn-outline-danger" target="_blank" rel="noopener" id="conduce-pdf">
+            <i class="fas fa-file-pdf me-1" aria-hidden="true"></i>Conduce de entrega
+        </a>
         {% if puede('entregas.gestionar') %}
         <a href="{{ url_for('entregas.edit', id=entrega.id) }}" class="btn btn-outline-warning">
             <i class="fas fa-edit me-1" aria-hidden="true"></i>Editar

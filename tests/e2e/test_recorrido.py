@@ -285,9 +285,13 @@ def test_entrega_sugerido_rango_y_guardado(pagina, base_url):
     expect(dialogo).to_contain_text('10 folios afectados')
     expect(dialogo.locator('li')).to_have_text(['Defunciones 2026: 1100–1109 (10 folios)'])
     pagina.click('.swal2-confirm')
-    pagina.wait_for_url(re.compile(r'/entregas/$'))
+    # Tras registrar, al detalle de la entrega: allí está su conduce.
+    pagina.wait_for_url(re.compile(r'/entregas/\d+$'))
     assert '1 entrega registrada con 10 folios' in pagina.content()
     assert 'Ana Pérez' in pagina.content()
+    conduce = pagina.request.get(base_url + pagina.get_attribute('#conduce-pdf', 'href'))
+    assert conduce.status == 200 and conduce.body().startswith(b'%PDF')
+    pagina.goto(f'{base_url}/entregas/')
     assert 'Mostrando 1–' in pagina.content()
 
 

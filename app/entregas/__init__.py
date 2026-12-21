@@ -1,6 +1,6 @@
 from datetime import date
 
-from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
+from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify, make_response
 from flask_login import login_required, current_user
 from sqlalchemy.exc import IntegrityError
 from app.extensions import db
@@ -54,6 +54,40 @@ def detalle(id):
     registros = mov.registros_de(EntregaFolio, id)
     return render_template('entregas/detalle.html', entrega=entrega, registros=registros,
                            rangos=mov.rangos([r.folio for r in registros]))
+
+
+def _tras_registrar(count, omitidos, entrega):
+    """Aviso del registro y, si se creó la entrega, a su detalle: allí está su
+    conduce (el aviso lo ofrece). Sin entrega, al listado."""
+    mensaje, categoria = mov.aviso_registro(EntregaFolio, int(count > 0), count, omitidos)
+    if entrega is None:
+        flash(mensaje, categoria)
+        return redirect(url_for('entregas.index'))
+    flash(f'{mensaje} Imprima el conduce de entrega con el botón «Conduce de entrega».', categoria)
+    return redirect(url_for('entregas.detalle', id=entrega.id))
+
+
+@entregas_bp.route('/<int:id>/conduce')
+@login_required
+def conduce(id):
+    """Conduce de entrega en PDF (modelo de Conduces/templates): sus rangos,
+    el centro que recibe, quién entregó y quién recibió."""
+    from weasyprint import HTML
+    from app.entregas.memos import imagen_pdf
+
+    entrega = get_or_404(Entrega, id)
+    renglones = mov.rangos([r.folio for r in mov.registros_de(EntregaFolio, id)])
+    tipos_entrega = {r['tipo_id'] for r in renglones}
+    tipos = TipoCertificado.query.filter(
+        (TipoCertificado.activo.is_(True)) | (TipoCertificado.id.in_(tipos_entrega))
+    ).order_by(TipoCertificado.name).all()
+    html = render_template('entregas/conduce_pdf.html', entrega=entrega, renglones=renglones,
+                           tipos=tipos, tipos_entrega=tipos_entrega,
+                           escudo=imagen_pdf('escudo_salud_publica.png'))
+    response = make_response(HTML(string=html).write_pdf())
+    response.headers['Content-Type'] = 'application/pdf'
+    response.headers['Content-Disposition'] = f'inline; filename=conduce-entrega-{entrega.id}.pdf'
+    return response
 
 
 @entregas_bp.route('/api/folios-disponibles')
@@ -112,8 +146,7 @@ def create():
             flash('Registro duplicado: algún folio del memo ya tiene una entrega registrada '
                   'por otra operación. ' + REFRESQUE_INTENTE, 'danger')
             return redirect(url_for('entregas.create'))
-        flash(*mov.aviso_registro(EntregaFolio, int(count > 0), count, omitidos))
-        return redirect(url_for('entregas.index'))
+        return _tras_registrar(count, omitidos, Entrega.query.filter_by(memoId=memo.id).first())
 
     if form.validate_on_submit():
         foliosSeleccionados = form.folio_ids.data
@@ -139,8 +172,9 @@ def create():
                   'operación. ' + REFRESQUE_INTENTE, 'danger')
             return redirect(url_for('entregas.create'))
 
-        flash(*mov.aviso_registro(EntregaFolio, int(count > 0), count, omitidos))
-        return redirect(url_for('entregas.index'))
+        registro = EntregaFolio.query.filter(
+            EntregaFolio.folio_id.in_(foliosSeleccionados)).first() if count else None
+        return _tras_registrar(count, omitidos, registro and registro.encabezado)
 
     tipos = TipoCertificado.query.filter_by(activo=True) \
         .order_by(TipoCertificado.name).all()

@@ -212,13 +212,13 @@ def memo_entregar(id):
         flash('Registro duplicado: algún folio ya tiene una entrega registrada por otra '
               'operación. Refresque e intente de nuevo.', 'danger')
         return redirect(url_for('entregas.memo_detalle', id=id))
-    flash(*mov.aviso_registro(EntregaFolio, int(creados > 0), creados, omitidos))
-    return redirect(url_for('entregas.memo_detalle', id=id))
+    from app.entregas import _tras_registrar
+    return _tras_registrar(creados, omitidos, svc.entrega_del_memo(memo))
 
 
-def _escudo():
-    """Escudo del modelo de memorándum como data-URI (WeasyPrint sin red ni disco)."""
-    ruta = os.path.join(current_app.static_folder, 'img', 'escudo_salud_publica.png')
+def imagen_pdf(nombre):
+    """PNG de static/img como data-URI (WeasyPrint sin red ni disco)."""
+    ruta = os.path.join(current_app.static_folder, 'img', nombre)
     with open(ruta, 'rb') as f:
         return 'data:image/png;base64,' + b64encode(f.read()).decode('ascii')
 
@@ -234,7 +234,7 @@ def memo_pdf(id):
     folios = [f for f in Folio.query.filter_by(memoId=memo.id)
               if f.estado != 'devuelto_vacio']
     html = render_template('entregas/memo_pdf.html', memo=memo, renglones=rangos(folios),
-                           escudo=_escudo())
+                           escudo=imagen_pdf('escudo_salud_publica.png'))
     response = make_response(HTML(string=html).write_pdf())
     response.headers['Content-Type'] = 'application/pdf'
     response.headers['Content-Disposition'] = f'inline; filename={memo.numero}.pdf'
