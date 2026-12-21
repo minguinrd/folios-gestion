@@ -15,8 +15,6 @@ venv
 .opencode
 tests
 AGENTS.md
-techstack.md
-foliosDB.md
 .dockerignore
 Dockerfile
 docker-compose.yml

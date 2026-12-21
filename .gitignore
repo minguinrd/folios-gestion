@@ -21,3 +21,6 @@ scans/
 
 # Grafo de conocimiento local (graphify)
 graphify-out/
+
+# Herramientas locales del desarrollador
+.opencode/
