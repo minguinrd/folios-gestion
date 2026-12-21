@@ -157,13 +157,15 @@
         // Al elegir tipo o año se propone en «Desde» el siguiente disponible que
         // ningún otro renglón tome; «Hasta» se corre para conservar la cantidad.
         // Disponibles del tipo/año del renglón `el` que ningún otro renglón toma.
-        async function libresPara(el, fila, filas) {
+        // Los devueltos vacíos no son secuencia: solo con `vacios`, cuando el
+        // usuario los pidió escribiendo uno en «Desde».
+        async function libresPara(el, fila, filas, vacios) {
             const otros = filas.filter(function (f) {
                 return f.el !== el && f.tipo === fila.tipo && f.anio === fila.anio
                     && f.desde !== null && f.hasta !== null;
             });
             return (await cargar(fila.tipo, fila.anio)).filter(function (i) {
-                return !otros.some(function (f) { return i.folio >= f.desde && i.folio <= f.hasta; });
+                return !!i.vacio === !!vacios && !otros.some(function (f) { return i.folio >= f.desde && i.folio <= f.hasta; });
             });
         }
 
@@ -199,7 +201,8 @@
             const fila = filas.find(function (f) { return f.el === el; });
             if (!fila.tipo || !fila.anio || fila.desde === null || !(n > 0)) return;
             const yo = ++porCantidad;
-            const libres = (await libresPara(el, fila, filas))
+            const enDesde = (await cargar(fila.tipo, fila.anio)).find(function (i) { return i.folio === fila.desde; });
+            const libres = (await libresPara(el, fila, filas, enDesde && enDesde.vacio))
                 .filter(function (i) { return i.folio >= fila.desde; }).slice(0, n);
             if (yo !== porCantidad || !libres.length) return;
             const hasta = el.querySelector('[data-campo=hasta]');
@@ -245,7 +248,7 @@
             const filas = [];
             for (const s of sugeridos.filter(function (x) { return x.sugerido > 0; })) {
                 const libres = await cargar(s.tipo.id, anioEnCurso);
-                const tomados = libres.slice(0, s.sugerido);
+                const tomados = libres.filter(function (i) { return !i.vacio; }).slice(0, s.sugerido);
                 if (tomados.length) {
                     filas.push({tipo: s.tipo.id, anio: anioEnCurso,
                                 desde: tomados[0].folio, hasta: tomados[tomados.length - 1].folio});

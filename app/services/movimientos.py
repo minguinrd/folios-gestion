@@ -106,10 +106,15 @@ def folios_disponibles(q, tipo_id=None, limit=100, anio=None):
     total = query.count()
     folios = query.options(selectinload(Folio.tipo_cert)) \
         .order_by(Folio.folio, Folio.id).limit(limit).all()
-    lista = [{'id': f.id, 'texto': f'Folio {f.folio} - {f.tipo_cert.name}',
-             'folio': f.folio, 'anio': f.anioCert, 'tipo': f.tipoCert_id,
-             'tipo_nombre': f.tipo_cert.name} for f in folios]
-    return lista, total
+    return [item_folio(f) for f in folios], total
+
+
+def item_folio(f):
+    """Forma de un folio en los renglones (factura_items.js). `vacio`: devuelto
+    en blanco; la secuencia lo salta y solo entra en un renglón de puros vacíos."""
+    return {'id': f.id, 'texto': f'Folio {f.folio} - {f.tipo_cert.name}', 'folio': f.folio,
+            'anio': f.anioCert, 'tipo': f.tipoCert_id, 'tipo_nombre': f.tipo_cert.name,
+            'vacio': f.estado == 'devuelto_vacio'}
 
 
 def folios_entregados_a(centro_id, tipo_id=None):
@@ -545,10 +550,7 @@ def candidatos_edicion(modelo, encabezado, tipo_id, anio):
         otros = base.join(EntregaFolio, EntregaFolio.folio_id == Folio.id).filter(
             EntregaFolio.centroId == encabezado.centroId, Folio.estado == 'entregado')
     folios = {f.id: f for f in [*propios, *otros]}
-    libres = [{'id': f.id, 'texto': f'Folio {f.folio} - {f.tipo_cert.name}',
-               'folio': f.folio, 'anio': f.anioCert, 'tipo': f.tipoCert_id,
-               'tipo_nombre': f.tipo_cert.name}
-              for f in sorted(folios.values(), key=lambda f: (f.folio, f.id))]
+    libres = [item_folio(f) for f in sorted(folios.values(), key=lambda f: (f.folio, f.id))]
     ocupados = conflictos(modelo, encabezado, rangos=[
         {'tipo': tipo_id, 'anio': anio, 'desde': 0, 'hasta': 2**31 - 1}])
     return libres, [{'folio': c[0], 'encabezado': c[1], 'centro': c[2]} for c in ocupados]

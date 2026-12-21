@@ -295,7 +295,7 @@ def folios_reservables(tipo_id, anio, memo_id=None):
                                         Folio.estado != 'devuelto_vacio'))
     folios = Folio.query.filter(Folio.tipoCert_id == tipo_id, Folio.anioCert == anio, condicion) \
         .order_by(Folio.folio, Folio.id).all()
-    return [_item(f) for f in folios]
+    return [mov.item_folio(f) for f in folios]
 
 
 def folios_del_memo(memo):
@@ -306,12 +306,6 @@ def folios_del_memo(memo):
 
 def entrega_del_memo(memo):
     return Entrega.query.filter_by(memoId=memo.id).first()
-
-
-def _item(f):
-    """Forma de un folio en los selectores de renglones (factura_items)."""
-    return {'id': f.id, 'texto': f'Folio {f.folio} - {f.tipo_cert.name}', 'folio': f.folio,
-            'anio': f.anioCert, 'tipo': f.tipoCert_id, 'tipo_nombre': f.tipo_cert.name}
 
 
 def pendientes_de_entrega():
@@ -325,7 +319,7 @@ def pendientes_de_entrega():
         for f in Folio.query.filter(Folio.memoId.in_([m.id for m in memos]),
                                     Folio.estado == 'reservado') \
                 .order_by(Folio.folio, Folio.id):
-            reservados.setdefault(f.memoId, []).append(_item(f))
+            reservados.setdefault(f.memoId, []).append(mov.item_folio(f))
     return [{'id': m.id, 'numero': m.numero, 'centroId': m.centroId, 'centro': m.centro.name,
              'folios': reservados[m.id]} for m in memos if m.id in reservados]
 

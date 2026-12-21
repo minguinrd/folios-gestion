@@ -251,13 +251,26 @@
         async function validar(fila, ctx) {
             const items = await cargar(fila.tipo, fila.anio);
             items.forEach(function (i) { porId.set(i.id, i); });
-            const enRango = items.filter(function (i) { return i.folio >= fila.desde && i.folio <= fila.hasta; });
+            const todos = items.filter(function (i) { return i.folio >= fila.desde && i.folio <= fila.hasta; });
+            // Devueltos vacíos: solo entran si el renglón es de puros vacíos
+            // (pedido explícito); mezclados con la secuencia se saltan.
+            const saltados = todos.some(function (i) { return !i.vacio; })
+                ? todos.filter(function (i) { return i.vacio; }) : [];
+            const enRango = todos.filter(function (i) { return saltados.indexOf(i) < 0; });
             const propios = enRango.filter(function (i) { return !ctx.usados.has(i.id); });
             const repetidos = enRango.filter(function (i) { return ctx.usados.has(i.id); });
             const pedidos = fila.hasta - fila.desde + 1;
             const partes = [propios.length + ' de ' + pedidos + ' ' + adjetivo];
-            if (enRango.length < pedidos && pedidos <= 20000) {
-                const hay = new Set(enRango.map(function (i) { return i.folio; }));
+            if (todos.length && todos.length === enRango.length && enRango.every(function (i) { return i.vacio; })) {
+                partes[0] += ' (devueltos vacíos)';
+            }
+            if (saltados.length) {
+                partes.push(saltados.length + (saltados.length === 1 ? ' devuelto vacío se salta' : ' devueltos vacíos se saltan')
+                    + ' (' + saltados.slice(0, MAX_LISTA).map(function (i) { return i.folio; }).join(', ')
+                    + (saltados.length > MAX_LISTA ? '…' : '') + '; para entregarlos, póngalos en un renglón aparte)');
+            }
+            if (todos.length < pedidos && pedidos <= 20000) {
+                const hay = new Set(todos.map(function (i) { return i.folio; }));
                 const faltan = [];
                 for (let n = fila.desde; n <= fila.hasta && faltan.length <= MAX_LISTA; n++) {
                     if (!hay.has(n)) faltan.push(n);

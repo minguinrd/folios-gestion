@@ -536,3 +536,11 @@ def test_nueva_entrega_no_aplica_un_memo_ya_entregado(admin_client, admin, tipo,
                              data=_form_entrega(memo, [folios[0].id], centro.id))
     assert Entrega.query.count() == 1
     assert 'El memo DPSS1-2027-0001 ya se entregó' in resp.get_data(as_text=True)
+
+
+def test_reservables_marcan_los_devueltos_vacios(admin_client, tipo):
+    make_folio(tipo, anio=2027, numero=8001)
+    make_folio(tipo, anio=2027, numero=8002, estado='devuelto_vacio')
+    db.session.commit()
+    datos = admin_client.get(f'/entregas/memos/api/reservables?tipo={tipo.id}&anio=2027').get_json()
+    assert [(f['folio'], f['vacio']) for f in datos] == [(8001, False), (8002, True)]
