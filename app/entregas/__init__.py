@@ -7,8 +7,10 @@ from app.extensions import db
 from app.models.centro import Centro
 from app.models.entrega import Entrega
 from app.models.entrega_folio import EntregaFolio
+from app.models.memo import Memo
 from app.models.tipo_certificado import TipoCertificado
 from app.entregas.forms import EntregaCreateForm, EntregaEditForm
+from app.services import memos as memos_svc
 from app.services import movimientos as mov
 from app.services.audit import log_audit
 from app.services.mensajes import REFRESQUE_INTENTE
@@ -81,12 +83,37 @@ def folios_disponibles():
 def create():
 
     form = EntregaCreateForm()
+    pendientes = memos_svc.pendientes_de_entrega()
+    form.memoId.choices = [('', 'Sin memorándum (folios de 2026 y anteriores)')] + [
+        (m['id'], f"{m['numero']} · {m['centro']} · {len(m['folios'])} folios") for m in pendientes]
     # choices solo en POST y solo para los folios enviados (validación):
     # en GET el select se llena vía JS contra /api/folios-disponibles.
+    # Con memo, los folios salen del memo (svc.entregar), no de esta lista.
     seleccionados = request.form.getlist('folio_ids', type=int) if request.method == 'POST' else []
-    form.folio_ids.choices = mov.choices_folios_entrega(seleccionados)
+    memo_id = request.form.get('memoId', type=int)
+    form.folio_ids.choices = ([(i, str(i)) for i in seleccionados] if memo_id
+                              else mov.choices_folios_entrega(seleccionados))
     form.centroId.choices = mov.choices_centros(
         None, placeholder='Seleccione el centro de salud')
+
+    if form.validate_on_submit() and form.memoId.data:
+        memo = get_or_404(Memo, form.memoId.data)
+        try:
+            count, omitidos = memos_svc.entregar(memo, fecha=form.fechaEntrega.data,
+                                                 recibido_por=form.recibidoPor.data,
+                                                 actor=current_user, log_audit=log_audit)
+            db.session.commit()
+        except memos_svc.ErrorMemo as e:
+            db.session.rollback()
+            flash(str(e), 'danger')
+            return redirect(url_for('entregas.create'))
+        except IntegrityError:
+            db.session.rollback()
+            flash('Registro duplicado: algún folio del memo ya tiene una entrega registrada '
+                  'por otra operación. ' + REFRESQUE_INTENTE, 'danger')
+            return redirect(url_for('entregas.create'))
+        flash(*mov.aviso_registro(EntregaFolio, int(count > 0), count, omitidos))
+        return redirect(url_for('entregas.index'))
 
     if form.validate_on_submit():
         foliosSeleccionados = form.folio_ids.data
@@ -118,7 +145,7 @@ def create():
     tipos = TipoCertificado.query.filter_by(activo=True) \
         .order_by(TipoCertificado.name).all()
     return render_template('entregas/create.html', form=form, tipos=tipos,
-                           anios=anios_con_folios(),
+                           anios=anios_con_folios(), memos_pendientes=pendientes,
                            anio_defecto=date.today().year)
 
 

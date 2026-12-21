@@ -16,7 +16,7 @@
 </div>
 
 <form method="POST" data-loading
-      data-confirm data-confirm-lista="folio-select" data-confirm-campos="centroId" data-icon="question"
+      data-confirm data-confirm-lista="folio-select" data-confirm-campos="memoId,centroId" data-icon="question"
       data-title="¿Registrar la entrega?">
     {{ form.hidden_tag() }}
 
@@ -24,6 +24,18 @@
     <div class="card border-0 shadow-sm mb-3">
         <div class="card-body">
             <div class="row g-3">
+                <div class="col-md-8">
+                    {{ form.memoId.label(class="form-label fw-semibold") }}
+                    {{ form.memoId(class="form-select", **({'disabled': true} if not memos_pendientes else {})) }}
+                    {% for error in form.memoId.errors %}
+                        <div class="text-danger small mt-1" role="alert">{{ error }}</div>
+                    {% endfor %}
+                    <div class="form-text" id="memo-ayuda">
+                        {% if memos_pendientes %}Elija un memorándum para entregar todos sus folios reservados a su centro (desde 2027 es la única forma de entregarlos).
+                        {% else %}No hay memorándums pendientes de entrega. Los folios de 2027 se reservan primero en un <a href="{{ url_for('entregas.memos') }}">memorándum</a>.{% endif %}
+                    </div>
+                </div>
+                <div class="w-100 m-0"></div>
                 <div class="col-md-4">
                     {{ form.fechaEntrega.label(class="form-label fw-semibold") }}
                     {{ form.fechaEntrega(class="form-control") }}
@@ -37,7 +49,7 @@
                     {% for error in form.centroId.errors %}
                         <div class="text-danger small mt-1" role="alert">{{ error }}</div>
                     {% endfor %}
-                    <div class="form-text">Aquí se entregan folios de 2026 y anteriores. Desde 2027 la entrega se registra desde su <a href="{{ url_for('entregas.memos') }}">memorándum</a>.</div>
+                    <div class="form-text d-none" id="centro-del-memo">Es el centro del memorándum elegido.</div>
                 </div>
                 <div class="col-md-4">
                     {{ form.recibidoPor.label(class="form-label fw-semibold") }}
@@ -73,7 +85,14 @@
             {% for error in form.folio_ids.errors %}
                 <div class="alert alert-danger py-2" role="alert">{{ error }}</div>
             {% endfor %}
+            <div class="alert alert-light border small d-none" id="aviso-memo" role="status">
+                <i class="fas fa-file-signature me-1 text-primary" aria-hidden="true"></i>Se entregan los folios
+                reservados del memorándum elegido. Para cambiarlos, <a href="#" id="editar-memo">edite el memo</a>.
+            </div>
+            {#- Con memo, los renglones son los del memo y no se editan aquí. -#}
+            <fieldset id="renglones" class="border-0 p-0 m-0">
             {{ factura_items(tipos, anios, anio_defecto, none, cantidad_editable=True) }}
+            </fieldset>
             {# Fuente de verdad del POST y de la confirmación; la llena la tabla. #}
             {{ form.folio_ids(id="folio-select", hidden=true, **{'data-sin-listbox': '', 'aria-hidden': 'true'}) }}
         </div>
@@ -88,6 +107,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script type="application/json" id="memos-pendientes" nonce="{{ csp_nonce() }}">{{ memos_pendientes|tojson }}</script>
 <script src="{{ url_for('static', filename='js/factura_items.js') }}"></script>
 <script nonce="{{ csp_nonce() }}">
     (function () {
@@ -95,10 +115,20 @@
         const select = document.getElementById('folio-select');
         const cache = new Map();
 
+        // Memo elegido: sus reservados son los únicos folios válidos.
+        const memos = new Map(JSON.parse(document.getElementById('memos-pendientes').textContent)
+            .map(function (m) { return [String(m.id), m]; }));
+        let memo = null;
+
         // Disponibles sin memo por (tipo, año), una vez por página: la
         // validación de cada renglón trabaja sobre esta lista (el servidor
-        // vuelve a validar). Desde 2027 se entrega desde el memorándum.
+        // vuelve a validar). Con memo, los reservados de ese memo.
         function cargar(tipo, anio) {
+            if (memo) {
+                return Promise.resolve(memo.folios.filter(function (f) {
+                    return f.tipo === Number(tipo) && f.anio === Number(anio);
+                }));
+            }
             const clave = tipo + '|' + anio;
             if (!cache.has(clave)) {
                 const qs = new URLSearchParams({tipo: tipo, anio: anio, limit: 10000});
@@ -113,6 +143,8 @@
         }
 
         const folios = FacturaItems.validadorPorFolios(cargar, 'disponibles');
+        // (validadorPorFolios guarda lo que cargó: con memo el texto dice
+        // «reservados», pero valida contra la misma función `cargar`.)
         const tabla = FacturaItems.iniciar({
             contenedor: document.querySelector('[data-factura]'),
             maxFilas: 50,
@@ -257,6 +289,61 @@
 
         centroSelect.addEventListener('change', cargarSugeridos);
         if (centroSelect.value) cargarSugeridos();
+
+        // --- Memorándum: fija el centro y llena los renglones con sus rangos ---
+        const memoSelect = document.getElementById('memoId');
+        const renglones = document.getElementById('renglones');
+        const avisoMemo = document.getElementById('aviso-memo');
+        const centroDelMemo = document.getElementById('centro-del-memo');
+        const editarMemo = document.getElementById('editar-memo');
+        const URL_MEMOS = {{ url_for('entregas.memos')|tojson }};
+
+        // Folios ordenados → renglones {tipo, anio, desde, hasta} de números seguidos.
+        function rangosDe(lista) {
+            const filas = [];
+            lista.forEach(function (f) {
+                const u = filas[filas.length - 1];
+                if (u && u.tipo === f.tipo && u.anio === f.anio && f.folio === u.hasta + 1) u.hasta = f.folio;
+                else filas.push({tipo: f.tipo, anio: f.anio, desde: f.folio, hasta: f.folio});
+            });
+            return filas;
+        }
+
+        function aplicarMemo() {
+            memo = memos.get(memoSelect.value) || null;
+            renglones.disabled = !!memo;
+            avisoMemo.classList.toggle('d-none', !memo);
+            centroDelMemo.classList.toggle('d-none', !memo);
+            // El centro lo fija el memo: un select deshabilitado no se envía,
+            // así que se bloquea con aria + CSS y el servidor usa el del memo.
+            centroSelect.classList.toggle('pe-none', !!memo);
+            centroSelect.classList.toggle('bg-body-secondary', !!memo);
+            centroSelect.setAttribute('aria-disabled', memo ? 'true' : 'false');
+            centroSelect.tabIndex = memo ? -1 : 0;
+            tabla.vaciar();
+            if (memo) {
+                editarMemo.href = URL_MEMOS.replace(/\/$/, '') + '/' + memo.id + '/editar';
+                centroSelect.value = String(memo.centroId);
+                panelSug.classList.add('d-none');
+                panelSugCol.classList.add('d-none');
+                const primera = tabla.filas()[0].el;
+                rangosDe(memo.folios).forEach(function (f, i) {
+                    if (i === 0) {
+                        primera.querySelector('[data-campo=tipo]').value = String(f.tipo);
+                        primera.querySelector('[data-campo=anio]').value = String(f.anio);
+                        primera.querySelector('[data-campo=desde]').value = f.desde;
+                        primera.querySelector('[data-campo=hasta]').value = f.hasta;
+                    } else {
+                        tabla.agregar(f);
+                    }
+                });
+            } else {
+                cargarSugeridos();
+            }
+            tabla.revalidarTodo();
+        }
+        memoSelect.addEventListener('change', aplicarMemo);
+        if (memoSelect.value) aplicarMemo();
     })();
 </script>
 {% endblock %}

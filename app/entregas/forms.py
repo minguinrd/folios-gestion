@@ -25,6 +25,11 @@ class EntregaCreateForm(FlaskForm):
     ])
     centroId = SelectField('Centro de Salud', coerce=coerce_id_opcional,
                            validators=[DataRequired(message='Seleccione el centro de salud.')])
+    # Opcional: con un memo se entregan todos sus reservados a su centro. Sin
+    # validate_choice: un memo que dejó de estar pendiente lo explica
+    # memos.entregar (ya entregado, anulado, sin reservados) en español.
+    memoId = SelectField('Memorándum', coerce=coerce_id_opcional, validators=[Optional()],
+                         validate_choice=False)
     recibidoPor = StringField('Recibido por', filters=[_limpiar], validators=[
         DataRequired(message='Indique el nombre de quien recibe los folios.'),
         Length(max=120, message='Máximo 120 caracteres.'),

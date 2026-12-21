@@ -11,7 +11,7 @@ devuelve sus reservados a `disponible` sin memo.
 import json
 from datetime import date
 
-from sqlalchemy import and_, func, or_
+from sqlalchemy import and_, func, or_, select
 
 from app.extensions import db
 from app.models.centro import Centro
@@ -335,9 +335,7 @@ def folios_reservables(tipo_id, anio, memo_id=None):
                                         Folio.estado != 'devuelto_vacio'))
     folios = Folio.query.filter(Folio.tipoCert_id == tipo_id, Folio.anioCert == anio, condicion) \
         .order_by(Folio.folio, Folio.id).all()
-    return [{'id': f.id, 'texto': f'Folio {f.folio} - {f.tipo_cert.name}', 'folio': f.folio,
-             'anio': f.anioCert, 'tipo': f.tipoCert_id, 'tipo_nombre': f.tipo_cert.name}
-            for f in folios]
+    return [_item(f) for f in folios]
 
 
 def folios_del_memo(memo):
@@ -348,6 +346,49 @@ def folios_del_memo(memo):
 
 def entrega_del_memo(memo):
     return Entrega.query.filter_by(memoId=memo.id).first()
+
+
+def _item(f):
+    """Forma de un folio en los selectores de renglones (factura_items)."""
+    return {'id': f.id, 'texto': f'Folio {f.folio} - {f.tipo_cert.name}', 'folio': f.folio,
+            'anio': f.anioCert, 'tipo': f.tipoCert_id, 'tipo_nombre': f.tipo_cert.name}
+
+
+def pendientes_de_entrega():
+    """Memos vigentes sin entrega y con reservados, para elegir uno en Nueva
+    entrega: [{id, numero, centroId, centro, folios: [item…]}]."""
+    entregados = select(Entrega.memoId).where(Entrega.memoId.isnot(None))
+    memos = Memo.query.filter(Memo.anulado.is_(False), Memo.id.notin_(entregados)) \
+        .order_by(Memo.anio, Memo.secuencia).all()
+    reservados = {}
+    if memos:
+        for f in Folio.query.filter(Folio.memoId.in_([m.id for m in memos]),
+                                    Folio.estado == 'reservado') \
+                .order_by(Folio.folio, Folio.id):
+            reservados.setdefault(f.memoId, []).append(_item(f))
+    return [{'id': m.id, 'numero': m.numero, 'centroId': m.centroId, 'centro': m.centro.name,
+             'folios': reservados[m.id]} for m in memos if m.id in reservados]
+
+
+def entregar(memo, *, fecha, recibido_por, actor, log_audit):
+    """Entrega TODOS los reservados del memo a su centro: la única forma de
+    entregar un reservado (una entrega por memo; después sus folios cambian
+    editando el memo). Lanza ErrorMemo; no hace commit. (creados, omitidos)."""
+    from app.services import movimientos as mov  # movimientos importa este módulo
+
+    if memo.anulado:
+        raise ErrorMemo(f'El memo {memo.numero} está anulado.')
+    if entrega_del_memo(memo):
+        raise ErrorMemo(f'El memo {memo.numero} ya se entregó: para cambiar sus folios, '
+                        'edite el memo.')
+    ids = [f.id for f in Folio.query.filter_by(memoId=memo.id, estado='reservado')
+           .with_for_update()]
+    if not ids:
+        raise ErrorMemo(f'El memo {memo.numero} no tiene folios reservados por entregar.')
+    return mov.crear_movimiento(
+        modelo=EntregaFolio, folio_ids=ids, fecha=fecha, centro_id=memo.centroId,
+        user=actor, log_audit=log_audit, extra={'recibidoPor': recibido_por}, memo=memo,
+        **mov.REGISTRO[EntregaFolio])
 
 
 def editar(memo, *, folio_ids, fecha, actor, log_audit):

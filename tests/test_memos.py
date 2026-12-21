@@ -492,3 +492,33 @@ def test_pagina_editar_memo(admin_client, admin, tipo, centro):
         follow_redirects=True)
     assert '1 quitado' in resp.get_data(as_text=True)
     assert folios[1].memoId is None
+
+
+# ------------------------------------------------- aplicar el memo en Nueva entrega
+
+def _form_entrega(memo, folio_ids, centro_id):
+    return {'memoId': memo.id, 'folio_ids': folio_ids, 'centroId': centro_id,
+            'fechaEntrega': '18/12/2026', 'recibidoPor': 'Ana'}
+
+
+def test_nueva_entrega_aplica_el_memo(admin_client, admin, tipo, centro, otro_centro):
+    memo, folios = _reservar(tipo, centro, user=admin)
+    html = admin_client.get('/entregas/create').get_data(as_text=True)
+    assert 'DPSS1-2027-0001 · Centro de Prueba · 2 folios' in html
+    # El centro y los folios los manda el memo, no el formulario.
+    resp = admin_client.post('/entregas/create', follow_redirects=True,
+                             data=_form_entrega(memo, [folios[0].id], otro_centro.id))
+    assert '1 entrega registrada con 2 folios' in resp.get_data(as_text=True)
+    entrega = Entrega.query.one()
+    assert (entrega.memoId, entrega.centroId) == (memo.id, centro.id)
+    assert {f.estado for f in folios} == {'entregado'}
+    assert 'DPSS1-2027-0001' not in admin_client.get('/entregas/create').get_data(as_text=True)
+
+
+def test_nueva_entrega_no_aplica_un_memo_ya_entregado(admin_client, admin, tipo, centro):
+    memo, folios = _reservar(tipo, centro, user=admin)
+    _entregar(folios, centro, admin, memo)
+    resp = admin_client.post('/entregas/create', follow_redirects=True,
+                             data=_form_entrega(memo, [folios[0].id], centro.id))
+    assert Entrega.query.count() == 1
+    assert 'El memo DPSS1-2027-0001 ya se entregó' in resp.get_data(as_text=True)

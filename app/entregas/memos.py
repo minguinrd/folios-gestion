@@ -198,25 +198,15 @@ def memo_entregar(id):
         for errores in form.errors.values():
             flash(errores[0], 'danger')
         return redirect(url_for('entregas.memo_detalle', id=id))
-    if memo.anulado:
-        flash(f'El memo {memo.numero} está anulado.', 'danger')
-        return redirect(url_for('entregas.memo_detalle', id=id))
-    if svc.entrega_del_memo(memo):
-        flash(f'El memo {memo.numero} ya se entregó: para cambiar sus folios, edite el memo.',
-              'warning')
-        return redirect(url_for('entregas.memo_detalle', id=id))
-    ids = [f.id for f in Folio.query.filter_by(memoId=memo.id, estado='reservado')
-           .with_for_update()]
-    if not ids:
-        flash('El memo no tiene folios reservados por entregar.', 'warning')
-        return redirect(url_for('entregas.memo_detalle', id=id))
     try:
-        creados, omitidos = mov.crear_movimiento(
-            modelo=EntregaFolio, folio_ids=ids, fecha=form.fechaEntrega.data,
-            centro_id=memo.centroId, user=current_user, log_audit=log_audit,
-            extra={'recibidoPor': form.recibidoPor.data}, memo=memo,
-            **mov.REGISTRO[EntregaFolio])
+        creados, omitidos = svc.entregar(memo, fecha=form.fechaEntrega.data,
+                                         recibido_por=form.recibidoPor.data,
+                                         actor=current_user, log_audit=log_audit)
         db.session.commit()
+    except svc.ErrorMemo as e:
+        db.session.rollback()
+        flash(str(e), 'warning')
+        return redirect(url_for('entregas.memo_detalle', id=id))
     except IntegrityError:
         db.session.rollback()
         flash('Registro duplicado: algún folio ya tiene una entrega registrada por otra '
