@@ -21,8 +21,10 @@
     th, td { border: 1px solid #bbb; padding: 9px 8px; font-size: 11pt; text-align: left; }
     td.num { text-align: right; }
     tfoot td { font-weight: bold; }
-    .firmas { display: flex; justify-content: space-between; margin-top: 80px; text-align: center; }
-    .firma { width: 48%; font-weight: bold; line-height: 1.9; }
+    /* 80px + dos renglones en blanco (2 × 12pt × 1.45 ≈ 46px) para la firma a mano. */
+    .firmas { display: flex; justify-content: space-between; margin-top: 126px; text-align: center; }
+    /* Un poco más pequeñas que el cuerpo y en una sola línea: las dos firmas quedan alineadas. */
+    .firma { width: 48%; font-weight: bold; font-size: 10.5pt; line-height: 1.7; white-space: nowrap; }
     .pie { position: running(pie); text-align: center; font-size: 9pt; }
 </style>
 </head>
