@@ -25,14 +25,16 @@
             <div class="card-body p-4">
                 <p class="text-muted mb-3">
                     El Excel «Para soporte …» de Bioestadística, con estas columnas en la fila 1:
-                    <code>memo</code> (DPSS1-AAAA-NNNN), <code>folio</code>, <code>tipoCert</code>,
-                    <code>anioCert</code>, <code>fecha</code> (del memo, dd/mm/aaaa),
+                    <code>memo</code> (DPSS1-AAAA-NNNN), <code>tipoCert</code>, <code>anioCert</code>,
+                    <code>folioInicial</code>, <code>folioFinal</code>, <code>fecha</code> (del memo, dd/mm/aaaa),
                     <code>centro</code> (nombre exacto del centro), <code>estado</code>
                     (siempre <code>reservado</code>) y <code>usuario</code> (quien hizo el memo).
-                    Una fila por folio (máx. 5000). Cada folio válido queda
-                    <strong>reservado</strong> con su memo y su centro; se rechaza la fila
-                    si el folio no está disponible, si ya está en otro memo o si el memo
-                    es de otro centro o está anulado.
+                    Una fila por rango de folios (un folio suelto: inicial = final; máx. 5000
+                    folios por archivo). Los folios de cada fila válida quedan
+                    <strong>reservados</strong> con su memo y su centro. La fila se rechaza
+                    <strong>entera</strong> si algún folio del rango no existe, no está disponible
+                    o ya está en otro memo, si el memo es de otro centro o está anulado, o si
+                    mezcla devueltos en blanco con disponibles (esos van en una fila aparte).
                 </p>
                 <form method="POST" enctype="multipart/form-data" data-loading>
                     {{ form.hidden_tag() }}
@@ -58,7 +60,7 @@
             <div class="card-body p-4">
                 <div class="alert {% if total_validas %}alert-info{% else %}alert-danger{% endif %} mb-3" role="status" tabindex="-1">
                     <i class="fas fa-list-check me-1"></i>
-                    <strong>{{ total_validas }}</strong> folio(s) se pueden reservar de <strong>{{ preview|length }}</strong>
+                    <strong>{{ total_validas }}</strong> folio(s) se pueden reservar de <strong>{{ preview|length }}</strong> fila(s)
                     {%- if memos_archivo %} en <strong>{{ memos_archivo[:5]|join(', ') }}{{ ' y más' if memos_archivo|length > 5 else '' }}</strong>{% endif %}.
                     {% if invalidas %}<strong>{{ invalidas|length }}</strong> fila(s) rechazada(s), con su motivo abajo.{% endif %}
                     {% if invalidas|length > max_mostrar %}
@@ -73,7 +75,7 @@
                             <tr>
                                 <th style="width:60px">#</th>
                                 <th>Memo</th>
-                                <th>Folio</th>
+                                <th>Folios</th>
                                 <th>Fecha</th>
                                 <th>Centro</th>
                                 <th>Elaborado por</th>

@@ -26,8 +26,8 @@ from app.services.movimientos import rangos
 from app.services.queries import mapas_importacion
 from app.utils import plural, utcnow
 
-HEADERS_RESERVADOS = ['memo', 'folio', 'tipoCert', 'anioCert', 'fecha', 'centro', 'estado',
-                      COLUMNA_USUARIO]
+HEADERS_RESERVADOS = ['memo', 'tipoCert', 'anioCert', 'folioInicial', 'folioFinal', 'fecha',
+                      'centro', 'estado', COLUMNA_USUARIO]
 
 
 class ErrorMemo(Exception):
@@ -60,14 +60,22 @@ def _texto(valor):
     return '' if valor is None else str(valor).strip()
 
 
+def _numeros(nums, maximo=10):
+    """[5001, 5002, 5009] → '5001, 5002, 5009' (corta con … tras `maximo`)."""
+    nums = sorted(nums)
+    return ', '.join(map(str, nums[:maximo])) + (' …' if len(nums) > maximo else '')
+
+
 def resolver_reservados(filas):
-    """Filas del Excel de reservados → (preview, payload).
+    """Filas del Excel de reservados (una por rango) → (preview, payload).
 
     preview: una entrada por fila con 'error' (motivo en español) o None.
-    payload: [{'id', 'memo', 'fecha', 'centroId', 'elaboradoPor'}] de las
-    válidas. Se rechaza la fila si el folio no está disponible (o devuelto en
-    blanco), si ya está en otro memo, o si el memo es de otro centro o está
-    anulado; un memo es para UN solo centro (también dentro del archivo).
+    payload: [{'id', 'memo', 'fecha', 'centroId', 'elaboradoPor'}], un elemento
+    por folio de las filas válidas. Cada fila es todo o nada: se rechaza entera
+    si algún folio del rango no existe, no está disponible, ya está en otro
+    memo o viene en otra fila, y si mezcla devueltos en blanco con disponibles
+    (un devuelto en blanco se reserva solo en una fila de puros devueltos en
+    blanco). Un memo es para UN solo centro (también dentro del archivo).
     """
     tipos, centros = mapas_importacion()
     prefijo = prefijo_memo()
@@ -79,7 +87,7 @@ def resolver_reservados(filas):
     centro_en_archivo = {}  # memo → centro_id de su primera fila válida
     for n, row in enumerate(filas, 1):
         numero = _texto(row.get('memo')).upper()
-        num = a_entero(row.get('folio'))
+        inicial, final = a_entero(row.get('folioInicial')), a_entero(row.get('folioFinal'))
         anio = a_entero(row.get('anioCert'))
         nombre = _texto(row.get('tipoCert'))
         tipo_id = tipos.get(nombre.lower())
@@ -90,8 +98,12 @@ def resolver_reservados(filas):
         error = None
         if not MEMO_RE.match(numero) or MEMO_RE.match(numero).group(1) != prefijo:
             error = f'Número de memo inválido: {numero or "vacío"} (use {prefijo}-AAAA-NNNN).'
-        elif num is None or num < 1:
-            error = 'Número de folio inválido.'
+        elif inicial is None or final is None or inicial < 1 or final < 1:
+            error = 'Folio inicial o final inválido.'
+        elif final < inicial:
+            error = 'El folio final debe ser mayor o igual al inicial.'
+        elif final - inicial + 1 > MAX_FOLIOS_POR_ARCHIVO:
+            error = f'El rango supera el máximo de {MAX_FOLIOS_POR_ARCHIVO} folios.'
         elif anio is None or not 2000 <= anio <= 2100:
             error = 'Año fuera de rango (2000-2100).'
         elif tipo_id is None:
@@ -117,41 +129,67 @@ def resolver_reservados(filas):
             error = f'El memo {numero} es de {existentes[numero].centro.name}.'
         elif centro_en_archivo.setdefault(numero, centro.id) != centro.id:
             error = f'El memo {numero} trae otro centro en una fila anterior: un memo es para un solo centro.'
+        if inicial is not None and final is not None and final != inicial:
+            rango = f'{inicial}–{final}'
+        else:
+            rango = str(inicial if inicial is not None else '?')
         preview.append({
             'n': n, 'memo': numero or None,
-            'etiqueta': f'Folio {num if num is not None else "?"} - {nombre or "?"} {anio or ""}',
+            'etiqueta': f'{rango} - {nombre or "?"} {anio or ""}',
             'fecha': fecha, 'centro': texto_centro or None,
             'centro_id': centro.id if centro else None,
             'elaborado': _texto(row.get(COLUMNA_USUARIO)) or None, 'error': error,
         })
         if error is None:
-            pendientes.append((len(preview) - 1, num, anio, tipo_id))
+            pendientes.append((preview[-1], inicial, final, anio, tipo_id))
 
-    if pendientes:
-        encontrados = Folio.query.filter(
-            Folio.anioCert.in_({p[2] for p in pendientes}),
-            Folio.tipoCert_id.in_({p[3] for p in pendientes}),
-            Folio.folio.in_({p[1] for p in pendientes}),
-        ).all()
-        mapa = {(f.anioCert, f.tipoCert_id, f.folio): f for f in encontrados}
-        vistos = set()
-        for idx, num, anio, tipo_id in pendientes:
-            p = preview[idx]
-            folio = mapa.get((anio, tipo_id, num))
-            if folio is None:
-                p['error'] = 'El folio no existe.'
-                continue
-            if folio.id in vistos:
-                p['error'] = 'Folio repetido en el archivo.'
-                continue
-            vistos.add(folio.id)
-            p['error'] = motivo_no_reservable(folio, p['memo'])
-            if p['error'] is None:
-                p['id'] = folio.id
+    # Una consulta por (tipo, año), acotada al menor/mayor folio pedido.
+    limites = {}
+    for _, inicial, final, anio, tipo_id in pendientes:
+        bajo, alto = limites.get((tipo_id, anio), (inicial, final))
+        limites[(tipo_id, anio)] = (min(bajo, inicial), max(alto, final))
+    mapa = {}
+    for (tipo_id, anio), (bajo, alto) in limites.items():
+        for f in Folio.query.filter(Folio.tipoCert_id == tipo_id, Folio.anioCert == anio,
+                                    Folio.folio.between(bajo, alto)):
+            mapa[(tipo_id, anio, f.folio)] = f
 
-    payload = [{'id': p['id'], 'memo': p['memo'], 'fecha': p['fecha'].isoformat(),
+    tomados = {}  # folio.id → fila que lo reservó
+    total = 0
+    for p, inicial, final, anio, tipo_id in pendientes:
+        pedidos = range(inicial, final + 1)
+        folios = [mapa.get((tipo_id, anio, num)) for num in pedidos]
+        faltan = [num for num, f in zip(pedidos, folios) if f is None]
+        folios = [f for f in folios if f is not None]
+        repetidos = [f for f in folios if f.id in tomados]
+        no_aptos = {}
+        for f in folios:
+            motivo = motivo_no_reservable(f, p['memo'])
+            if motivo:
+                no_aptos.setdefault(motivo, []).append(f.folio)
+        vacios = [f.folio for f in folios if f.estado == 'devuelto_vacio']
+        if faltan:
+            p['error'] = f'No existen los folios: {_numeros(faltan)}.'
+        elif repetidos:
+            p['error'] = (f'Folios repetidos en el archivo (fila {tomados[repetidos[0].id]}): '
+                          f'{_numeros(f.folio for f in repetidos)}.')
+        elif no_aptos:
+            p['error'] = ' '.join(f'{motivo[:-1]}: {_numeros(nums)}.'
+                                  for motivo, nums in no_aptos.items())
+        elif vacios and len(vacios) < len(folios):
+            p['error'] = (f'El rango mezcla devueltos en blanco ({_numeros(vacios)}) con '
+                          'disponibles: póngalos en una fila aparte.')
+        elif total + len(folios) > MAX_FOLIOS_POR_ARCHIVO:
+            p['error'] = f'El archivo supera el máximo de {MAX_FOLIOS_POR_ARCHIVO} folios.'
+        if p['error'] is None:
+            total += len(folios)
+            for f in folios:
+                tomados[f.id] = p['n']
+            p['ids'] = [f.id for f in folios]
+
+    payload = [{'id': fid, 'memo': p['memo'], 'fecha': p['fecha'].isoformat(),
                 'centroId': p['centro_id'], 'elaboradoPor': p['elaborado']}
-               for p in preview if 'id' in p]
+               for p in preview for fid in p.get('ids', ())]
     return preview, payload
 
 

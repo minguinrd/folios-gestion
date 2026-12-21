@@ -39,8 +39,10 @@ def _xlsx(filas):
     return bio
 
 
-def _fila(memo, folio, centro, anio=2027, tipo='DEFUNCIONES', estado='reservado'):
-    return [memo, folio, tipo, anio, FECHA, centro.name, estado, 'bioest']
+def _fila(memo, folio, centro, anio=2027, tipo='DEFUNCIONES', estado='reservado', hasta=None):
+    """Una fila = un rango; sin `hasta`, el rango de un solo folio."""
+    return [memo, tipo, anio, folio, folio if hasta is None else hasta, FECHA, centro.name,
+            estado, 'bioest']
 
 
 def _importar(client, filas):
@@ -107,8 +109,8 @@ def test_importar_reserva_los_validos_e_informa_rechazados(admin_client, tipo, c
         _fila('DPSS-2027-1', 5002, centro),                  # número inválido
         _fila('DPSS1-2026-0001', 5002, otro_centro),        # memo con dos centros
     ])
-    for motivo in ('Folio repetido en el archivo', 'El folio no está disponible',
-                   'marcado como nulo', 'El folio no existe', 'solo trae reservados',
+    for motivo in ('Folios repetidos en el archivo (fila 1): 5001', 'El folio no está disponible',
+                   'marcado como nulo', 'No existen los folios: 5005', 'solo trae reservados',
                    'Número de memo inválido', 'un memo es para un solo centro'):
         assert motivo in html, motivo
 
@@ -117,6 +119,31 @@ def test_importar_reserva_los_validos_e_informa_rechazados(admin_client, tipo, c
     reservados = Folio.query.filter_by(estado='reservado').all()
     assert sorted(f.folio for f in reservados) == [5001, 5002]
     assert {f.memoId for f in reservados} == {memo.id}
+
+
+def test_importar_por_rangos_es_todo_o_nada_por_fila(admin_client, tipo, centro):
+    for n in range(6001, 6011):
+        make_folio(tipo, anio=2027, numero=n)
+    make_folio(tipo, anio=2027, numero=6013, estado='entregado')
+    for n in (6020, 6021):
+        make_folio(tipo, anio=2027, numero=n, estado='devuelto_vacio')
+    make_folio(tipo, anio=2027, numero=6022)
+    db.session.commit()
+
+    html = _importar(admin_client, [
+        _fila('DPSS1-2026-0001', 6001, centro, hasta=6008),   # válida: 8 folios
+        _fila('DPSS1-2026-0001', 6009, centro, hasta=6013),   # 6011–6012 no existen, 6013 entregado
+        _fila('DPSS1-2026-0001', 6008, centro, hasta=6010),   # 6008 ya en la fila 1
+        _fila('DPSS1-2026-0001', 6020, centro, hasta=6022),   # mezcla vacíos con disponible
+        _fila('DPSS1-2026-0001', 6020, centro, hasta=6021),   # solo vacíos: válida
+        _fila('DPSS1-2026-0001', 6010, centro, hasta=6009),   # al revés
+    ])
+    assert 'No existen los folios: 6011, 6012' in html
+    assert 'Folios repetidos en el archivo (fila 1): 6008' in html
+    assert 'mezcla devueltos en blanco (6020, 6021) con disponibles' in html
+    assert 'El folio final debe ser mayor o igual al inicial' in html
+    reservados = sorted(f.folio for f in Folio.query.filter_by(estado='reservado'))
+    assert reservados == [*range(6001, 6009), 6020, 6021]   # la fila 2 no reservó 6009–6010
 
 
 def test_importar_rechaza_otro_memo_y_memo_anulado(admin_client, admin, tipo, centro):

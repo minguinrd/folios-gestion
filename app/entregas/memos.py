@@ -254,7 +254,7 @@ def memo_anular(id):
 @permiso_requerido('memos.importar')
 def memos_plantilla():
     centro = Centro.query.filter_by(activo=True).order_by(Centro.name).first()
-    ejemplo = [f'DPSS1-{date.today().year}-0001', 1000, 'DEFUNCIONES', date.today().year,
+    ejemplo = [f'DPSS1-{date.today().year}-0001', 'DEFUNCIONES', date.today().year, 1000, 1049,
                date.today().strftime('%d/%m/%Y'),
                centro.name if centro else 'Nombre del centro', 'reservado',
                current_user.username]
