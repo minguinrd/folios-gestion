@@ -36,8 +36,8 @@
         <span>Santiago, {{ memo.fecha.day }} de {{ meses[memo.fecha.month - 1] }} {{ memo.fecha.year }}</span>
     </div>
     <h1>MEMORÁNDUM DE ENTREGA</h1>
-    <p><strong>Al centro de salud:</strong> {{ memo.centro.name }}<br>
-       <strong>Asunto:</strong> Entrega de Certificados en Blanco – Año: {{ renglones|map(attribute='anio')|unique|sort|join(', ') or memo.anio }}</p>
+    <p><strong>Asunto:</strong> Entrega de Certificados en Blanco – Año: {{ renglones|map(attribute='anio')|unique|sort|join(', ') or memo.anio }}<br>
+       <strong>Al centro de salud:</strong> {{ memo.centro.name }}</p>
     <p>Por medio de la presente se hace constar la preparación y entrega formal del paquete de
        certificados en blanco correspondiente al centro de salud antes indicado, conforme a las
        Instrucciones para control y entrega de los Nacidos Vivos y Defunciones a los Centros de
