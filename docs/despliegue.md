@@ -339,6 +339,15 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.25.0 a 1.26.0:** **con migraciones** `0021_encabezados`, `0022_memos`,
+`0023_memo_prefijo` y `0024_entrega_memo` (se aplican solas al arrancar; dump SQL
+antes, §7). `0021` crea los encabezados `entregas`/`devoluciones` y agrupa los
+registros existentes por centro+fecha+responsable; `0022`–`0024` agregan `memos`,
+el estado `reservado`, `marca_config.memo_prefijo` (default `DPSS1`) y
+`entregas.memoId`. Desde 2027 la entrega es solo por memorándum y se quitó la
+importación de entregas (permiso `entregas.importar`). Anular entrega/devolución
+completa (`entregas.anular`/`devoluciones.anular`, default admin) y conduce en PDF.
+
 **De 1.24.0 a 1.25.0:** sin migración (`pull` + `up -d`). Centros gana
 «Importar objetivos» (`/centros/objetivos/importar`, permiso `centros.gestionar`):
 xlsx `centro, tipo, cantidad` con plantilla prellenada. Recepción pasa a llamarse
