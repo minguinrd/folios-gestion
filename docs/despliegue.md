@@ -339,6 +339,10 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.26.1 a 1.26.2:** sin migración (`pull` + `up -d`). La importación de reservados
+(`/entregas/memos/importar`) pasa a una fila por rango (`folioInicial`/`folioFinal`, todo o nada
+por fila); los archivos con la columna `folio` se rechazan por encabezados.
+
 **De 1.26.0 a 1.26.1:** sin migración (`pull` + `up -d`). Memorándums numerados
 desde 2027 (`anio_numeracion()`); los folios `devuelto_vacio` salen de la secuencia de
 renglones y solo se entregan en un renglón de puros vacíos.
