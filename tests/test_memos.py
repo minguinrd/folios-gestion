@@ -101,13 +101,14 @@ def test_importar_reserva_los_validos_e_informa_rechazados(admin_client, tipo, c
     html = _importar(admin_client, [
         _fila('DPSS1-2026-0001', 5001, centro),
         _fila('DPSS1-2026-0001', 5002, centro),
-        _fila('DPSS1-2026-0001', 5001, centro),             # repetido
-        _fila('DPSS1-2026-0001', 5003, centro),             # no disponible
-        _fila('DPSS1-2026-0001', 5004, centro),             # nulo
-        _fila('DPSS1-2026-0001', 5005, centro),             # no existe
+        _fila('DPSS1-2026-0003', 5001, centro),             # repetido
+        _fila('DPSS1-2026-0004', 5003, centro),             # no disponible
+        _fila('DPSS1-2026-0005', 5004, centro),             # nulo
+        _fila('DPSS1-2026-0006', 5005, centro),             # no existe
         _fila('DPSS1-2026-0002', 5001, otro_centro, estado='entregado'),  # estado
         _fila('DPSS-2027-1', 5002, centro),                  # número inválido
-        _fila('DPSS1-2026-0001', 5002, otro_centro),        # memo con dos centros
+        _fila('DPSS1-2026-0007', 5002, centro),
+        _fila('DPSS1-2026-0007', 5002, otro_centro),        # memo con dos centros
     ])
     for motivo in ('Folios repetidos en el archivo (fila 1): 5001', 'El folio no está disponible',
                    'marcado como nulo', 'No existen los folios: 5005', 'solo trae reservados',
@@ -132,11 +133,11 @@ def test_importar_por_rangos_es_todo_o_nada_por_fila(admin_client, tipo, centro)
 
     html = _importar(admin_client, [
         _fila('DPSS1-2026-0001', 6001, centro, hasta=6008),   # válida: 8 folios
-        _fila('DPSS1-2026-0001', 6009, centro, hasta=6013),   # 6011–6012 no existen, 6013 entregado
-        _fila('DPSS1-2026-0001', 6008, centro, hasta=6010),   # 6008 ya en la fila 1
-        _fila('DPSS1-2026-0001', 6020, centro, hasta=6022),   # mezcla vacíos con disponible
+        _fila('DPSS1-2026-0002', 6009, centro, hasta=6013),   # 6011–6012 no existen, 6013 entregado
+        _fila('DPSS1-2026-0003', 6008, centro, hasta=6010),   # 6008 ya en la fila 1
+        _fila('DPSS1-2026-0004', 6020, centro, hasta=6022),   # mezcla vacíos con disponible
         _fila('DPSS1-2026-0001', 6020, centro, hasta=6021),   # solo vacíos: válida
-        _fila('DPSS1-2026-0001', 6010, centro, hasta=6009),   # al revés
+        _fila('DPSS1-2026-0005', 6010, centro, hasta=6009),   # al revés
     ])
     assert 'No existen los folios: 6011, 6012' in html
     assert 'Folios repetidos en el archivo (fila 1): 6008' in html
@@ -144,6 +145,34 @@ def test_importar_por_rangos_es_todo_o_nada_por_fila(admin_client, tipo, centro)
     assert 'El folio final debe ser mayor o igual al inicial' in html
     reservados = sorted(f.folio for f in Folio.query.filter_by(estado='reservado'))
     assert reservados == [*range(6001, 6009), 6020, 6021]   # la fila 2 no reservó 6009–6010
+
+
+def test_importar_un_memo_es_todo_o_nada_y_de_una_sola_fecha(admin_client, admin, tipo, centro):
+    for n in (7001, 7002, 7003, 7010, 7011, 7020):
+        make_folio(tipo, anio=2027, numero=n)
+    make_folio(tipo, anio=2027, numero=7004, estado='entregado')
+    _reservar(tipo, centro, numero='DPSS1-2027-0009', numeros=(7030,), user=admin)  # fecha 15/12/2026
+    db.session.commit()
+    otra_fecha = _fila('DPSS1-2027-0006', 7011, centro)
+    otra_fecha[5] = '20/12/2026'
+    tarde = _fila('DPSS1-2027-0009', 7020, centro)
+    tarde[5] = '16/12/2026'
+    html = _importar(admin_client, [
+        _fila('DPSS1-2027-0005', 7001, centro, hasta=7002),   # mismo memo: válidas
+        _fila('DPSS1-2027-0005', 7003, centro),
+        _fila('DPSS1-2027-0006', 7010, centro),               # válida, pero su memo falla
+        _fila('DPSS1-2027-0006', 7004, centro),               # entregado
+        otra_fecha,                                           # otra fecha en el mismo memo
+        tarde,                                                # memo existente con otra fecha
+    ])
+    assert 'El memo DPSS1-2027-0006 tiene filas con error: no se importa ninguna de sus filas' in html
+    assert 'trae otra fecha (15/12/2026) en una fila anterior' in html
+    assert 'El memo DPSS1-2027-0009 ya existe con fecha 15/12/2026' in html
+    memo = Memo.query.filter_by(numero='DPSS1-2027-0005').one()
+    assert sorted(f.folio for f in Folio.query.filter_by(memoId=memo.id)) == [7001, 7002, 7003]
+    assert Memo.query.filter_by(numero='DPSS1-2027-0006').count() == 0
+    assert Folio.query.filter_by(folio=7010).one().estado == 'disponible'
+    assert Folio.query.filter_by(folio=7020).one().estado == 'disponible'
 
 
 def test_importar_rechaza_otro_memo_y_memo_anulado(admin_client, admin, tipo, centro):

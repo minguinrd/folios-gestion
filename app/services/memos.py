@@ -75,7 +75,9 @@ def resolver_reservados(filas):
     si algún folio del rango no existe, no está disponible, ya está en otro
     memo o viene en otra fila, y si mezcla devueltos en blanco con disponibles
     (un devuelto en blanco se reserva solo en una fila de puros devueltos en
-    blanco). Un memo es para UN solo centro (también dentro del archivo).
+    blanco). Varias filas con el mismo número son UN memo: un solo centro, una
+    sola fecha (también contra un memo ya existente) y todo o nada — si una de
+    sus filas falla, no se importa ninguna.
     """
     tipos, centros = mapas_importacion()
     prefijo = prefijo_memo()
@@ -85,6 +87,7 @@ def resolver_reservados(filas):
 
     preview, pendientes = [], []
     centro_en_archivo = {}  # memo → centro_id de su primera fila válida
+    fecha_en_archivo = {}   # memo → fecha de su primera fila válida
     for n, row in enumerate(filas, 1):
         numero = _texto(row.get('memo')).upper()
         inicial, final = a_entero(row.get('folioInicial')), a_entero(row.get('folioFinal'))
@@ -129,6 +132,12 @@ def resolver_reservados(filas):
             error = f'El memo {numero} es de {existentes[numero].centro.name}.'
         elif centro_en_archivo.setdefault(numero, centro.id) != centro.id:
             error = f'El memo {numero} trae otro centro en una fila anterior: un memo es para un solo centro.'
+        elif numero in existentes and existentes[numero].fecha != fecha:
+            error = (f'El memo {numero} ya existe con fecha '
+                     f'{existentes[numero].fecha.strftime("%d/%m/%Y")}: un memo tiene una sola fecha.')
+        elif fecha_en_archivo.setdefault(numero, fecha) != fecha:
+            error = (f'El memo {numero} trae otra fecha ({fecha_en_archivo[numero].strftime("%d/%m/%Y")}) '
+                     'en una fila anterior: un memo tiene una sola fecha.')
         if inicial is not None and final is not None and final != inicial:
             rango = f'{inicial}–{final}'
         else:
@@ -186,6 +195,13 @@ def resolver_reservados(filas):
             for f in folios:
                 tomados[f.id] = p['n']
             p['ids'] = [f.id for f in folios]
+
+    # Un memo es todo o nada: una fila con error deja fuera todas las suyas.
+    con_error = {p['memo'] for p in preview if p['error'] and p['memo']}
+    for p in preview:
+        if p['error'] is None and p['memo'] in con_error:
+            p['error'] = f'El memo {p["memo"]} tiene filas con error: no se importa ninguna de sus filas.'
+            p.pop('ids', None)
 
     payload = [{'id': fid, 'memo': p['memo'], 'fecha': p['fecha'].isoformat(),
                 'centroId': p['centro_id'], 'elaboradoPor': p['elaborado']}

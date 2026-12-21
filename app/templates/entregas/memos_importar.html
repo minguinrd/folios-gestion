@@ -35,6 +35,9 @@
                     <strong>entera</strong> si algún folio del rango no existe, no está disponible
                     o ya está en otro memo, si el memo es de otro centro o está anulado, o si
                     mezcla devueltos en blanco con disponibles (esos van en una fila aparte).
+                    Las filas con el mismo número de memo forman <strong>un solo</strong> memorándum:
+                    deben traer el mismo centro y la misma fecha, y si una de ellas tiene error no se
+                    importa ninguna fila de ese memo.
                 </p>
                 <form method="POST" enctype="multipart/form-data" data-loading>
                     {{ form.hidden_tag() }}
