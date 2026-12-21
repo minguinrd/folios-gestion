@@ -19,7 +19,7 @@ from app.models.devolucion_vacia import DevolucionVacia
 from app.models.entrega import Entrega
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
-from app.models.memo import MEMO_RE, Memo, prefijo_memo
+from app.models.memo import ANIO_CON_MEMO, MEMO_RE, Memo, prefijo_memo
 from app.services import movimientos as mov
 from app.services.import_excel import COLUMNA_USUARIO, MAX_FOLIOS_POR_ARCHIVO, a_entero, a_fecha
 from app.services.movimientos import rangos
@@ -236,6 +236,12 @@ def reservar(grupos, *, actor, log_audit):
 
 # ------------------------------------------------------------- crear en la app
 
+def anio_numeracion():
+    """Año con el que se numera un memo nuevo: el en curso, pero nunca antes
+    de ANIO_CON_MEMO (la medida empieza ahí: la serie arranca en PREFIJO-2027-0001)."""
+    return max(date.today().year, ANIO_CON_MEMO)
+
+
 def siguiente_numero(anio):
     """(número, secuencia) del próximo memo del año: la mayor secuencia ya
     registrada (creada aquí o importada de Bioestadística, anuladas incluidas)
@@ -247,7 +253,7 @@ def siguiente_numero(anio):
 
 
 def crear(*, centro_id, fecha, folio_ids, actor, log_audit):
-    """Hace un memo en la app: numera (siguiente_numero del año en curso) y
+    """Hace un memo en la app: numera (siguiente_numero de anio_numeracion()) y
     reserva los folios para el centro. Todo o nada: si algún folio ya no se
     puede reservar, no crea nada y lo dice. No hace commit; un número
     duplicado por una creación simultánea sale como IntegrityError al flush."""
@@ -266,7 +272,7 @@ def crear(*, centro_id, fecha, folio_ids, actor, log_audit):
         raise ErrorMemo(f'{n} {plural(n, "folio ya no está disponible", "folios ya no están disponibles")} '
                         f'({", ".join(map(str, no_aptos[:10]))}{" …" if n > 10 else ""}). '
                         'Refresque la página.')
-    anio = date.today().year
+    anio = anio_numeracion()
     numero, secuencia = siguiente_numero(anio)
     memo = Memo(numero=numero, anio=anio, secuencia=secuencia, fecha=fecha, centroId=centro.id,
                 elaboradoPor=actor.username, userId=actor.id)

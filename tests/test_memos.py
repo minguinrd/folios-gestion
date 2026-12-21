@@ -298,7 +298,7 @@ def _form_nuevo(client, centro, folios, fecha='19/12/2026'):
 
 
 def test_crear_numera_tras_el_ultimo_del_anio(app, admin, tipo, centro):
-    anio = date.today().year
+    anio = svc.anio_numeracion()
     db.session.add(Memo(numero=f'DPSS1-{anio}-0041', anio=anio, secuencia=41, fecha=date.today(),
                         centroId=centro.id, userId=admin.id, anulado=True))
     db.session.add(Memo(numero=f'DPSS1-{anio - 1}-0099', anio=anio - 1, secuencia=99,
@@ -320,7 +320,20 @@ def test_crear_usa_el_prefijo_de_la_marca(app, admin, tipo, centro):
     db.session.commit()
     memo = svc.crear(centro_id=centro.id, fecha=date.today(), folio_ids=[f.id],
                      actor=admin, log_audit=_sin_audit)
-    assert memo.numero == f'DPSSI-{date.today().year}-0001'
+    assert memo.numero == f'DPSSI-{svc.anio_numeracion()}-0001'
+
+
+def test_numeracion_empieza_en_2027(app, admin, tipo, centro, monkeypatch):
+    class Hoy(date):
+        @classmethod
+        def today(cls):
+            return date(2026, 12, 21)
+    monkeypatch.setattr(svc, 'date', Hoy)
+    f = make_folio(tipo, anio=2027, numero=8001)
+    db.session.commit()
+    memo = svc.crear(centro_id=centro.id, fecha=date(2026, 12, 21), folio_ids=[f.id],
+                     actor=admin, log_audit=_sin_audit)
+    assert (memo.numero, memo.anio) == ('DPSS1-2027-0001', 2027)
 
 
 def test_crear_es_todo_o_nada(app, admin, tipo, centro):
@@ -338,13 +351,13 @@ def test_operador_crea_memo_desde_la_pagina(auth_client, tipo, centro):
     folios = [make_folio(tipo, anio=2027, numero=n) for n in (8001, 8002, 8003)]
     db.session.commit()
     pagina = auth_client.get('/entregas/memos/nuevo').get_data(as_text=True)
-    assert f'DPSS1-{date.today().year}-0001' in pagina      # número que tomará
+    assert f'DPSS1-{svc.anio_numeracion()}-0001' in pagina      # número que tomará
     reservables = auth_client.get(
         f'/entregas/memos/api/reservables?tipo={tipo.id}&anio=2027').get_json()
     assert [r['folio'] for r in reservables] == [8001, 8002, 8003]
 
     html = _form_nuevo(auth_client, centro, folios[:2]).get_data(as_text=True)
-    assert f'Memorándum DPSS1-{date.today().year}-0001 creado: 2 folios reservados' in html
+    assert f'Memorándum DPSS1-{svc.anio_numeracion()}-0001 creado: 2 folios reservados' in html
     memo = Memo.query.one()
     assert memo.fecha == date(2026, 12, 19) and memo.centroId == centro.id
     assert [f.estado for f in folios] == ['reservado', 'reservado', 'disponible']

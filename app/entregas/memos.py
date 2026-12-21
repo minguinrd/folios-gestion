@@ -101,7 +101,7 @@ def memo_nuevo():
                   'success')
             return redirect(url_for('entregas.memo_detalle', id=memo.id))
     tipos = TipoCertificado.query.filter_by(activo=True).order_by(TipoCertificado.name).all()
-    proximo, _ = svc.siguiente_numero(date.today().year)
+    proximo, _ = svc.siguiente_numero(svc.anio_numeracion())
     return render_template('entregas/memo_nuevo.html', form=form, tipos=tipos,
                            anios=anios_con_folios(), anio_defecto=date.today().year,
                            proximo=proximo)

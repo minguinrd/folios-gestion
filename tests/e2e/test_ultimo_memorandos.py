@@ -45,7 +45,7 @@ def _captura_si_falla(request, pagina):
 
 
 def test_hacer_memo_pdf_y_entregarlo(pagina, base_url):
-    anio = __import__('datetime').date.today().year
+    anio = max(__import__('datetime').date.today().year, 2027)  # la numeración empieza en 2027
     pagina.goto(f'{base_url}/entregas/')
     pagina.click('#sidebar-wrapper a:has-text("Memorándums")')  # ítem propio del menú
     pagina.click('text=Nuevo memorándum')
