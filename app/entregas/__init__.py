@@ -37,8 +37,7 @@ def index():
     anio = anio_solicitado()
     pagination, cantidades = mov.pagina_encabezados(
         EntregaFolio, busqueda=busqueda, centro_id=centro_id, anio=anio,
-        desde=desde, hasta=hasta, page=request.args.get('page', 1, type=int),
-        anio_del_folio=True)  # el año del folio, no el de la entrega
+        desde=desde, hasta=hasta, page=request.args.get('page', 1, type=int))
     centros = Centro.query.filter_by(activo=True).order_by(Centro.name).all()
     return render_template('entregas/index.html', entregas=pagination.items,
                            cantidades=cantidades,
