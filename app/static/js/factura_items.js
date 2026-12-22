@@ -37,6 +37,7 @@
         let resumen = { filas: [], porTipo: {}, total: 0, ids: [], lineas: [], valido: false };
         let corrida = 0;
         let espera = null;
+        let ultimos = new Map();  // renglón (tbody) → último resultado de validar
 
         const filasEl = () => Array.from(tabla.querySelectorAll('tbody[data-fila]'));
         const campo = (el, nombre) => el.querySelector('[data-campo="' + nombre + '"]');
@@ -108,6 +109,7 @@
             const usados = new Map();
             const anteriores = [];
             const resultados = [];
+            const vistos = new Map();
             for (const fila of filas) {
                 let r;
                 if (!habilitada) {
@@ -131,11 +133,17 @@
                 if (r.cantidad === undefined) {
                     r.cantidad = r.ok ? fila.hasta - fila.desde + 1 : 0;
                 }
+                if (r.ok && fila.el.dataset.dividido) {
+                    r.mensaje += '\nSe dividió en ' + fila.el.dataset.dividido
+                        + ' renglones: el rango tenía folios no disponibles.';
+                }
+                vistos.set(fila.el, r);
                 (r.ids || []).forEach(function (id) { if (!usados.has(id)) usados.set(id, fila.n); });
                 anteriores.push(fila);
                 resultados.push({ fila: fila, r: r });
                 pintar(fila, r);
             }
+            ultimos = vistos;
             const porTipo = {};
             let total = 0;
             const lineas = [];
@@ -163,7 +171,7 @@
             espera = setTimeout(revalidarTodo, 250);
         }
 
-        function agregar(valores) {
+        function agregar(valores, despues) {
             if (filasEl().length >= maxFilas) return null;
             const nueva = plantilla.content.firstElementChild.cloneNode(true);
             nueva.querySelectorAll('[name]').forEach(function (c) {
@@ -177,10 +185,42 @@
             if (valores.anio || base.anio) campo(nueva, 'anio').value = String(valores.anio || base.anio);
             if (valores.desde != null) campo(nueva, 'desde').value = valores.desde;
             if (valores.hasta != null) campo(nueva, 'hasta').value = valores.hasta;
-            pie.before(nueva);
+            if (despues) despues.after(nueva); else pie.before(nueva);
             reindexar();
             programar();
             return nueva;
+        }
+
+        // Un renglón es siempre un tramo continuo: si el validador encontró
+        // huecos (folios no disponibles, ya en otro renglón, devueltos vacíos
+        // mezclados), el renglón se reemplaza por uno por tramo, en su lugar.
+        // Corre al salir del renglón y tras «Usar sugerido» o la propuesta de
+        // «Desde», nunca mientras se escribe. Sin espacio para los renglones (maxFilas) queda como está
+        // y el mensaje lista los tramos. `el` ausente: todos los renglones.
+        async function dividir(el) {
+            // La página puede estar calculando «Hasta» desde «Cantidad».
+            if (el && el.calculoPendiente) await el.calculoPendiente;
+            clearTimeout(espera);
+            await revalidarTodo();
+            let cambio = false;
+            (el ? [el] : filasEl()).forEach(function (fila) {
+                const r = ultimos.get(fila);
+                if (!r || !r.ok || !r.tramos || r.tramos.length < 2) return;
+                if (filasEl().length + r.tramos.length - 1 > maxFilas) return;
+                const datos = leer(fila, 0);
+                campo(fila, 'desde').value = r.tramos[0][0];
+                campo(fila, 'hasta').value = r.tramos[0][1];
+                fila.dataset.dividido = r.tramos.length;
+                let ref = fila;
+                r.tramos.slice(1).forEach(function (t) {
+                    ref = agregar({tipo: datos.tipo, anio: datos.anio, desde: t[0], hasta: t[1]}, ref);
+                });
+                cambio = true;
+            });
+            if (cambio) {
+                clearTimeout(espera);
+                await revalidarTodo();
+            }
         }
 
         function quitar(el) {
@@ -212,8 +252,20 @@
             programar();
         }
 
-        tabla.addEventListener('input', programar);
+        tabla.addEventListener('input', function (e) {
+            // Editar el rango a mano borra la nota «Se dividió…» de ese renglón.
+            if (e.target.matches('[data-campo=desde], [data-campo=hasta]')) {
+                delete e.target.closest('tbody[data-fila]').dataset.dividido;
+            }
+            programar();
+        });
         tabla.addEventListener('change', programar);
+        // Se divide al SALIR del renglón (no de cada campo): mientras el foco
+        // pasa de Desde a Hasta el rango todavía está a medio escribir.
+        tabla.addEventListener('focusout', function (e) {
+            const fila = e.target.closest('tbody[data-fila]');
+            if (fila && !(e.relatedTarget && fila.contains(e.relatedTarget))) dividir(fila);
+        });
         tabla.addEventListener('click', function (e) {
             const boton = e.target.closest('[data-quitar-fila]');
             if (boton) quitar(boton.closest('tbody[data-fila]'));
@@ -228,7 +280,7 @@
         });
 
         const api = {
-            agregar: agregar, quitar: quitar, vaciar: vaciar, habilitar: habilitar,
+            agregar: agregar, quitar: quitar, vaciar: vaciar, habilitar: habilitar, dividir: dividir,
             revalidarTodo: revalidarTodo, filas: function () { return filasEl().map(leer); },
             resumen: function () { return resumen; },
         };
@@ -301,6 +353,7 @@
                     + ' en el rango' + (detalle ? ' (' + detalle + ')' : '') + '.'};
             }
             return {ok: true, cantidad: propios.length, ids: propios.map(function (i) { return i.id; }),
+                    tramos: tramosDe(propios.map(function (i) { return i.folio; })),
                     mensaje: [partes.join('; ')].concat(lineas).join('\n')};
         }
         return {validar: validar, itemDe: function (id) { return porId.get(id); }};

@@ -242,9 +242,26 @@ def test_entrega_cantidad_calcula_hasta(pagina, base_url):
     fila.locator('[data-campo=cantidad]').fill('28')
     expect(fila.locator('[data-campo=hasta]')).to_have_value('1058')
     expect(fila.locator('[data-campo=mensaje]')).to_have_text('28 de 29 disponibles; no: 1040')
-    # Cantidad va antes de Desde: cambiar Desde recalcula Hasta con la misma cantidad.
+    # Al salir del renglón se divide en tramos continuos (1040 es nulo).
+    fila.locator('[data-campo=cantidad]').evaluate('e => e.blur()')
+    fila2 = pagina.locator('#factura-items tbody[data-fila]').nth(1)
+    expect(fila.locator('[data-campo=hasta]')).to_have_value('1039')
+    expect(fila.locator('[data-campo=mensaje]')).to_contain_text('Se dividió en 2 renglones')
+    expect(fila2.locator('[data-campo=desde]')).to_have_value('1041')
+    expect(fila2.locator('[data-campo=hasta]')).to_have_value('1058')
+    expect(pagina.locator('#factura-pie [data-total]')).to_have_text('28')
+    # Cantidad va antes de Desde: cambiar Desde recalcula Hasta con la cantidad del renglón (10).
     fila.locator('[data-campo=desde]').fill('1100')
-    expect(fila.locator('[data-campo=hasta]')).to_have_value('1127')
+    expect(fila.locator('[data-campo=hasta]')).to_have_value('1109')
+    # Un rango escrito a mano que cruza el nulo también se divide al salir del renglón.
+    fila2.locator('[data-campo=desde]').fill('1035')
+    fila2.locator('[data-campo=hasta]').fill('1045')
+    fila2.locator('[data-campo=hasta]').evaluate('e => e.blur()')
+    expect(pagina.locator('#factura-items tbody[data-fila]')).to_have_count(3)
+    expect(fila2.locator('[data-campo=hasta]')).to_have_value('1039')
+    fila3 = pagina.locator('#factura-items tbody[data-fila]').nth(2)
+    expect(fila3.locator('[data-campo=desde]')).to_have_value('1041')
+    expect(fila3.locator('[data-campo=hasta]')).to_have_value('1045')
     encabezados = [t.strip() for t in pagina.locator('#factura-items thead th').all_text_contents()]
     assert encabezados.index('Cantidad') < encabezados.index('Desde'), encabezados
 
@@ -255,12 +272,18 @@ def test_entrega_sugerido_rango_y_guardado(pagina, base_url):
     expect(pagina.locator('#panel-sugeridos')).to_be_visible()
     assert 'Defunciones: sugerido 28' in pagina.locator('#lista-sugeridos').inner_text()
 
-    # «Usar sugerido» arma un renglón por tipo desde el siguiente disponible (1040 es nulo).
+    # «Usar sugerido» toma 28 desde el siguiente disponible, un renglón por
+    # tramo continuo: 1040 es nulo.
     pagina.click('#usar-sugerido')
     fila = pagina.locator('#factura-items tbody[data-fila]').nth(0)
     expect(fila.locator('[data-campo=desde]')).to_have_value('1030')
-    expect(fila.locator('[data-campo=hasta]')).to_have_value('1058')
-    expect(fila.locator('[data-campo=cantidad]')).to_have_value('28')
+    expect(fila.locator('[data-campo=hasta]')).to_have_value('1039')
+    expect(fila.locator('[data-campo=cantidad]')).to_have_value('10')
+    partida = pagina.locator('#factura-items tbody[data-fila]').nth(1)
+    expect(partida.locator('[data-campo=desde]')).to_have_value('1041')
+    expect(partida.locator('[data-campo=hasta]')).to_have_value('1058')
+    expect(pagina.locator('#factura-pie [data-total]')).to_have_text('28')
+    partida.locator('[data-quitar-fila]').click()
 
     fila.locator('[data-campo=desde]').fill('1100')
     fila.locator('[data-campo=hasta]').fill('1109')

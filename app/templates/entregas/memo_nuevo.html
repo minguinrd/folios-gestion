@@ -167,7 +167,10 @@
                 hasta.value = libre.folio + (fila.hasta - fila.desde);
             }
             desde.value = libre.folio;
+            // input: recalcula «Hasta» si ya hay «Cantidad» (deja calculoPendiente,
+            // que dividir espera); el rango propuesto puede cruzar huecos.
             desde.dispatchEvent(new Event('input', {bubbles: true}));
+            tabla.dividir(el);
         });
 
         // «Cantidad» calcula «Hasta»: el N-ésimo disponible desde «Desde» (salta
@@ -175,9 +178,7 @@
         // al último y el renglón dice cuántos hay. Cantidad va antes de Desde:
         // cambiar Desde también recalcula Hasta.
         let porCantidad = 0;
-        document.querySelector('#factura-items').addEventListener('input', async function (e) {
-            if (!e.target.matches('[data-campo=cantidad], [data-campo=desde]')) return;
-            const el = e.target.closest('tbody[data-fila]');
+        async function calcularHasta(el) {
             const n = parseInt(el.querySelector('[data-campo=cantidad]').value, 10);
             const filas = tabla.filas();
             const fila = filas.find(function (f) { return f.el === el; });
@@ -189,7 +190,15 @@
             if (yo !== porCantidad || !libres.length) return;
             const hasta = el.querySelector('[data-campo=hasta]');
             hasta.value = libres[libres.length - 1].folio;
+            delete el.dataset.dividido;
             hasta.dispatchEvent(new Event('input', {bubbles: true}));
+        }
+        // Mientras se escribe solo se calcula «Hasta»; al salir del campo,
+        // FacturaItems divide el renglón en tramos continuos (espera este cálculo).
+        document.querySelector('#factura-items').addEventListener('input', function (e) {
+            if (!e.target.matches('[data-campo=cantidad], [data-campo=desde]')) return;
+            const el = e.target.closest('tbody[data-fila]');
+            el.calculoPendiente = calcularHasta(el);
         });
 
         // --- Sugerido por tipo del centro elegido (solo ayuda) ---
@@ -249,7 +258,7 @@
                     tabla.agregar(f);
                 }
             });
-            tabla.revalidarTodo();
+            tabla.dividir();  // un renglón por tramo continuo
         });
 
         async function cargarSugeridos() {
