@@ -781,6 +781,7 @@ summary.sidebar-section:hover {
     border-top: 1px solid var(--bs-border-color);
 }
 .factura-tabla .factura-mensaje small:empty { display: none; }
+.factura-tabla .factura-mensaje small { white-space: pre-line; }  /* un tramo por línea */
 .factura-tabla .factura-fila-error input,
 .factura-tabla .factura-fila-error select { border-color: var(--bs-danger); }
 .factura-tabla tfoot td { border-bottom: 0; }

@@ -48,22 +48,12 @@
                 grupos.get(clave).nums.push(o.folio);
             });
             const detalle = Array.from(grupos.values()).map(function (g) {
-                return (g.enc ? '#' + g.enc : 'sin número') + ' (' + g.centro + '): ' + tramos(g.nums);
+                return (g.enc ? '#' + g.enc : 'sin número') + ' (' + g.centro + '): ' + FacturaItems.tramos(g.nums);
             }).join('; ');
             return {ok: false, cantidad: 0, mensaje: (choques.length === 1 ? '1 folio se cruza' : choques.length + ' folios se cruzan')
                 + ' con otra ' + d.nombre + ' — ' + detalle + '. Quítelos del rango para poder guardar.'};
         }
         return r;
-    }
-
-    // [1027, 1028, 1029, 1031] → '1027–1029, 1031'
-    function tramos(nums) {
-        const out = [];
-        nums.slice().sort(function (a, b) { return a - b; }).forEach(function (n) {
-            const t = out[out.length - 1];
-            if (t && n === t[1] + 1) t[1] = n; else if (!t || n !== t[1]) out.push([n, n]);
-        });
-        return out.map(function (t) { return t[1] > t[0] ? t[0] + '–' + t[1] : String(t[0]); }).join(', ');
     }
 
     function muestra(nums) {

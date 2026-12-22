@@ -269,13 +269,27 @@
                     + ' (' + saltados.slice(0, MAX_LISTA).map(function (i) { return i.folio; }).join(', ')
                     + (saltados.length > MAX_LISTA ? '…' : '') + '; para entregarlos, póngalos en un renglón aparte)');
             }
-            if (todos.length < pedidos && pedidos <= 20000) {
+            const faltantes = pedidos - todos.length;
+            if (faltantes > 0 && faltantes <= MAX_LISTA) {
+                // Pocos huecos: se nombran («28 de 29 disponibles; no: 1040»).
                 const hay = new Set(todos.map(function (i) { return i.folio; }));
                 const faltan = [];
-                for (let n = fila.desde; n <= fila.hasta && faltan.length <= MAX_LISTA; n++) {
+                for (let n = fila.desde; n <= fila.hasta; n++) {
                     if (!hay.has(n)) faltan.push(n);
                 }
-                partes.push('no: ' + faltan.slice(0, MAX_LISTA).join(', ') + (faltan.length > MAX_LISTA ? '…' : ''));
+                partes.push('no: ' + faltan.join(', '));
+            }
+            // Muchos huecos (p. ej. el rango salta de un lote a otro): un
+            // tramo por línea con su cantidad, para ver qué folios toma.
+            let lineas = [];
+            if (faltantes > MAX_LISTA && propios.length) {
+                const t = tramosDe(propios.map(function (i) { return i.folio; }));
+                partes[0] = propios.length + ' ' + adjetivo + (t.length > 1 ? ' en ' + t.length + ' tramos:' : ':');
+                lineas = t.slice(0, MAX_LISTA).map(function (x) {
+                    const n = x[1] - x[0] + 1;
+                    return '• ' + (n > 1 ? x[0] + '–' + x[1] : x[0]) + ' (' + n + (n === 1 ? ' folio)' : ' folios)');
+                });
+                if (t.length > MAX_LISTA) lineas.push('• … y ' + (t.length - MAX_LISTA) + ' tramos más');
             }
             if (repetidos.length) {
                 const n = ctx.usados.get(repetidos[0].id);
@@ -287,9 +301,28 @@
                     + ' en el rango' + (detalle ? ' (' + detalle + ')' : '') + '.'};
             }
             return {ok: true, cantidad: propios.length, ids: propios.map(function (i) { return i.id; }),
-                    mensaje: partes.join('; ')};
+                    mensaje: [partes.join('; ')].concat(lineas).join('\n')};
         }
         return {validar: validar, itemDe: function (id) { return porId.get(id); }};
+    }
+
+    // [1027, 1028, 1029, 1031] → '1027–1029, 1031'; con `max`, solo los
+    // primeros `max` tramos y '…'.
+    function tramosDe(nums) {  // → [[desde, hasta], …]
+        const out = [];
+        nums.slice().sort(function (a, b) { return a - b; }).forEach(function (n) {
+            const t = out[out.length - 1];
+            if (t && n === t[1] + 1) t[1] = n; else if (!t || n !== t[1]) out.push([n, n]);
+        });
+        return out;
+    }
+
+    function tramos(nums, max) {
+        const out = tramosDe(nums);
+        const texto = out.slice(0, max || out.length).map(function (t) {
+            return t[1] > t[0] ? t[0] + '–' + t[1] : String(t[0]);
+        });
+        return texto.join(', ') + (max && out.length > max ? ', …' : '');
     }
 
     // Copia los ids del resumen al <select multiple name="folio_ids"> oculto:
@@ -310,5 +343,6 @@
         });
     }
 
-    window.FacturaItems = { iniciar: iniciar, validadorPorFolios: validadorPorFolios, llenarSelect: llenarSelect };
+    window.FacturaItems = { iniciar: iniciar, validadorPorFolios: validadorPorFolios, llenarSelect: llenarSelect,
+                            tramos: tramos };
 })();

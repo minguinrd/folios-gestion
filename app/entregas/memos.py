@@ -103,7 +103,7 @@ def memo_nuevo():
     tipos = TipoCertificado.query.filter_by(activo=True).order_by(TipoCertificado.name).all()
     proximo, _ = svc.siguiente_numero(svc.anio_numeracion())
     return render_template('entregas/memo_nuevo.html', form=form, tipos=tipos,
-                           anios=anios_con_folios(), anio_defecto=date.today().year,
+                           anios=anios_con_folios(), anio_defecto=svc.anio_numeracion(),
                            proximo=proximo)
 
 
@@ -159,7 +159,7 @@ def memo_editar(id):
     tipos = TipoCertificado.query.filter_by(activo=True).order_by(TipoCertificado.name).all()
     return render_template('entregas/memo_nuevo.html', form=form, tipos=tipos, memo=memo,
                            entrega=entrega, filas=filas, anios=anios_con_folios(),
-                           anio_defecto=filas[0]['anio'] if filas else date.today().year,
+                           anio_defecto=filas[0]['anio'] if filas else svc.anio_numeracion(),
                            proximo=memo.numero)
 
 
