@@ -339,6 +339,10 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.26.3 a 1.26.4:** sin migración (`pull` + `up -d`). Renglones divididos en tramos
+continuos (`factura_items.js`), año propuesto de memos ≥ 2027 y filtro de año de Entregas por el
+año de los folios. Solo cambia la interfaz y el listado; los datos no se tocan.
+
 **De 1.26.2 a 1.26.3:** sin migración (`pull` + `up -d`). Fecha del memo: de su año o de
 diciembre del anterior (`fecha_admitida`); crear numera con el año de los folios; la importación
 de reservados es todo o nada por memo y exige una sola fecha por memo.
