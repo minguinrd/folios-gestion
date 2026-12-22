@@ -217,6 +217,17 @@ class TestMovimientos:
         assert f'<option value="{HOY}" selected>' in html
 
 
+def test_entregas_filtra_por_el_anio_del_folio(auth_client, tipo, operador, centro):
+    """Folios del año siguiente entregados en diciembre: salen en el año del folio."""
+    f = make_folio(tipo, anio=HOY + 1, numero=333, estado='entregado')
+    db.session.add(EntregaFolio(folio_id=f.id, fechaEntrega=date(HOY, 12, 1),
+                                centroId=centro.id, userId=operador.id))
+    agrupar_sin_encabezado()
+    db.session.commit()
+    assert f'01/12/{HOY}' in _pagina(auth_client, f'/entregas/?anioCert={HOY + 1}')
+    assert f'01/12/{HOY}' not in _pagina(auth_client, f'/entregas/?anioCert={HOY}')
+
+
 # ----------------------------------------------------------------- Recepción
 
 class TestRecepcion:

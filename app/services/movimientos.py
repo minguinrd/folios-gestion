@@ -458,12 +458,15 @@ def rangos(folios):
     return salida
 
 
-def pagina_encabezados(modelo, *, busqueda, centro_id, anio, desde, hasta, page):
+def pagina_encabezados(modelo, *, busqueda, centro_id, anio, desde, hasta, page, anio_del_folio=False):
     """Listado de Entregas/Devoluciones: una fila por encabezado.
 
     `modelo` = EntregaFolio o DevolucionFolio. Devuelve (pagination,
     {encabezado_id: cantidad de folios}). Buscar un número muestra los
-    encabezados que tienen algún folio que lo contenga.
+    encabezados que tienen algún folio que lo contenga. `anio` filtra por el
+    año de la fecha del encabezado o, con `anio_del_folio`, por el año de sus
+    folios (Entregas: una entrega de folios 2027 hecha en diciembre de 2026
+    sale en 2027).
     """
     clase, fk = ENCABEZADOS[modelo]
     columna_fk = getattr(modelo, fk)
@@ -474,7 +477,11 @@ def pagina_encabezados(modelo, *, busqueda, centro_id, anio, desde, hasta, page)
             .filter(numero_contiene(Folio.folio, busqueda))))
     if centro_id:
         query = query.filter(clase.centroId == centro_id)
-    if anio:
+    if anio and anio_del_folio:
+        query = query.filter(clase.id.in_(
+            db.session.query(columna_fk).join(Folio, Folio.id == modelo.folio_id)
+            .filter(Folio.anioCert == anio)))
+    elif anio:
         query = query.filter(clase.fecha >= date(anio, 1, 1), clase.fecha <= date(anio, 12, 31))
     if desde:
         query = query.filter(clase.fecha >= desde)
