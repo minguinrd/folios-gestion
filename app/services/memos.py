@@ -379,11 +379,15 @@ def entrega_del_memo(memo):
     return Entrega.query.filter_by(memoId=memo.id).first()
 
 
+def ids_entregados():
+    """Subconsulta con los ids de los memos que ya tienen su entrega."""
+    return select(Entrega.memoId).where(Entrega.memoId.isnot(None))
+
+
 def pendientes_de_entrega():
     """Memos vigentes sin entrega y con reservados, para elegir uno en Nueva
     entrega: [{id, numero, centroId, centro, folios: [item…]}]."""
-    entregados = select(Entrega.memoId).where(Entrega.memoId.isnot(None))
-    memos = Memo.query.filter(Memo.anulado.is_(False), Memo.id.notin_(entregados)) \
+    memos = Memo.query.filter(Memo.anulado.is_(False), Memo.id.notin_(ids_entregados())) \
         .order_by(Memo.anio, Memo.secuencia).all()
     reservados = {}
     if memos:

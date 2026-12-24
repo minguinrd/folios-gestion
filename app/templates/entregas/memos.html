@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% from 'components/migas.html' import migas %}
+{% from 'components/estados.html' import estado_badge %}
 {% from 'components/pagination.html' import render_pagination, render_conteo, boton_limpiar %}
 
 {% block title %}Memorándums de entrega{% endblock %}
@@ -48,6 +49,7 @@
                 <select id="estado" name="estado" class="form-select form-select-sm">
                     <option value="">Todos</option>
                     <option value="vigente" {% if current_estado == 'vigente' %}selected{% endif %}>Vigentes</option>
+                    <option value="entregado" {% if current_estado == 'entregado' %}selected{% endif %}>Entregados</option>
                     <option value="anulado" {% if current_estado == 'anulado' %}selected{% endif %}>Anulados</option>
                 </select>
             </div>
@@ -87,7 +89,7 @@
                         <td>{{ m.centro.name }}</td>
                         <td class="text-end"><span class="badge bg-primary">{{ c.get('reservado', 0) }}</span></td>
                         <td class="text-end"><span class="badge bg-info text-dark">{{ c.get('entregado', 0) + c.get('devuelto', 0) }}</span></td>
-                        <td>{% if m.anulado %}<span class="badge bg-danger">Anulado</span>{% else %}<span class="badge bg-success">Vigente</span>{% endif %}</td>
+                        <td>{% if m.anulado %}<span class="badge bg-danger">Anulado</span>{% elif m.id in entregados %}{{ estado_badge('entregado') }}{% else %}<span class="badge bg-success">Vigente</span>{% endif %}</td>
                     </tr>
                     {% else %}
                     <tr>

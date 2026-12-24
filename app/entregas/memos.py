@@ -16,6 +16,7 @@ from app.entregas.comun import _tras_registrar, entregas_bp
 from app.entregas.forms import EntregaMemoForm, ImportarMemoForm, MemoCreateForm
 from app.extensions import db
 from app.models.centro import Centro
+from app.models.entrega import Entrega
 from app.models.folio import Folio
 from app.models.memo import Memo
 from app.models.tipo_certificado import TipoCertificado
@@ -55,15 +56,19 @@ def memos():
     if centro_id:
         query = query.filter(Memo.centroId == centro_id)
     if estado == 'vigente':
-        query = query.filter(Memo.anulado.is_(False))
+        query = query.filter(Memo.anulado.is_(False), Memo.id.notin_(svc.ids_entregados()))
+    elif estado == 'entregado':
+        query = query.filter(Memo.id.in_(svc.ids_entregados()))
     elif estado == 'anulado':
         query = query.filter(Memo.anulado.is_(True))
     pagination = query.order_by(Memo.anio.desc(), Memo.secuencia.desc()) \
         .paginate(page=request.args.get('page', 1, type=int), per_page=25, error_out=False)
     centros = Centro.query.filter_by(activo=True).order_by(Centro.name).all()
+    ids = [m.id for m in pagination.items]
+    entregados = set(db.session.scalars(svc.ids_entregados().where(Entrega.memoId.in_(ids))))
     return render_template('entregas/memos.html', memos=pagination.items,
                            pagination=pagination, centros=centros,
-                           conteos=_conteos([m.id for m in pagination.items]),
+                           conteos=_conteos(ids), entregados=entregados,
                            current_numero=numero, current_centro=centro_id,
                            current_estado=estado)
 

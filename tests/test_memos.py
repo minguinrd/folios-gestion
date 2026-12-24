@@ -339,6 +339,29 @@ def test_listado_detalle_y_pdf(admin_client, admin, tipo, centro, monkeypatch):
     assert '<td class="num">5001</td><td class="num">5002</td><td class="num">2</td>' in html
 
 
+def test_memo_pasa_a_entregado_y_vuelve_al_anular_la_entrega(admin_client, admin, tipo, centro):
+    memo, folios = _reservar(tipo, centro, user=admin)
+    _reservar(tipo, centro, numero='DPSS1-2027-0002', numeros=(5003,), user=admin)
+    _entregar(folios, centro, admin, memo)
+
+    def listado(estado):
+        html = admin_client.get(f'/entregas/memos?estado={estado}').get_data(as_text=True)
+        return ['DPSS1-2027-0001<' in html, 'DPSS1-2027-0002<' in html,
+                '>Entregado</span>' in html, '>Vigente</span>' in html]
+
+    insignia = '<span class="badge bg-info text-dark ms-2">Entregado</span>'
+    assert listado('') == [True, True, True, True]
+    assert listado('entregado') == [True, False, True, False]
+    assert listado('vigente') == [False, True, False, True]
+    assert insignia in admin_client.get(f'/entregas/memos/{memo.id}').get_data(as_text=True)
+
+    mov.anular(EntregaFolio, Entrega.query.one(), actor=admin, log_audit=_sin_audit)
+    db.session.commit()
+    assert listado('entregado')[:2] == [False, False]
+    assert listado('vigente')[:2] == [True, True]
+    assert insignia not in admin_client.get(f'/entregas/memos/{memo.id}').get_data(as_text=True)
+
+
 def test_correccion_manual_no_libera_un_reservado(admin_client, admin, tipo, centro):
     _, folios = _reservar(tipo, centro, numeros=(5001,), user=admin)
     admin_client.post(f'/folios/{folios[0].id}/estado', data={'estado': 'disponible'})
