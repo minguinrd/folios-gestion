@@ -82,7 +82,7 @@ class Vigia:
             self.problemas.append(f'consola {msg.type}: {msg.text[:200]}')
 
     def _respuesta(self, r):
-        if not r.url.startswith(self.base):
+        if not r.url.startswith((self.base, f'blob:{self.base}')):
             self.problemas.append(f'petición externa: {r.url}')
         elif r.status >= 400 and not r.url.endswith('/no-existe'):
             self.problemas.append(f'HTTP {r.status} {r.url}')

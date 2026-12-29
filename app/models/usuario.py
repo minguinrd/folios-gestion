@@ -1,4 +1,5 @@
 from app.extensions import db
+from app.models.marca import IMAGEN
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_login import UserMixin
 from app.utils import utcnow
@@ -19,6 +20,10 @@ class Usuario(UserMixin, db.Model):
     # Latido de presencia (UTC naive): lo escribe /api/en-linea cada ~30 s por
     # pestaña abierta. Sin onupdate de updated_at: no es una edición del usuario.
     ultima_actividad = db.Column(db.DateTime, nullable=True)
+    # deferred: load_user corre en cada petición y no debe traer el BLOB.
+    # Para saber si hay foto se mira foto_mime.
+    foto = db.deferred(db.Column(IMAGEN))
+    foto_mime = db.Column(db.String(50))
 
     recepciones = db.relationship('RecepcionFolio', backref='usuario', lazy=True)
     entregas = db.relationship('EntregaFolio', backref='usuario', lazy=True)

@@ -1,0 +1,10 @@
+{# Foto del usuario conectado, o el ícono si no tiene. `v` cambia con la foto y
+   con el usuario: la caché del navegador no mezcla cuentas de un mismo equipo. #}
+{% macro avatar(lado, clase='') %}
+{%- if current_user.foto_mime -%}
+<img src="{{ url_for('perfil.foto', v=current_user.id ~ '-' ~ (current_user.updated_at.strftime('%Y%m%d%H%M%S') if current_user.updated_at else 0)) }}"
+     alt="" width="{{ lado }}" height="{{ lado }}" class="rounded-circle object-fit-cover {{ clase }}" data-avatar>
+{%- else -%}
+<i class="fas fa-user-circle {{ clase }}" style="font-size: {{ lado }}px;" aria-hidden="true" data-avatar></i>
+{%- endif -%}
+{% endmacro %}

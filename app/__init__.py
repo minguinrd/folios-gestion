@@ -257,6 +257,7 @@ def create_app(config_class=None):
     from app.devoluciones import devoluciones_bp
     from app.reportes import reportes_bp
     from app.usuarios import usuarios_bp
+    from app.perfil import perfil_bp
     from app.centros import centros_bp
     from app.certificados import certificados_bp
     from app.auditoria import auditoria_bp
@@ -277,6 +278,7 @@ def create_app(config_class=None):
     app.register_blueprint(devoluciones_bp)
     app.register_blueprint(reportes_bp)
     app.register_blueprint(usuarios_bp)
+    app.register_blueprint(perfil_bp)
     app.register_blueprint(centros_bp)
     app.register_blueprint(certificados_bp)
     app.register_blueprint(auditoria_bp)

@@ -39,7 +39,7 @@ MIME_POR_EXTENSION = {
 EXTENSIONES_PERMITIDAS = tuple(MIME_POR_EXTENSION)
 
 # BLOB no alcanza para 512 KB (64 KB); en MySQL hace falta LONGBLOB.
-_IMAGEN = db.LargeBinary().with_variant(mysql.LONGBLOB(), 'mysql')
+IMAGEN = db.LargeBinary().with_variant(mysql.LONGBLOB(), 'mysql')
 
 
 class MarcaConfig(db.Model):
@@ -58,9 +58,9 @@ class MarcaConfig(db.Model):
     institucion = db.Column(db.String(INSTITUCION_MAX))
     departamento = db.Column(db.String(DEPARTAMENTO_MAX))
     memo_prefijo = db.Column(db.String(MEMO_PREFIJO_MAX))  # NULL = MEMO_PREFIJO_DEFECTO
-    logo = db.Column(_IMAGEN)
+    logo = db.Column(IMAGEN)
     logo_mime = db.Column(db.String(50))
-    favicon = db.Column(_IMAGEN)
+    favicon = db.Column(IMAGEN)
     favicon_mime = db.Column(db.String(50))
     # Clave de app/services/temas.py; NULL o desconocida = tema por defecto.
     tema = db.Column(db.String(30))

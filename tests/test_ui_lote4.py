@@ -49,6 +49,7 @@ def test_barrido_labels_con_for_en_plantillas():
     '/sincronizacion/',
     '/escaneos/subir',
     '/marca/',
+    '/perfil/',
     '/backup/',
 ])
 def test_for_apunta_a_id_existente(admin_client, ruta):

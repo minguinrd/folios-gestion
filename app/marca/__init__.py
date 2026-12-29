@@ -1,59 +1,16 @@
 """Módulo admin de marca: nombre, subtítulo, logo y favicon de la app."""
 
-from flask import Blueprint, Response, abort, flash, redirect, render_template, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, url_for
 from flask_login import current_user
 
 from app.decorators import admin_required
 from app.extensions import db, limiter
 from app.marca.forms import MarcaForm
-from app.models.marca import (
-    IMAGEN_MAX_BYTES,
-    MIME_POR_EXTENSION,
-    get_marca,
-)
+from app.models.marca import get_marca
 from app.services.audit import log_audit
+from app.services.imagenes import imagen_response, leer_imagen
 
 marca_bp = Blueprint('marca', __name__, url_prefix='/marca')
-
-
-def _mime_de(filename):
-    """MIME permitido según la extensión, o None si no está permitida."""
-    ext = (filename or '').rpartition('.')[2].lower()
-    return MIME_POR_EXTENSION.get(ext)
-
-
-def _imagen_de(archivo, etiqueta, errores):
-    """Lee y valida la subida. Devuelve (bytes, mime) o None (error en `errores`)."""
-    datos = archivo.read()
-    if len(datos) > IMAGEN_MAX_BYTES:
-        errores.append(f'{etiqueta}: máximo {IMAGEN_MAX_BYTES // 1024} KB.')
-        return None
-    mime = _mime_de(archivo.filename)
-    if mime is None:
-        errores.append(f'{etiqueta}: formato no permitido (PNG, JPG o WEBP).')
-        return None
-    if not datos:
-        errores.append(f'{etiqueta}: el archivo está vacío.')
-        return None
-    return datos, mime
-
-
-def _imagen_response(blob, mime):
-    if not mime:
-        mime = 'image/png'
-    # Mime fuera de la lista segura (SVG heredado de versiones viejas o
-    # inyectado vía respaldo): entregarlo con su MIME real lo convierte en
-    # un documento ejecutable en la app. Se descarga, no se muestra.
-    if mime not in MIME_POR_EXTENSION.values():
-        return Response(blob, mimetype='application/octet-stream', headers={
-            'X-Content-Type-Options': 'nosniff',
-            'Content-Disposition': 'attachment',
-            'Cache-Control': 'public, max-age=3600',
-        })
-    return Response(blob, mimetype=mime, headers={
-        'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'public, max-age=3600',
-    })
 
 
 def _vista(form):
@@ -80,7 +37,7 @@ def logo():
     cfg = get_marca()
     if not cfg.logo:
         abort(404)
-    return _imagen_response(cfg.logo, cfg.logo_mime)
+    return imagen_response(cfg.logo, cfg.logo_mime)
 
 
 @marca_bp.route('/favicon')
@@ -90,7 +47,7 @@ def favicon():
     cfg = get_marca()
     if not cfg.favicon:
         abort(404)
-    return _imagen_response(cfg.favicon, cfg.favicon_mime)
+    return imagen_response(cfg.favicon, cfg.favicon_mime)
 
 
 @marca_bp.route('/')
@@ -119,7 +76,7 @@ def guardar():
     for campo, etiqueta in (('logo', 'Logo'), ('favicon', 'Favicon')):
         archivo = getattr(form, campo).data
         if archivo and archivo.filename:
-            imagen = _imagen_de(archivo, etiqueta, errores)
+            imagen = leer_imagen(archivo, etiqueta, errores)
             if imagen is not None:
                 subidas[campo] = imagen
     if errores:

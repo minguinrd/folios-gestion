@@ -546,3 +546,20 @@ def test_centro_filtrar_por_anio_conserva_la_pestana(pagina, base_url):
     pagina.click('#filtro-centro button[type=submit]')
     pagina.wait_for_url('**/detail?anioCert=')
     expect(pagina.locator('#tab-pendientes')).to_be_visible()
+
+
+def test_perfil_foto_se_reduce_antes_de_subir(pagina, base_url, tmp_path):
+    from PIL import Image
+    grande = tmp_path / 'grande.png'
+    Image.effect_noise((1600, 1200), 80).save(grande)
+    assert grande.stat().st_size > 200 * 1024  # sin reducir, el servidor la rechazaría
+
+    pagina.goto(f'{base_url}/dashboard/')
+    pagina.click('nav.navbar a[href="/perfil/"]')
+    pagina.set_input_files('#foto', str(grande))
+    expect(pagina.locator('#foto-previa img')).to_have_attribute('src', re.compile('^blob:'))
+    pagina.locator('form[enctype] [type=submit]').click()
+    expect(pagina.get_by_text('Perfil actualizado.')).to_be_visible()
+    foto = pagina.locator('nav.navbar img[data-avatar]')
+    expect(foto).to_be_visible()
+    assert foto.evaluate('i => [i.naturalWidth, i.naturalHeight]') == [256, 256]
