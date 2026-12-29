@@ -265,7 +265,7 @@ cantidad vacía = automático, y lo que quite del archivo no se toca.</p>
 <h2>Crear un usuario</h2>
 {fig('a16-usuario-nuevo.png', 'Formulario “Nuevo usuario”')}
 {leyenda('<b>Nombre completo.</b>', '<b>Usuario</b> (con el que inicia sesión; no se repite) y <b>Email</b> (tampoco se repite).',
-         '<b>Contraseña</b> (mínimo 6 caracteres; use una más larga) y su confirmación. Entréguesela por un medio seguro y pídale que no la comparta.',
+         '<b>Contraseña</b> (mínimo 6 caracteres; use una más larga) y su confirmación. Entréguesela por un medio seguro y pídale que la cambie en <b>Mi perfil</b> al entrar.',
          '<b>Rol:</b> Operador, Administrador o Lectura.', u('Guardar') + '.')}
 <h2>Aprobar cuentas</h2>
 <p>Quien usa el enlace «Crear una cuenta» de la pantalla de acceso no puede entrar hasta que usted <b>apruebe</b> su cuenta: aparece como inactiva y con el botón ${{A}}.
@@ -712,7 +712,7 @@ an empty quantity = automatic, and whatever you remove from the file is left unt
 <h2>Creating a user</h2>
 {fig('a16-usuario-nuevo.png', '“Nuevo usuario” form')}
 {leyenda('<b>Nombre completo</b> (full name).', '<b>Usuario</b> (username they sign in with; must be unique) and <b>Email</b> (also unique).',
-         '<b>Contraseña</b> (password; minimum 6 characters — use a longer one) and its confirmation. Hand it over through a secure channel and ask them not to share it.',
+         '<b>Contraseña</b> (password; minimum 6 characters — use a longer one) and its confirmation. Hand it over through a secure channel and ask them to change it in <b>Mi perfil</b> (My profile) once they sign in.',
          '<b>Rol:</b> Operador, Administrador or Lectura.', u('Guardar') + '.')}
 <h2>Approving accounts</h2>
 <p>Anyone using the “Crear una cuenta” link on the sign-in screen cannot sign in until you <b>approve</b> the account: it shows as inactive with an {u('Aprobar')} button.

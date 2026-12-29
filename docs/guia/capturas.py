@@ -140,8 +140,14 @@ def capturar(page, base):
     foto(page, '02-dashboard', [('#sidebar-wrapper nav', 1, 'abajo'), ('.kpi-card', 2, 'arriba'),
                                 ('#usuarios-en-linea', 3, 'abajo'), ('#theme-toggle', 4, 'abajo')])
     foto(page, '03-barra-superior', [('#usuarios-en-linea', 1, 'abajo'), ('#theme-toggle', 2, 'abajo'),
-                                     ('form[action*=logout] button', 3, 'abajo')],
+                                     ('nav.navbar a[href="/perfil/"]', 3, 'abajo'),
+                                     ('form[action*=logout] button', 4, 'abajo')],
          recorte={'x': 260, 'y': 0, 'width': 1106, 'height': 92})
+
+    page.goto(f'{base}/perfil/')
+    foto(page, '15-perfil', [('#foto', 1, 'dentro'), ('#name', 2, 'dentro'),
+                             ('form[enctype] [type=submit]', 3, 'abajo'), ('#clave-actual', 4, 'dentro'),
+                             ('form[action$=contrasena] [type=submit]', 5, 'abajo')])
 
     # 3. Estados (la lista de folios)
     page.goto(f'{base}/folios/')

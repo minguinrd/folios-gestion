@@ -164,7 +164,7 @@ En ese caso la sección aparece en su menú.</p>
          'Escriba su <b>Contraseña</b>. El botón con el ojo permite verla mientras escribe, para comprobar que no hay errores.',
          'Pulse ' + u('Iniciar sesión') + ' (o la tecla Enter).')}
 {caja('consejo', 'Si no tiene cuenta', 'El enlace ' + u('Crear una cuenta') + ' registra una solicitud. Un administrador debe aprobarla antes de que pueda entrar; hasta entonces verá un aviso de cuenta no activa.')}
-{caja('aviso', 'Contraseña olvidada', 'Usted no puede cambiar su contraseña desde la aplicación. Pida a un administrador que se la restablezca. Tras demasiados intentos fallidos seguidos (más de 10 en un minuto) el sistema le pedirá esperar un poco.')}
+{caja('aviso', 'Contraseña olvidada', 'Pida a un administrador que se la restablezca y, al entrar, cámbiela por una suya en <b>Mi perfil</b> (sección 3). Tras demasiados intentos fallidos seguidos (más de 10 en un minuto) el sistema le pedirá esperar un poco.')}
 <h2>Cerrar sesión</h2>
 <p>Al terminar, pulse {u('Salir')} en la esquina superior derecha. Por seguridad la sesión también se cierra sola
 después de <b>8 horas</b>; si ocurre, solo vuelva a iniciar sesión. En un equipo compartido, <b>siempre</b> cierre la sesión al terminar.</p>
@@ -184,7 +184,16 @@ Debajo de las tarjetas, la gráfica <b>Tendencia mensual</b> cambia entre entreg
 <h2>La barra superior</h2>
 {fig('03-barra-superior.png', 'Barra superior de la aplicación')}
 {leyenda('Personas conectadas ahora.', 'Botón de tema claro / oscuro.',
-         'Cierra su sesión. A su izquierda se ve su nombre de usuario.')}
+         'Su nombre de usuario, con su foto si la puso: abre <b>Mi perfil</b>.',
+         'Cierra su sesión.')}
+<h2>Mi perfil: su foto, su nombre y su contraseña</h2>
+{fig('15-perfil.png', 'Pantalla “Mi perfil”', chica=True)}
+{leyenda('<b>Foto de perfil</b> (opcional): elija una imagen PNG, JPG o WEBP. Se recorta al centro y se reduce sola. Solo la ve usted, en la barra superior.',
+         '<b>Nombre completo.</b>',
+         u('Guardar') + ' aplica la foto y el nombre. Con ' + u('Quitar foto') + ' vuelve al ícono.',
+         'Para cambiar la <b>contraseña</b>, escriba primero la actual y luego la nueva dos veces (al menos 6 caracteres).',
+         u('Cambiar contraseña') + ' la guarda. Desde la próxima entrada use la nueva.')}
+<p>Su usuario, su email y su rol se muestran, pero solo los cambia un administrador.</p>
 {caja('consejo', 'Instalar como aplicación', 'Si en la barra aparece el botón ' + u('Instalar app') + ' (en Android con conexión segura, o con instrucciones en iPhone/iPad), puede instalarla en el celular y abrirla como cualquier otra aplicación.')}
 """))
 
@@ -462,7 +471,7 @@ into the official record) and <b>Escaneado</b> (<i>scanned</i> — its scanned i
 {leyenda('Type your <b>Usuario</b> (username).', 'Type your <b>Contraseña</b> (password). The eye button lets you see it while you type, to check for mistakes.',
          'Click ' + u('Iniciar sesión') + ' (Sign in) or press Enter.')}
 {caja('consejo', 'If you do not have an account', 'The ' + u('Crear una cuenta') + ' (Create an account) link submits a request. An administrator must approve it before you can sign in; until then you will see a message saying the account is not active.')}
-{caja('aviso', 'Forgot your password?', 'You cannot change your password from within the application. Ask an administrator to reset it. After too many failed attempts in a row (more than 10 in a minute) the system will ask you to wait a little.')}
+{caja('aviso', 'Forgot your password?', 'Ask an administrator to reset it and, once you are in, change it to one of your own in <b>Mi perfil</b> (My profile, section 3). After too many failed attempts in a row (more than 10 in a minute) the system will ask you to wait a little.')}
 <h2>Signing out</h2>
 <p>When you finish, click {u('Salir')} (Sign out) at the top right. For security, the session also ends by itself after <b>8 hours</b>; if that
 happens, simply sign in again. On a shared computer, <b>always</b> sign out when you are done.</p>
@@ -482,7 +491,16 @@ Below the cards, the <b>Tendencia mensual</b> (monthly trend) chart switches bet
 <h2>The top bar</h2>
 {fig('03-barra-superior.png', 'The application’s top bar')}
 {leyenda('People connected now.', 'Light / dark theme button.',
-         'Signs you out. To its left you can see your username.')}
+         'Your username, with your photo if you added one: opens <b>Mi perfil</b> (My profile).',
+         'Signs you out.')}
+<h2>My profile: your photo, name and password</h2>
+{fig('15-perfil.png', 'The “Mi perfil” screen', chica=True)}
+{leyenda('<b>Foto de perfil</b> (profile photo, optional): choose a PNG, JPG or WEBP image. It is cropped to the center and reduced by itself. Only you see it, in the top bar.',
+         '<b>Nombre completo</b> (full name).',
+         u('Guardar') + ' (Save) applies the photo and the name. ' + u('Quitar foto') + ' (Remove photo) brings the icon back.',
+         'To change your <b>password</b>, type the current one first and then the new one twice (at least 6 characters).',
+         u('Cambiar contraseña') + ' (Change password) saves it. Use the new one from your next sign-in.')}
+<p>Your username, email and role are shown, but only an administrator can change them.</p>
 {caja('consejo', 'Install it as an app', 'If the ' + u('Instalar app') + ' (Install app) button appears in the bar (on Android over a secure connection, or with on-screen instructions on iPhone/iPad), you can install it on your phone and open it like any other app.')}
 """))
 

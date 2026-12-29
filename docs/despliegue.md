@@ -339,6 +339,9 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.27.1 a 1.28.0:** **con migración** `0025_usuario_foto` (columnas `usuarios.foto` y
+`foto_mime`; se aplica sola al arrancar; dump SQL antes, §7). Página Mi perfil para cada usuario.
+
 **De 1.27.0 a 1.27.1:** sin migración (`pull` + `up -d`). Centros y tipos creados a mano nacen
 activos. Los que se crearon antes siguen inactivos: revisarlos y marcar «Activo» en su edición.
 
