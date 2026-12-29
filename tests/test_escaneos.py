@@ -283,12 +283,12 @@ def test_validar_endpoint_sin_carpeta_flash_error(admin_client, folio, scans_dir
 # vería al usuario anterior. Con un solo client por test, `g` nace limpio.
 def test_boton_visible_para_admin(admin_client):
     text = admin_client.get('/folios/').get_data(as_text=True)
-    assert 'Validar Escaneados' in text
+    assert '</i>Validar escaneados' in text
 
 
 def test_boton_oculto_para_operador(auth_client):
     text = auth_client.get('/folios/').get_data(as_text=True)
-    assert 'Validar Escaneados' not in text, \
+    assert '</i>Validar escaneados' not in text, \
         'operador no debe ver el botón (ya no tiene escaneos.subir)'
 
 
@@ -297,7 +297,7 @@ def test_boton_oculto_para_lectura(client):
     client.post('/auth/login',
                 data={'username': 'lector', 'password': 'pass12345'})
     text = client.get('/folios/').get_data(as_text=True)
-    assert 'Validar Escaneados' not in text, \
+    assert '</i>Validar escaneados' not in text, \
         'lectura no debe ver el botón (no tiene escaneos.subir)'
 
 
@@ -330,7 +330,7 @@ def test_subir_muestra_form(admin_client):
     resp = admin_client.get('/escaneos/subir')
     assert resp.status_code == 200
     text = resp.get_data(as_text=True)
-    assert 'Subir Escaneos' in text
+    assert 'Subir escaneos' in text
     assert 'multiple' in text  # input multi-archivo
 
 
@@ -642,7 +642,7 @@ def test_reescanear_sin_carpeta_avisa_en_escaneos(admin_client, scans_dir):
     resp = admin_client.post('/folios/validar-escaneados', data={'volver': 'escaneos'},
                              follow_redirects=True)
     assert 'No existe la carpeta de escaneados' in resp.get_data(as_text=True)
-    assert 'Subir Escaneos' in resp.get_data(as_text=True)
+    assert 'Subir escaneos' in resp.get_data(as_text=True)
 
 
 def _jpg(ruta):

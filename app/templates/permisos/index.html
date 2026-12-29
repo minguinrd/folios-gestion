@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
 {% block datatables_css %}{% include 'components/datatables_css.html' %}{% endblock %}
 
-{% block title %}Permisos de Usuarios{% endblock %}
+{% block title %}Permisos de usuarios{% endblock %}
 {% block datatables_js %}{% include 'components/datatables_js.html' %}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-semibold mb-0">
-        Permisos de Usuarios
+        Permisos de usuarios
     </h4>
     <a href="{{ url_for('usuarios.index') }}" class="btn btn-outline-secondary">
         <i class="fas fa-arrow-left me-1"></i>Volver

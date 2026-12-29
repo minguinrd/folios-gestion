@@ -237,9 +237,9 @@ summary.sidebar-section:hover {
     height: var(--navbar-height);
 }
 
-/* Contraste: texto tenudo del navbar sobre azul primario */
+/* Contraste: con transparencia no llega a 4.5:1 en los temas de color más claro */
 .navbar .text-white-50 {
-    color: rgba(255, 255, 255, 0.88) !important;
+    color: #fff !important;
 }
 
 /* ---------- Tarjetas ---------- */
@@ -328,8 +328,11 @@ summary.sidebar-section:hover {
                 0 8px 0 -1px var(--bs-body-bg), 0 8px 0 0 var(--bs-border-color);
 }
 
-[data-bs-theme="dark"] .talonario {
-    --tinta: color-mix(in srgb, var(--tipo) 50%, #fff);
+/* Sin color-mix (navegadores anteriores a 2023) queda el color del tipo tal cual. */
+@supports (color: color-mix(in srgb, red, blue)) {
+    [data-bs-theme="dark"] .talonario {
+        --tinta: color-mix(in srgb, var(--tipo) 50%, #fff);
+    }
 }
 
 .talonario-matriz {

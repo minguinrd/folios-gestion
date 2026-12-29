@@ -20,7 +20,7 @@
         </div>
         {% if puede('recepcion.crear') %}
         <a href="{{ url_for('recepcion.create') }}" class="btn btn-primary">
-            <i class="fas fa-plus me-1"></i>Nueva Recepción
+            <i class="fas fa-plus me-1"></i>Nueva recepción
         </a>
         {% endif %}
         {% if puede('recepcion.importar') %}
@@ -55,10 +55,10 @@
                     <tr>
                         <th>#</th>
                         <th>Fecha</th>
-                        <th>Año Cert.</th>
+                        <th>Año cert.</th>
                         <th>Tipo</th>
                         <th>Rango</th>
-                        <th>Total Folios</th>
+                        <th>Total folios</th>
                         <th>Registrado por</th>
                         {% if puede('recepcion.gestionar') %}
                         <th class="text-center">Acciones</th>

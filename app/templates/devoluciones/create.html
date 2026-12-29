@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Nueva Devolución{% endblock %}
+{% block title %}Nueva devolución{% endblock %}
 {% from 'components/migas.html' import migas %}
 {% from 'components/factura_items.html' import factura_items %}
 {% block migas %}{{ migas([('Devoluciones', url_for('devoluciones.index')), ('Nueva devolución', none)]) }}{% endblock %}
@@ -8,7 +8,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-semibold mb-0">
-        Nueva Devolución de Folios
+        Nueva devolución de folios
     </h4>
     <a href="{{ url_for('devoluciones.index') }}" class="btn btn-outline-secondary">
         <i class="fas fa-arrow-left me-1"></i>Volver

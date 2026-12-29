@@ -19,11 +19,11 @@ class EntregaCreateForm(FlaskForm):
     folio_ids = SelectMultipleField('Folios', coerce=int, validators=[
         DataRequired(message='Seleccione al menos un folio.'),
     ])
-    fechaEntrega = FechaLatinaField('Fecha de Entrega', validators=[
+    fechaEntrega = FechaLatinaField('Fecha de entrega', validators=[
         DataRequired(message='Seleccione una fecha.'),
         NoFutura(),
     ])
-    centroId = SelectField('Centro de Salud', coerce=coerce_id_opcional,
+    centroId = SelectField('Centro de salud', coerce=coerce_id_opcional,
                            validators=[DataRequired(message='Seleccione el centro de salud.')])
     # Opcional: con un memo se entregan todos sus reservados a su centro. Sin
     # validate_choice: un memo que dejó de estar pendiente lo explica
@@ -34,16 +34,16 @@ class EntregaCreateForm(FlaskForm):
         DataRequired(message='Indique el nombre de quien recibe los folios.'),
         Length(max=120, message='Máximo 120 caracteres.'),
     ])
-    submit = SubmitField('Registrar Entrega')
+    submit = SubmitField('Registrar entrega')
 
 
 class EntregaEditForm(FlaskForm):
     """Encabezado de una entrega: se aplica a todos sus folios."""
-    fechaEntrega = FechaLatinaField('Fecha de Entrega', validators=[
+    fechaEntrega = FechaLatinaField('Fecha de entrega', validators=[
         DataRequired(message='Seleccione una fecha.'),
         NoFutura(),
     ])
-    centroId = SelectField('Centro de Salud', coerce=int,
+    centroId = SelectField('Centro de salud', coerce=int,
                            validators=[DataRequired(message='Seleccione el centro de salud.')])
     # Opcional al editar: las entregas previas a la columna no lo tienen.
     recibidoPor = StringField('Recibido por', filters=[_limpiar], validators=[
@@ -70,14 +70,14 @@ class MemoCreateForm(FlaskForm):
         DataRequired(message='Seleccione una fecha.'),
         NoFutura(),
     ])
-    centroId = SelectField('Centro de Salud', coerce=coerce_id_opcional,
+    centroId = SelectField('Centro de salud', coerce=coerce_id_opcional,
                            validators=[DataRequired(message='Seleccione el centro de salud.')])
     submit = SubmitField('Crear memorándum')
 
 
 class EntregaMemoForm(FlaskForm):
     """Entregar un memo completo: centro y folios los pone el memo."""
-    fechaEntrega = FechaLatinaField('Fecha de Entrega', validators=[
+    fechaEntrega = FechaLatinaField('Fecha de entrega', validators=[
         DataRequired(message='Seleccione una fecha.'),
         NoFutura(),
     ])

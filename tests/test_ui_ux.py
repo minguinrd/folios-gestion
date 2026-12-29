@@ -152,7 +152,7 @@ def test_devolucion_sin_seleccion_por_rango(admin_client, tipo):
 def test_validaciones_agrupadas_en_menu(admin_client):
     html = admin_client.get('/folios/').get_data(as_text=True)
     menu = html.split('id="menu-validar"', 1)[1].split('</ul>', 1)[0]
-    for texto in ('Validar Digitado', 'Validar Nulos', 'Validar Escaneados'):
+    for texto in ('Validar digitado', 'Validar nulos', 'Validar escaneados'):
         assert texto in menu, texto
     assert 'class="btn btn-outline-success"' not in html.split('id="menu-validar"')[0][-600:]
     assert 'id="form-validar-escaneados"' in html, 'el POST de escaneados sigue disponible'
@@ -246,5 +246,5 @@ def test_detalle_centro_sin_kpis_duplicados_y_sugerido_al_lado(admin_client, tip
     assert 'Total Entregados' not in html and 'Pendientes Devolución' not in html, \
         'las cifras ya están en las pestañas'
     assert re.search(r'Pendientes \(0\)', html), 'la cifra sigue visible en la pestaña'
-    fila = html.split('Información del Centro', 1)[1].split('nav nav-tabs', 1)[0]
+    fila = html.split('Información del centro', 1)[1].split('nav nav-tabs', 1)[0]
     assert 'id="card-sugeridos"' in fila, 'sugeridos en la misma fila que la información'

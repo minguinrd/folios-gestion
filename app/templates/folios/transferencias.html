@@ -1,14 +1,14 @@
 {% extends 'base.html' %}
 {% from 'components/pagination.html' import render_pagination %}
 
-{% block title %}Transferencias de Folios{% endblock %}
+{% block title %}Transferencias de folios{% endblock %}
 {% from 'components/migas.html' import migas %}
 {% block migas %}{{ migas([('Estados', url_for('folios.index')), ('Transferencias', none)]) }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-semibold mb-0">
-        Transferencias de Folios
+        Transferencias de folios
     </h4>
     <a href="{{ url_for('folios.index') }}" class="btn btn-outline-secondary">
         <i class="fas fa-arrow-left me-1"></i>Volver
@@ -37,7 +37,7 @@
                 </select>
             </div>
             <div class="col-md-4">
-                <label class="form-label small fw-semibold" for="busqueda">Buscar Folio</label>
+                <label class="form-label small fw-semibold" for="busqueda">Buscar folio</label>
                 <input type="text" id="busqueda" name="busqueda" class="form-control form-control-sm"
                        placeholder="Número de folio..." value="{{ current_busqueda or '' }}"
                        inputmode="numeric" autocomplete="off">

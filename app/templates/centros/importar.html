@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
 
-{% block title %}Importar Centros{% endblock %}
+{% block title %}Importar centros{% endblock %}
 {% from 'components/migas.html' import migas %}
 {% block migas %}{{ migas([('Centros', url_for('centros.index')), ('Importar', none)]) }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-semibold mb-0">
-        Importar Centros
+        Importar centros
     </h4>
     <div class="d-flex gap-2">
         <a href="{{ url_for('centros.plantilla') }}" class="btn btn-outline-success">

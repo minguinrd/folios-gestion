@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
 
-{% block title %}Importar Recepciones{% endblock %}
+{% block title %}Importar recepciones{% endblock %}
 {% from 'components/migas.html' import migas %}
 {% block migas %}{{ migas([('Recepción Nivel Central', url_for('recepcion.index')), ('Importar', none)]) }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-semibold mb-0">
-        Importar Recepciones
+        Importar recepciones
     </h4>
     <div class="d-flex gap-2">
         <a href="{{ url_for('recepcion.plantilla') }}" class="btn btn-outline-success">

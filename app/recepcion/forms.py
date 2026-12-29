@@ -49,28 +49,28 @@ def detectar_solape(anioCert, tipoCert_id, folioInicial, folioFinal,
 
 
 class RecepcionForm(FlaskForm):
-    fecha = FechaLatinaField('Fecha de Recepción', validators=[
+    fecha = FechaLatinaField('Fecha de recepción', validators=[
         DataRequired(message='Seleccione una fecha.'),
         NoFutura(),
     ], default=date.today)
-    anioCert = IntegerField('Año del Certificado', validators=[
+    anioCert = IntegerField('Año del certificado', validators=[
         DataRequired(message='Este campo es obligatorio.'),
         NumberRange(min=2000, max=2100, message='Ingrese un año entre 2000 y 2100.'),
     ])
-    tipoCert = SelectField('Tipo de Certificado', coerce=int, validators=[
+    tipoCert = SelectField('Tipo de certificado', coerce=int, validators=[
         DataRequired(message='Seleccione un tipo de certificado.'),
     ])
-    folioInicial = IntegerField('Folio Inicial', validators=[
+    folioInicial = IntegerField('Folio inicial', validators=[
         DataRequired(message='Este campo es obligatorio.'),
         NumberRange(min=1, max=FOLIO_MAX,
                     message=f'Ingrese un número de folio entre 1 y {FOLIO_MAX}.'),
     ])
-    folioFinal = IntegerField('Folio Final', validators=[
+    folioFinal = IntegerField('Folio final', validators=[
         DataRequired(message='Este campo es obligatorio.'),
         NumberRange(min=1, max=FOLIO_MAX,
                     message=f'Ingrese un número de folio entre 1 y {FOLIO_MAX}.'),
     ])
-    submit = SubmitField('Registrar Recepción')
+    submit = SubmitField('Registrar recepción')
     # Las ediciones lo sobrescriben por instancia: su propio rango no cuenta
     # como solape.
     excluir_id = None
@@ -131,13 +131,13 @@ class RecepcionItemForm(Form):
 
 class RecepcionLoteForm(FlaskForm):
     """Nueva recepción: fecha + renglones; se guardan todos o ninguno."""
-    fecha = FechaLatinaField('Fecha de Recepción', validators=[
+    fecha = FechaLatinaField('Fecha de recepción', validators=[
         DataRequired(message='Seleccione una fecha.'),
         NoFutura(),
     ], default=date.today)
     items = FieldList(FormField(RecepcionItemForm), min_entries=1,
                       max_entries=MAX_RENGLONES_RECEPCION)
-    submit = SubmitField('Registrar Recepción')
+    submit = SubmitField('Registrar recepción')
 
     def set_tipos(self, choices):
         for item in self.items:

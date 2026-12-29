@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Editar Devolución{% endblock %}
+{% block title %}Editar devolución{% endblock %}
 {% from 'components/migas.html' import migas %}
 {% from 'components/editor_folios.html' import editor_folios %}
 {% block migas %}{{ migas([('Devoluciones', url_for('devoluciones.index')), ('Devolución #' ~ devolucion.id, url_for('devoluciones.detalle', id=devolucion.id)), ('Editar', none)]) }}{% endblock %}
@@ -8,7 +8,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-semibold mb-0">
-        Editar Devolución #{{ devolucion.id }}
+        Editar devolución #{{ devolucion.id }}
     </h4>
     <a href="{{ url_for('devoluciones.detalle', id=devolucion.id) }}" class="btn btn-outline-secondary">
         <i class="fas fa-arrow-left me-1"></i>Volver

@@ -175,7 +175,7 @@ def test_folios_menu_validar_sweetalert_y_modal(pagina, base_url):
     assert 'Mostrando 1–1 de 1' in pagina.content()
     assert pagina.locator('#limpiar-filtros').is_visible()
 
-    # «Marcar Digitados»: filtros + casillas de devueltos sin digitar, con confirmación.
+    # «Marcar digitados»: filtros + casillas de devueltos sin digitar, con confirmación.
     pagina.click('[data-marcar-digitados]')
     popup = pagina.locator('.swal2-popup')
     popup.locator('#md-centro').select_option(label='Hospital Central')
@@ -312,7 +312,7 @@ def test_entrega_sugerido_rango_y_guardado(pagina, base_url):
     pagina.fill('#recibidoPor', 'Ana Pérez')
     pagina.click('[data-factura-registrar]')
     dialogo = pagina.locator('.swal2-popup')
-    expect(dialogo).to_contain_text('Centro de Salud: Hospital Central')
+    expect(dialogo).to_contain_text('Centro de salud: Hospital Central')
     expect(dialogo).to_contain_text('10 folios afectados')
     expect(dialogo.locator('li')).to_have_text(['Defunciones 2026: 1100–1109 (10 folios)'])
     pagina.click('.swal2-confirm')
@@ -342,7 +342,7 @@ def test_devolucion_seleccion_sobre_pendientes(pagina, base_url):
     fila.locator('[data-campo=hasta]').fill('1022')
     expect(fila.locator('[data-campo=mensaje]')).to_have_text('5 de 5 pendientes')
     pagina.click('[data-factura-registrar]')
-    expect(pagina.locator('.swal2-popup')).to_contain_text('Centro de Salud: Hospital Central')
+    expect(pagina.locator('.swal2-popup')).to_contain_text('Centro de salud: Hospital Central')
     expect(pagina.locator('.swal2-popup')).to_contain_text('5 folios afectados')
     expect(pagina.locator('.swal2-popup li')).to_have_text(['Defunciones 2026: 1018–1022 (5 folios)'])
     pagina.click('.swal2-cancel')  # cancelar no envía ni deja el botón trabado

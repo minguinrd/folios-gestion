@@ -25,7 +25,7 @@
         <form method="GET" id="filterForm" class="row g-3 align-items-end">
             {{ filtro_anio(anios, current_anio, 'col-md-3') }}
             <div class="col-md-4">
-                <label class="form-label small fw-semibold" for="tipoCert">Tipo Certificado</label>
+                <label class="form-label small fw-semibold" for="tipoCert">Tipo certificado</label>
                 <select id="tipoCert" name="tipoCert" class="form-select form-select-sm">
                     <option value="">Todos</option>
                     {% for t in tipos %}
@@ -65,26 +65,26 @@
 
 <div class="row g-3 mb-4" aria-live="polite">
     <div class="col-md-4">
-        <div class="card border-0 shadow-sm bg-primary text-white">
-            <div class="card-body text-center">
-                <h3 class="mb-0" id="statTotal">0</h3>
-                <small>Total Folios</small>
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="small text-muted">Total folios</div>
+                <div class="kpi-value" id="statTotal">0</div>
             </div>
         </div>
     </div>
     <div class="col-md-4">
-        <div class="card border-0 shadow-sm bg-danger text-white">
-            <div class="card-body text-center">
-                <h3 class="mb-0" id="statEntregados">0</h3>
-                <small>Entregados</small>
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="small text-muted">Entregados</div>
+                <div class="kpi-value" id="statEntregados">0</div>
             </div>
         </div>
     </div>
     <div class="col-md-4">
-        <div class="card border-0 shadow-sm bg-success text-white">
-            <div class="card-body text-center">
-                <h3 class="mb-0" id="statDevueltos">0</h3>
-                <small>Devueltos</small>
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="small text-muted">Devueltos</div>
+                <div class="kpi-value" id="statDevueltos">0</div>
             </div>
         </div>
     </div>
@@ -92,7 +92,7 @@
 
 <div class="card border-0 shadow-sm">
     <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
-        <h6 class="mb-0 fw-semibold">Detalle de Folios</h6>
+        <h6 class="mb-0 fw-semibold">Detalle de folios</h6>
         <input type="text" class="form-control form-control-sm w-auto" id="tableSearch" aria-label="Buscar en tabla" placeholder="Buscar en tabla...">
     </div>
     <div class="card-body p-0">
@@ -118,10 +118,10 @@
                         <th>Digitado</th>
                         <th>Escaneado</th>
                         <th>Nulo</th>
-                        <th>F. Entrega</th>
+                        <th>F. entrega</th>
                         <th>Entregado por</th>
-                        <th>F. Devolución</th>
-                        <th>Recibido Por</th>
+                        <th>F. devolución</th>
+                        <th>Recibido por</th>
                         <th>Memo</th>
                     </tr>
                 </thead>

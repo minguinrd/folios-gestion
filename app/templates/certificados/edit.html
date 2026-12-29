@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Editar Tipo de Certificado{% endblock %}
+{% block title %}Editar tipo de certificado{% endblock %}
 {% from 'components/migas.html' import migas %}
 {% block migas %}{{ migas([('Certificados', url_for('certificados.index')), (cert.name, none)]) }}{% endblock %}
 

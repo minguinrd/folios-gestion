@@ -105,7 +105,7 @@ def test_edit_get_muestra_form_con_valores(admin_client, tipo):
     resp = admin_client.get('/recepcion/1/edit')
     text = resp.get_data(as_text=True)
     assert resp.status_code == 200
-    assert 'Editar Recepción' in text
+    assert 'Editar recepción' in text
     assert 'Guardar cambios' in text
     assert 'value="100"' in text
     assert 'value="105"' in text

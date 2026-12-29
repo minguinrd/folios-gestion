@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Importar Folios{% endblock %}
+{% block title %}Importar folios{% endblock %}
 {% from 'components/migas.html' import migas %}
 {% block migas %}{{ migas([('Estados', url_for('folios.index')), ('Validar nulos' if modo|default('digitado') == 'nulo' else 'Validar digitado', none)]) }}{% endblock %}
 
@@ -10,7 +10,7 @@
 {% set cancel_url = url_for('folios.importar_nulos') if modo == 'nulo' else url_for('folios.importar') %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-semibold mb-0">
-        {{ 'Validar Nulos' if modo == 'nulo' else 'Importar Folios' }}
+        {{ 'Validar nulos' if modo == 'nulo' else 'Importar folios' }}
     </h4>
     <div class="d-flex gap-2">
         <a href="{{ url_for('folios.plantilla') }}" class="btn btn-outline-success">

@@ -12,21 +12,21 @@ class DevolucionForm(FlaskForm):
     folio_ids = SelectMultipleField('Folios', coerce=int, validators=[
         DataRequired(message='Seleccione al menos un folio.'),
     ])
-    fechaDevolucion = FechaLatinaField('Fecha de Devolución', validators=[
+    fechaDevolucion = FechaLatinaField('Fecha de devolución', validators=[
         DataRequired(message='Seleccione una fecha.'),
         NoFutura(),
     ], default=date.today)
-    centroId = SelectField('Centro de Salud', coerce=coerce_id_opcional,
+    centroId = SelectField('Centro de salud', coerce=coerce_id_opcional,
                            validators=[DataRequired(message='Seleccione el centro de salud.')])
     # En blanco: el folio queda «Devuelto vacío» (reasignable) y la entrega
     # pasa al historial del folio con esta fecha de devolución.
     en_blanco = BooleanField('Folios en blanco (sin llenar): devolver vacíos para reasignar')
-    submit = SubmitField('Registrar Devolución')
+    submit = SubmitField('Registrar devolución')
 
 
 class DevolucionEditForm(FlaskForm):
     """Encabezado de una devolución: la fecha se aplica a todos sus folios."""
-    fechaDevolucion = FechaLatinaField('Fecha de Devolución', validators=[
+    fechaDevolucion = FechaLatinaField('Fecha de devolución', validators=[
         DataRequired(message='Seleccione una fecha.'),
         NoFutura(),
     ])

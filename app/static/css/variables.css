@@ -131,7 +131,18 @@
     box-shadow: 0 0 0 0.25rem rgba(var(--primary-rgb), 0.25);
 }
 
-/* El ámbar de Bootstrap (#ffc107) da 1.6:1 sobre blanco. */
+/* Botones delineados: los tonos de Bootstrap no llegan a 4.5:1 sobre --bg. */
+[data-bs-theme="light"] {
+    --bs-code-color: #A61E5C;
+}
+
+[data-bs-theme="light"] .btn-outline-secondary { --bs-btn-color: var(--text-muted-tone); }
+[data-bs-theme="light"] .btn-outline-success { --bs-btn-color: #146C43; }
+[data-bs-theme="light"] .btn-outline-danger { --bs-btn-color: #B02A37; }
+[data-bs-theme="light"] .btn-outline-info { --bs-btn-color: #087990; --bs-btn-border-color: #087990; }
+[data-bs-theme="dark"] .btn-outline-success { --bs-btn-color: #75B798; }
+[data-bs-theme="dark"] .btn-outline-danger { --bs-btn-color: #EA868F; }
+
 [data-bs-theme="light"] .btn-outline-warning {
     --bs-btn-color: #92400E;
     --bs-btn-border-color: #B45309;

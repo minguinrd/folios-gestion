@@ -9,7 +9,7 @@ class TipoCertificadoForm(FlaskForm):
         Length(min=3, max=255, message='Debe tener entre 3 y 255 caracteres.'),
     ])
     descripcion = TextAreaField('Descripción')
-    color = StringField('Color de Etiqueta', default='#0D6EFD',
+    color = StringField('Color de etiqueta', default='#0D6EFD',
         validators=[Regexp(r'^#[0-9A-Fa-f]{6}$', message='Formato de color inválido. Use #RRGGBB.')])
     # Reactivación: delete solo desactiva; edit es la única forma de volver.
     activo = BooleanField('Activo', default=True)

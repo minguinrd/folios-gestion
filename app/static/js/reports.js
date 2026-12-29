@@ -85,9 +85,9 @@
                 + '<td><i class="fas ' + (f.escaneado ? 'fa-check text-success' : 'fa-times text-muted') + '" aria-hidden="true"></i><span class="visually-hidden">' + (f.escaneado ? 'Sí' : 'No') + '</span></td>'
                 + '<td><i class="fas ' + (f.nulo ? 'fa-check text-success' : 'fa-times text-muted') + '" aria-hidden="true"></i><span class="visually-hidden">' + (f.nulo ? 'Sí' : 'No') + '</span></td>'
                 + '<td>' + (f.fechaEntrega ? escapeHtml(f.fechaEntrega) : '<span class="text-muted">-</span>') + '</td>'
-                + '<td>' + (f.entregado_por ? '<span class="badge bg-primary">' + escapeHtml(f.entregado_por) + '</span>' : '<span class="text-muted">-</span>') + '</td>'
+                + '<td>' + (f.entregado_por ? escapeHtml(f.entregado_por) : '<span class="text-muted">-</span>') + '</td>'
                 + '<td>' + (f.fechaDevolucion ? escapeHtml(f.fechaDevolucion) : '<span class="text-muted">-</span>') + '</td>'
-                + '<td>' + (f.recibido_por ? '<span class="badge bg-success">' + escapeHtml(f.recibido_por) + '</span>' : '<span class="text-muted">-</span>') + '</td>'
+                + '<td>' + (f.recibido_por ? escapeHtml(f.recibido_por) : '<span class="text-muted">-</span>') + '</td>'
                 + '<td>' + (f.memo ? escapeHtml(f.memo) : '<span class="text-muted">-</span>') + '</td>'
                 + '</tr>';
         });

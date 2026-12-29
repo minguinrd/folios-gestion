@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
 
-{% block title %}Subir Escaneos{% endblock %}
+{% block title %}Subir escaneos{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-semibold mb-0">
-        Subir Escaneos
+        Subir escaneos
     </h4>
     <div class="d-flex gap-2">
         <form method="POST" action="{{ url_for('folios.validar_escaneados') }}" class="d-inline"

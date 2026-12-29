@@ -5,7 +5,7 @@
 {%- endmacro %}
 {% from 'components/estados.html' import estado_badge %}
 
-{% block title %}Detalle Folio #{{ folio.folio }}{% endblock %}
+{% block title %}Detalle folio #{{ folio.folio }}{% endblock %}
 {% from 'components/migas.html' import migas %}
 {% block migas %}{{ migas([('Estados', url_for('folios.index')), ('Folio ' ~ folio.folio, none)]) }}{% endblock %}
 
@@ -103,7 +103,7 @@
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white border-bottom">
-                <h6 class="mb-0 fw-semibold">Información del Folio</h6>
+                <h6 class="mb-0 fw-semibold">Información del folio</h6>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -113,7 +113,7 @@
                         <td class="fw-bold">{{ folio.folio }}</td>
                     </tr>
                     <tr>
-                        <td class="text-muted">Tipo Certificado</td>
+                        <td class="text-muted">Tipo certificado</td>
                         <td><span class="badge" style="background-color: {{ folio.tipo_cert.color or '#0D6EFD' }}">{{ folio.tipo_cert.name }}</span></td>
                     </tr>
                     <tr>
@@ -154,7 +154,7 @@
                         <td>{% if folio.nulo %}<span class="badge bg-danger">Nulo</span>{% else %}No{% endif %}</td>
                     </tr>
                     <tr>
-                        <td class="text-muted">Fecha Creación</td>
+                        <td class="text-muted">Fecha creación</td>
                         <td>{{ (folio.createAt|localtime).strftime('%d/%m/%Y %H:%M') if folio.createAt else '-' }}</td>
                     </tr>
                 </table>
@@ -223,7 +223,7 @@
                         <td>{{ enlace_centro(folio.entrega.centro.id, folio.entrega.centro.name) }}</td>
                     </tr>
                     <tr>
-                        <td class="text-muted">Fecha Entrega</td>
+                        <td class="text-muted">Fecha entrega</td>
                         <td>{{ folio.entrega.fechaEntrega.strftime('%d/%m/%Y') }}</td>
                     </tr>
                     <tr>
@@ -249,7 +249,7 @@
                         <td>{{ enlace_centro(folio.devolucion.centro.id, folio.devolucion.centro.name) }}</td>
                     </tr>
                     <tr>
-                        <td class="text-muted">Fecha Devolución</td>
+                        <td class="text-muted">Fecha devolución</td>
                         <td>{{ folio.devolucion.fechaDevolucion.strftime('%d/%m/%Y') }}</td>
                     </tr>
                     <tr>

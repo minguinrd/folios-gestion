@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
 
-{% block title %}Editar Centro{% endblock %}
+{% block title %}Editar centro{% endblock %}
 {% from 'components/migas.html' import migas %}
 {% block migas %}{{ migas([('Centros', url_for('centros.index')), (centro.name, url_for('centros.detail', id=centro.id)), ('Editar', none)]) }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-semibold mb-0">
-        Editar Centro: {{ centro.name }}
+        Editar centro: {{ centro.name }}
     </h4>
     <a href="{{ url_for('centros.index') }}" class="btn btn-outline-secondary">
         <i class="fas fa-arrow-left me-1"></i>Volver

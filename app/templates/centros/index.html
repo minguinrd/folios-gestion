@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
 {% block datatables_css %}{% include 'components/datatables_css.html' %}{% endblock %}
 
-{% block title %}Gestión de Centros{% endblock %}
+{% block title %}Gestión de centros{% endblock %}
 {% block datatables_js %}{% include 'components/datatables_js.html' %}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-semibold mb-0">
-        Gestión de Centros de Salud
+        Gestión de centros de salud
     </h4>
     <div class="d-flex gap-2 align-items-center">
         <div class="btn-group">
@@ -20,7 +20,7 @@
         </div>
         {% if puede('centros.gestionar') %}
         <a href="{{ url_for('centros.create') }}" class="btn btn-primary">
-            <i class="fas fa-plus me-1"></i>Nuevo Centro
+            <i class="fas fa-plus me-1"></i>Nuevo centro
         </a>
         {% endif %}
         {% if puede('centros.importar') %}

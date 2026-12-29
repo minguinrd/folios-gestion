@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
 
-{% block title %}Nuevo Usuario{% endblock %}
+{% block title %}Nuevo usuario{% endblock %}
 {% from 'components/migas.html' import migas %}
 {% block migas %}{{ migas([('Usuarios', url_for('usuarios.index')), ('Nuevo usuario', none)]) }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="fw-semibold mb-0">
-        Nuevo Usuario
+        Nuevo usuario
     </h4>
     <a href="{{ url_for('usuarios.index') }}" class="btn btn-outline-secondary">
         <i class="fas fa-arrow-left me-1"></i>Volver

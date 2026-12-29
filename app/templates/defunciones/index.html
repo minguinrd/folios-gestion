@@ -36,7 +36,7 @@
             {{ filtro_anio(anios, filtros.anio, 'col-md-2') }}
             {% if tipos|length > 1 %}
             <div class="col-md-2">
-                <label class="form-label small fw-semibold" for="tipoCert">Tipo Certificado</label>
+                <label class="form-label small fw-semibold" for="tipoCert">Tipo certificado</label>
                 <select id="tipoCert" name="tipoCert" class="form-select form-select-sm">
                     <option value="">Todos</option>
                     {% for t in tipos %}
@@ -46,7 +46,7 @@
             </div>
             {% endif %}
             <div class="col-md-2">
-                <label class="form-label small fw-semibold" for="centroId">Centro de Salud</label>
+                <label class="form-label small fw-semibold" for="centroId">Centro de salud</label>
                 <select id="centroId" name="centroId" class="form-select form-select-sm">
                     <option value="">Todos</option>
                     {% for c in centros %}
@@ -64,7 +64,7 @@
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label small fw-semibold" for="busqueda">Buscar Folio</label>
+                <label class="form-label small fw-semibold" for="busqueda">Buscar folio</label>
                 <input type="text" id="busqueda" name="busqueda" class="form-control form-control-sm"
                        placeholder="Número de folio..." value="{{ filtros.busqueda }}" inputmode="numeric" autocomplete="off">
             </div>
