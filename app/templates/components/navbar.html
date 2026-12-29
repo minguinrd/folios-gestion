@@ -19,10 +19,16 @@
                 <i class="fas fa-mobile-screen-button" aria-hidden="true"></i><span class="d-none d-md-inline small ms-1">Instalar app</span>
             </button>
             {# Usuarios con sesión activa (latido de /api/en-linea cada 30 s, ver main.js) #}
-            <span class="text-white small me-2" id="usuarios-en-linea" title="Usuarios en línea"
-                  aria-label="Usuarios en línea">
-                <i class="fas fa-users me-1" aria-hidden="true"></i><span id="usuarios-en-linea-n" aria-live="off">…</span>
-            </span>
+            <div class="en-linea me-2" id="usuarios-en-linea">
+                <button type="button" class="btn btn-link text-white text-decoration-none small p-1"
+                        aria-label="Usuarios en línea" aria-describedby="usuarios-en-linea-panel">
+                    <i class="fas fa-users me-1" aria-hidden="true"></i><span id="usuarios-en-linea-n" aria-live="off">…</span>
+                </button>
+                <div class="en-linea-panel" id="usuarios-en-linea-panel">
+                    <div class="fw-semibold small mb-2">Usuarios en línea</div>
+                    <ul class="list-unstyled mb-0" id="usuarios-en-linea-lista"></ul>
+                </div>
+            </div>
             <button class="btn btn-link text-white text-decoration-none me-1" id="theme-toggle"
                     aria-label="Cambiar a tema oscuro" aria-pressed="false">
                 <i class="fas fa-moon" aria-hidden="true"></i>

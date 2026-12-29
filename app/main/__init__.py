@@ -23,9 +23,9 @@ def index():
 @login_required
 @limiter.exempt
 def api_en_linea():
-    """Latido de presencia + conteo de usuarios activos en la ventana.
+    """Latido de presencia + usuarios activos en la ventana (nombre y foto).
 
-    Solo devuelve el número (no quién): lo ve cualquier usuario autenticado.
+    Lo ve cualquier usuario autenticado: no agregar email, rol ni username.
     El estado vive en la DB porque gunicorn corre 4 workers.
     """
     ahora = utcnow()
@@ -37,8 +37,11 @@ def api_en_linea():
         .values(ultima_actividad=ahora, updated_at=Usuario.updated_at)
     )
     db.session.commit()
-    total = Usuario.query.filter(
+    usuarios = Usuario.query.filter(
         Usuario.activo.is_(True),
         Usuario.ultima_actividad >= ahora - VENTANA_EN_LINEA,
-    ).count()
-    return jsonify(total=total)
+    ).order_by(Usuario.name, Usuario.id).all()
+    return jsonify(total=len(usuarios), usuarios=[
+        {'nombre': u.name or u.username, 'foto': u.foto_url(), 'yo': u.id == current_user.id}
+        for u in usuarios
+    ])

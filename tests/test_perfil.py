@@ -23,7 +23,7 @@ def _clave(actual='pass12345', nueva='nueva123', confirma=None):
 
 
 @pytest.mark.parametrize('ruta,metodo', [
-    ('/perfil/', 'get'), ('/perfil/', 'post'), ('/perfil/foto', 'get'),
+    ('/perfil/', 'get'), ('/perfil/', 'post'), ('/perfil/foto/1', 'get'),
     ('/perfil/contrasena', 'post'), ('/perfil/quitar-foto', 'post')])
 def test_exige_sesion(client, ruta, metodo):
     resp = getattr(client, metodo)(ruta)
@@ -39,15 +39,15 @@ def test_cambia_nombre_y_nada_mas(auth_client, operador):
 
 
 def test_foto_se_guarda_se_sirve_y_se_quita(auth_client, operador):
-    assert auth_client.get('/perfil/foto').status_code == 404
+    assert auth_client.get(f'/perfil/foto/{operador.id}').status_code == 404
     auth_client.post('/perfil/', data=_foto())
-    resp = auth_client.get('/perfil/foto')
+    resp = auth_client.get(f'/perfil/foto/{operador.id}')
     assert (resp.data, resp.mimetype) == (JPG, 'image/jpeg')
     assert 'private' in resp.headers['Cache-Control']
-    assert '/perfil/foto?v=' in auth_client.get('/dashboard/').get_data(as_text=True)
+    assert f'/perfil/foto/{operador.id}?v=' in auth_client.get('/dashboard/').get_data(as_text=True)
 
     auth_client.post('/perfil/quitar-foto')
-    assert auth_client.get('/perfil/foto').status_code == 404
+    assert auth_client.get(f'/perfil/foto/{operador.id}').status_code == 404
 
 
 @pytest.mark.parametrize('datos,nombre,mensaje', [

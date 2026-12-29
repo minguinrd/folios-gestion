@@ -414,11 +414,54 @@ document.addEventListener('DOMContentLoaded', function() {
     // de presencia de esta pestaña; se pausa mientras la pestaña está oculta.
     const enLineaN = document.getElementById('usuarios-en-linea-n');
     if (enLineaN) {
+        const enLinea = document.getElementById('usuarios-en-linea');
+        const enLineaLista = document.getElementById('usuarios-en-linea-lista');
+        let pintados = '';
+
+        const iconoGenerico = function() {
+            const i = document.createElement('i');
+            i.className = 'fas fa-user-circle text-muted';
+            i.setAttribute('aria-hidden', 'true');
+            return i;
+        };
+        const pintarEnLinea = function(usuarios) {
+            // Sin cambios no se repinta: conserva el desplazamiento de la lista.
+            const clave = JSON.stringify(usuarios);
+            if (clave === pintados) return;
+            pintados = clave;
+            enLineaLista.replaceChildren(...usuarios.map(function(u) {
+                const li = document.createElement('li');
+                let avatar = iconoGenerico();
+                if (u.foto) {
+                    avatar = document.createElement('img');
+                    avatar.alt = '';
+                    avatar.onerror = function() { avatar.replaceWith(iconoGenerico()); };
+                    avatar.src = u.foto;
+                }
+                const nombre = document.createElement('span');
+                nombre.className = 'text-truncate';
+                nombre.textContent = u.nombre + (u.yo ? ' (usted)' : '');
+                li.append(avatar, nombre);
+                return li;
+            }));
+        };
+        // El panel se abre con CSS (:hover / :focus-within); Escape lo cierra.
+        document.addEventListener('keydown', function(e) {
+            if (e.key !== 'Escape') return;
+            enLinea.classList.add('cerrada');
+        });
+        ['mouseenter', 'focusin'].forEach(function(ev) {
+            enLinea.addEventListener(ev, function() { enLinea.classList.remove('cerrada'); });
+        });
+
         const latir = function() {
             if (document.hidden) return;
             fetch('/api/en-linea')
                 .then(r => (r.ok ? r.json() : Promise.reject()))
-                .then(data => { enLineaN.textContent = String(data.total); })
+                .then(data => {
+                    enLineaN.textContent = String(data.total);
+                    pintarEnLinea(data.usuarios);
+                })
                 .catch(() => { /* conserva el último valor */ });
         };
         latir();

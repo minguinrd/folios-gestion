@@ -1,3 +1,4 @@
+from flask import url_for
 from app.extensions import db
 from app.models.marca import IMAGEN
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -35,6 +36,14 @@ class Usuario(UserMixin, db.Model):
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
+
+    def foto_url(self):
+        """URL de su foto, o None si no tiene. `v` cambia al editar el usuario:
+        la caché del navegador no se queda con la foto anterior."""
+        if not self.foto_mime:
+            return None
+        v = self.updated_at.strftime('%Y%m%d%H%M%S') if self.updated_at else 0
+        return url_for('perfil.foto', id=self.id, v=v)
 
     def is_admin(self):
         return self.rol == 'admin'

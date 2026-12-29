@@ -563,3 +563,16 @@ def test_perfil_foto_se_reduce_antes_de_subir(pagina, base_url, tmp_path):
     foto = pagina.locator('nav.navbar img[data-avatar]')
     expect(foto).to_be_visible()
     assert foto.evaluate('i => [i.naturalWidth, i.naturalHeight]') == [256, 256]
+
+
+def test_usuarios_en_linea_lista_al_pasar_el_mouse(pagina, base_url):
+    pagina.goto(f'{base_url}/dashboard/')
+    panel = pagina.locator('#usuarios-en-linea-panel')
+    yo = panel.locator('li', has_text='(usted)')
+    expect(panel).to_be_hidden()
+    pagina.hover('#usuarios-en-linea button')
+    expect(yo.locator('img')).to_be_visible()  # la foto que subió la prueba anterior
+    yo.hover()                                 # el mouse entra al panel sin cerrarlo
+    expect(panel).to_be_visible()
+    pagina.keyboard.press('Escape')
+    expect(panel).to_be_hidden()

@@ -11,7 +11,8 @@ def test_requiere_login(client):
 
 
 def test_cuenta_al_usuario_que_late(auth_client):
-    assert auth_client.get('/api/en-linea').get_json() == {'total': 1}
+    assert auth_client.get('/api/en-linea').get_json() == {
+        'total': 1, 'usuarios': [{'nombre': 'Operador', 'foto': None, 'yo': True}]}
 
 
 def test_ventana_y_activos(auth_client, app):
@@ -24,7 +25,19 @@ def test_ventana_y_activos(auth_client, app):
     reciente.ultima_actividad = utcnow() - timedelta(seconds=30)
     db.session.commit()
     # yo + reciente; ni el expirado ni el desactivado
-    assert auth_client.get('/api/en-linea').get_json() == {'total': 2}
+    datos = auth_client.get('/api/en-linea').get_json()
+    assert datos['total'] == 2
+    assert [(u['nombre'], u['yo']) for u in datos['usuarios']] == [('Operador', True), ('Reciente', False)]
+
+
+def test_lista_trae_la_foto_de_los_demas(auth_client, app):
+    otro = make_user('ana')
+    otro.ultima_actividad = utcnow()
+    otro.foto, otro.foto_mime = b'\xff\xd8\xffx', 'image/jpeg'
+    db.session.commit()
+    ana = auth_client.get('/api/en-linea').get_json()['usuarios'][0]
+    assert ana['nombre'] == 'Ana'
+    assert auth_client.get(ana['foto']).data == b'\xff\xd8\xffx'
 
 
 def test_latido_no_toca_updated_at(auth_client, operador):

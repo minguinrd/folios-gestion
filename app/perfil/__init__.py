@@ -1,16 +1,18 @@
 """Mi perfil: cada usuario cambia su nombre, su foto y su contraseña.
 
-Siempre actúa sobre `current_user` (ninguna ruta recibe un id). Usuario, email
-y rol los sigue cambiando solo quien gestiona usuarios.
+Los cambios son siempre sobre `current_user` (solo la foto se puede ver de otros).
+Usuario, email y rol los sigue cambiando solo quien gestiona usuarios.
 """
 
 from flask import Blueprint, abort, flash, redirect, render_template, url_for
 from flask_login import current_user, login_required
 
 from app.extensions import db, limiter
+from app.models import Usuario
 from app.perfil.forms import ContrasenaForm, PerfilForm
 from app.services.audit import log_audit
 from app.services.imagenes import imagen_response, leer_imagen
+from app.services.queries import get_or_404
 
 perfil_bp = Blueprint('perfil', __name__, url_prefix='/perfil')
 
@@ -93,12 +95,13 @@ def quitar_foto():
     return redirect(url_for('perfil.index'))
 
 
-@perfil_bp.route('/foto')
+@perfil_bp.route('/foto/<int:id>')
 @limiter.exempt
 @login_required
-def foto():
-    """Foto propia: la barra superior la pide en cada página."""
-    if not current_user.foto_mime:
+def foto(id):
+    """Foto de un usuario: la piden la barra superior y la lista de en línea."""
+    usuario = get_or_404(Usuario, id)
+    if not usuario.foto_mime:
         abort(404)
-    return imagen_response(current_user.foto, current_user.foto_mime,
+    return imagen_response(usuario.foto, usuario.foto_mime,
                            cache='private, max-age=3600')
