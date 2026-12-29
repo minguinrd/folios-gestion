@@ -339,6 +339,9 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.29.0 a 1.29.1:** sin migración (`pull` + `up -d`). Cerrar sesión quita al usuario de
+«Usuarios en línea» al momento.
+
 **De 1.28.0 a 1.29.0:** sin migración (`pull` + `up -d`). `/api/en-linea` devuelve también el
 nombre y la foto de los conectados (antes solo el número) a cualquier usuario con sesión.
 
