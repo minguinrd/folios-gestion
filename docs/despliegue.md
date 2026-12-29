@@ -339,6 +339,9 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.27.0 a 1.27.1:** sin migración (`pull` + `up -d`). Centros y tipos creados a mano nacen
+activos. Los que se crearon antes siguen inactivos: revisarlos y marcar «Activo» en su edición.
+
 **De 1.26.5 a 1.27.0:** sin migración (`pull` + `up -d`). El detalle de Centros y sus exports
 filtran por el año del folio (sin `anioCert` = año en curso; antes salían todos) y existe el permiso
 `centros.ver`, sin concederse a nadie. El resto es interfaz; los datos no se tocan.
