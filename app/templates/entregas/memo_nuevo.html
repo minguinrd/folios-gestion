@@ -9,8 +9,8 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h4 class="fw-bold mb-0">
-        <i class="fas fa-file-signature me-2 text-primary"></i>{{ 'Editar memorándum ' ~ memo.numero if memo else 'Nuevo memorándum de entrega' }}
+    <h4 class="fw-semibold mb-0">
+        {{ 'Editar memorándum ' ~ memo.numero if memo else 'Nuevo memorándum de entrega' }}
     </h4>
     <a href="{{ url_for('entregas.memo_detalle', id=memo.id) if memo else url_for('entregas.memos') }}" class="btn btn-outline-secondary">
         <i class="fas fa-arrow-left me-1"></i>Volver
@@ -82,7 +82,7 @@
     {# Ítems + pie #}
     <div class="card border-0 shadow-sm mb-3">
         <div class="card-header bg-white border-bottom">
-            <h6 class="mb-0 fw-semibold"><i class="fas fa-list-ol me-2 text-primary" aria-hidden="true"></i>{{ 'Folios del memo' if memo else 'Folios a reservar' }}</h6>
+            <h6 class="mb-0 fw-semibold">{{ 'Folios del memo' if memo else 'Folios a reservar' }}</h6>
         </div>
         <div class="card-body">
             {% for error in form.folio_ids.errors %}

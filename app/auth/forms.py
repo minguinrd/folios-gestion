@@ -11,7 +11,7 @@ class LoginForm(FlaskForm):
     password = PasswordField('Contraseña', validators=[
         DataRequired(message='Ingrese su contraseña.'),
     ])
-    submit = SubmitField('Iniciar Sesión')
+    submit = SubmitField('Iniciar sesión')
 
 
 class RegistroForm(FlaskForm):
@@ -38,4 +38,4 @@ class RegistroForm(FlaskForm):
         DataRequired(message='Este campo es obligatorio.'),
         EqualTo('password', message='Las contraseñas no coinciden.'),
     ])
-    submit = SubmitField('Crear Cuenta')
+    submit = SubmitField('Crear cuenta')

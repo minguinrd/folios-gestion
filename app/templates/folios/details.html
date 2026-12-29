@@ -11,8 +11,8 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h4 class="fw-bold mb-0">
-        <i class="fas fa-file-alt me-2 text-primary"></i>Folio #{{ folio.folio }}
+    <h4 class="fw-semibold mb-0">
+        Folio #{{ folio.folio }}
     </h4>
     <div class="d-flex gap-2">
         {% if puede('folios.perder') %}
@@ -169,7 +169,7 @@
         {% if acceso_def and (folio.tipo_cert.captura_defuncion or (dd is not none and dd.edad is not none)) %}
         <div class="card border-0 shadow-sm mt-4" id="datos-defuncion">
             <div class="card-header bg-white border-bottom">
-                <h6 class="mb-0 fw-semibold"><i class="fas fa-notes-medical me-2 text-primary"></i>BIRMM</h6>
+                <h6 class="mb-0 fw-semibold">BIRMM</h6>
             </div>
             <div class="card-body">
                 {% if dd_visible %}
@@ -213,7 +213,7 @@
         {% if folio.entrega %}
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-header bg-white border-bottom">
-                <h6 class="mb-0 fw-semibold"><i class="fas fa-paper-plane me-2 text-danger"></i>Entrega</h6>
+                <h6 class="mb-0 fw-semibold">Entrega</h6>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -239,7 +239,7 @@
         {% if folio.devolucion %}
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white border-bottom">
-                <h6 class="mb-0 fw-semibold"><i class="fas fa-undo me-2 text-success"></i>Devolución</h6>
+                <h6 class="mb-0 fw-semibold">Devolución</h6>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -265,7 +265,7 @@
         {% if hay_escaneo %}
         <div class="card border-0 shadow-sm {{ 'mt-4' if folio.entrega or folio.devolucion else 'mb-4' }}" id="escaneo">
             <div class="card-header bg-white border-bottom">
-                <h6 class="mb-0 fw-semibold"><i class="fas fa-image me-2 text-primary"></i>Escaneo</h6>
+                <h6 class="mb-0 fw-semibold">Escaneo</h6>
             </div>
             <div class="card-body">
                 <a href="{{ url_for('folios.escaneo', id=folio.id) }}" target="_blank" rel="noopener"
@@ -283,7 +283,7 @@
         <div class="card border-0 shadow-sm mt-4">
             <div class="card-header bg-white border-bottom">
                 <h6 class="mb-0 fw-semibold">
-                    <i class="fas fa-exchange-alt me-2 text-primary"></i>Transferencias ({{ transferencias|length }})
+                    Transferencias ({{ transferencias|length }})
                 </h6>
             </div>
             <div class="card-body">
@@ -312,7 +312,7 @@
         <div class="card border-0 shadow-sm mt-4">
             <div class="card-header bg-white border-bottom">
                 <h6 class="mb-0 fw-semibold">
-                    <i class="fas fa-box-open me-2 text-primary" aria-hidden="true"></i>Entregas anteriores devueltas vacías ({{ devoluciones_vacias|length }})
+                    Entregas anteriores devueltas vacías ({{ devoluciones_vacias|length }})
                 </h6>
             </div>
             <div class="card-body">
@@ -350,7 +350,7 @@
 <div class="card border-0 shadow-sm mt-4" id="comentarios">
     <div class="card-header bg-white border-bottom">
         <h6 class="mb-0 fw-semibold">
-            <i class="fas fa-comments me-2 text-primary"></i>Comentarios ({{ comentarios|length }})
+            Comentarios ({{ comentarios|length }})
         </h6>
     </div>
     <div class="card-body">

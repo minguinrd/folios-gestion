@@ -6,8 +6,8 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h4 class="fw-bold mb-0">
-        <i class="fas fa-tachometer-alt me-2 text-primary" aria-hidden="true"></i>Dashboard
+    <h4 class="fw-semibold mb-0">
+        Dashboard
     </h4>
     <span class="text-muted" id="dashboard-alcance">{% if year %}Año: {{ year }}{% else %}Todos los años{% endif %}{% if tipo_nombre %} · {{ tipo_nombre }}{% endif %}{% if centro_nombre %} · {{ centro_nombre }}{% endif %}</span>
 </div>
@@ -26,7 +26,7 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label small fw-semibold" for="centroId">Centro de Salud</label>
+                <label class="form-label small fw-semibold" for="centroId">Centro de salud</label>
                 <select id="centroId" name="centroId" class="form-select form-select-sm">
                     <option value="">Todos</option>
                     {% for c in centros %}
@@ -47,59 +47,60 @@
 </div>
 
 {% set kpi_list = [
-    ('total', total_folios, 'Total Folios', 'fa-file-alt', 'text-primary'),
-    ('digitado', digitados, 'Digitados', 'fa-check-circle', 'text-success'),
-    ('escaneado', escaneados, 'Escaneados', 'fa-qrcode', 'text-info'),
-    ('nulo', nulos, 'Nulos', 'fa-ban', 'text-danger'),
-    ('reservado', reservados, 'Reservados', 'fa-file-signature', 'text-primary'),
-    ('entregado', entregados, 'Entregados', 'fa-paper-plane', 'text-info'),
-    ('devuelto', devueltos, 'Devueltos', 'fa-undo', 'text-success'),
+    ('total', total_folios, 'Total folios'),
+    ('digitado', digitados, 'Digitados'),
+    ('escaneado', escaneados, 'Escaneados'),
+    ('nulo', nulos, 'Nulos'),
+    ('reservado', reservados, 'Reservados'),
+    ('entregado', entregados, 'Entregados'),
+    ('devuelto', devueltos, 'Devueltos'),
 ] %}
 
 <!-- Disponibles por tipo de certificado -->
 <section class="card border-0 shadow-sm mb-4" aria-labelledby="disponibles-titulo">
     <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
         <h6 class="mb-0 fw-semibold" id="disponibles-titulo">
-            <i class="fas fa-inbox me-2 text-secondary" aria-hidden="true"></i>Folios disponibles
+            Folios disponibles
         </h6>
-        <span class="fs-4 fw-bold" id="disponibles-total" aria-label="Total disponibles: {{ disponibles }}">{{ disponibles }}</span>
+        <span class="text-muted"><span class="fw-semibold text-body num-folio" id="disponibles-total">{{ disponibles }}</span> en total</span>
     </div>
     <div class="card-body">
         {% if centro_nombre %}
         <p class="text-muted small mb-3">Con un centro elegido no hay disponibles: un folio disponible aún no se entregó a ningún centro.</p>
         {% endif %}
-        <div class="row g-3">
+        <div class="talonarios">
             {% for t, cantidad, siguiente in disponibles_tipo %}
-            <div class="col-6 col-md-4 col-lg-3">
-                <div class="border rounded p-3 h-100 disponible-tipo" data-tipo-id="{{ t.id }}"
-                     style="border-left: 4px solid {{ t.color or '#6c757d' }} !important;">
-                    <div class="small text-muted text-truncate" title="{{ t.name }}">{{ t.name }}</div>
-                    <div class="fs-3 fw-bold{% if not cantidad %} text-muted{% endif %}">{{ cantidad }}</div>
-                    <div class="small text-muted siguiente-folio">
-                        {% if siguiente %}Siguiente: <span class="fw-semibold text-body">{{ siguiente[1] }}</span>{% if not year %} ({{ siguiente[0] }}){% endif %}
-                        {% else %}Sin folios disponibles{% endif %}
-                    </div>
+            <div class="talonario{% if not cantidad %} talonario-agotado{% endif %}" data-tipo-id="{{ t.id }}"
+                 style="--tipo: {{ t.color or '#6c757d' }};">
+                <div class="talonario-matriz" aria-hidden="true">N.º</div>
+                <div class="talonario-hoja">
+                    <div class="talonario-tipo text-truncate" title="{{ t.name }}">{{ t.name }}</div>
+                    {% if siguiente %}
+                    <div class="small text-muted">Siguiente folio{% if not year %} ({{ siguiente[0] }}){% endif %}</div>
+                    <div class="talonario-numero num-folio">{{ siguiente[1] }}</div>
+                    {% else %}
+                    <div class="small text-muted">Sin folios disponibles</div>
+                    <div class="talonario-numero num-folio" aria-label="Ninguno">—</div>
+                    {% endif %}
+                    <div class="small text-muted"><span class="talonario-cantidad num-folio">{{ cantidad }}</span> {{ 'disponible' if cantidad == 1 else 'disponibles' }}</div>
                 </div>
             </div>
             {% else %}
-            <div class="col-12 text-center text-muted py-2">No hay tipos de certificado</div>
+            <div class="text-center text-muted py-2">No hay tipos de certificado</div>
             {% endfor %}
         </div>
     </div>
 </section>
 
 <div class="row g-3 mb-4">
-    {% for key, valor, etiqueta, icono, color in kpi_list %}
+    {% for key, valor, etiqueta in kpi_list %}
     <div class="col-6 col-md-4 col-xl">
         <div class="card border-0 shadow-sm h-100 kpi-card" role="button" tabindex="0"
              aria-label="{{ etiqueta }}: {{ valor }}. Ver desglose por tipo"
              data-kpi="{{ key }}">
-            <div class="card-body text-center">
-                <div class="{{ color }} mb-2">
-                    <i class="fas {{ icono }} fa-2x" aria-hidden="true"></i>
-                </div>
-                <h3 class="fw-bold mb-0 kpi-value">{{ valor }}</h3>
-                <small class="text-muted">{{ etiqueta }}</small>
+            <div class="card-body">
+                <div class="small text-muted text-truncate">{{ etiqueta }}</div>
+                <div class="kpi-value">{{ valor }}</div>
             </div>
         </div>
     </div>
@@ -110,7 +111,7 @@
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
         <h6 class="mb-0 fw-semibold">
-            <i class="fas fa-chart-line me-2 text-primary" aria-hidden="true"></i>{{ 'Tendencia mensual' if year else 'Tendencia anual' }}
+            {{ 'Tendencia mensual' if year else 'Tendencia anual' }}
         </h6>
         <div class="d-flex align-items-center gap-3">
             <span class="text-muted small">{{ year or 'Todos los años' }}{% if tipo_nombre %} — {{ tipo_nombre }}{% endif %}{% if centro_nombre %} — {{ centro_nombre }}{% endif %}</span>
@@ -135,12 +136,12 @@
     </div>
 </div>
 
-<div class="row g-4 mt-2">
+<div class="row g-4">
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white border-bottom">
                 <h6 class="mb-0 fw-semibold">
-                    <i class="fas fa-history me-2 text-primary" aria-hidden="true"></i>Últimas Entregas
+                    Últimas entregas
                 </h6>
             </div>
             <div class="card-body p-0">
@@ -156,14 +157,13 @@
                         <tbody>
                             {% for entrega in entregas_recientes %}
                             <tr>
-                                <td class="col-folio"><span class="badge bg-primary">{{ entrega.folio.folio }}</span></td>
+                                <td class="col-folio">{{ entrega.folio.folio }}</td>
                                 <td>{{ entrega.centro.name }}</td>
                                 <td>{{ (entrega.fechaEntrega).strftime('%d/%m/%Y') }}</td>
                             </tr>
                             {% else %}
                             <tr>
                                 <td class="text-center text-muted py-3" colspan="3">
-                                    <i class="fas fa-paper-plane fa-2x mb-2 d-block"></i>
                                     No hay entregas registradas
                                 </td>
                             </tr>
@@ -179,7 +179,7 @@
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white border-bottom">
                 <h6 class="mb-0 fw-semibold">
-                    <i class="fas fa-undo me-2 text-success" aria-hidden="true"></i>Últimas Devoluciones
+                    Últimas devoluciones
                 </h6>
             </div>
             <div class="card-body p-0">
@@ -195,14 +195,13 @@
                         <tbody>
                             {% for dev in devoluciones_recientes %}
                             <tr>
-                                <td class="col-folio"><span class="badge bg-success">{{ dev.folio.folio }}</span></td>
+                                <td class="col-folio">{{ dev.folio.folio }}</td>
                                 <td>{{ dev.centro.name }}</td>
                                 <td>{{ (dev.fechaDevolucion).strftime('%d/%m/%Y') }}</td>
                             </tr>
                             {% else %}
                             <tr>
                                 <td class="text-center text-muted py-3" colspan="3">
-                                    <i class="fas fa-undo fa-2x mb-2 d-block"></i>
                                     No hay devoluciones registradas
                                 </td>
                             </tr>
@@ -219,21 +218,21 @@
 <div class="modal fade" id="kpiModal" tabindex="-1" aria-labelledby="kpiModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header" id="kpiModalHeader">
+            <div class="modal-header">
                 <h5 class="modal-title" id="kpiModalLabel">
-                    <i class="fas me-2" id="kpiModalIcon" aria-hidden="true"></i><span id="kpiModalTitulo"></span>
+                    <span id="kpiModalTitulo"></span>
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar" id="kpiModalClose"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
                 <div class="modal-spinner text-center py-4">
-                    <div class="spinner-border" id="kpiModalSpinner" role="status" aria-hidden="true"></div>
+                    <div class="spinner-border text-primary" role="status" aria-hidden="true"></div>
                     <span class="visually-hidden">Cargando datos</span>
                 </div>
                 <div class="modal-content-box" style="display:none;">
                     <table class="table table-hover mb-0">
                         <thead class="table-light">
-                            <tr><th>Tipo de Certificado</th><th class="text-center">Cantidad</th></tr>
+                            <tr><th>Tipo de certificado</th><th class="text-end">Cantidad</th></tr>
                         </thead>
                         <tbody class="modal-tbody"></tbody>
                     </table>
@@ -248,15 +247,15 @@
 {% block extra_js %}
 <script src="{{ url_for('static', filename='vendor/chartjs/4.4.1/chart.umd.min.js') }}" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4"></script>
 <script nonce="{{ csp_nonce() }}">
-    // Configuración por KPI: título, icono, color de cabecera y mensajes.
+    // Textos del desglose por KPI.
     const KPIS = {
-        total:      { titulo: 'Total Folios por Tipo',        icono: 'fa-file-alt',     header: 'bg-primary text-white',  spinner: 'text-primary',  blanco: true,  vacio: 'No hay folios' },
-        digitado:   { titulo: 'Folios Digitados por Tipo',    icono: 'fa-check-circle', header: 'bg-success text-white',  spinner: 'text-success',  blanco: true,  vacio: 'No hay folios digitados' },
-        escaneado:  { titulo: 'Folios Escaneados por Tipo',   icono: 'fa-qrcode',       header: 'bg-info text-dark',      spinner: 'text-info',     blanco: false, vacio: 'No hay folios escaneados' },
-        nulo:       { titulo: 'Folios Nulos por Tipo',        icono: 'fa-ban',          header: 'bg-danger text-white',   spinner: 'text-danger',   blanco: true, vacio: 'No hay folios nulos' },
-        reservado:  { titulo: 'Folios Reservados por Tipo',   icono: 'fa-file-signature', header: 'bg-primary text-white', spinner: 'text-primary', blanco: true,  vacio: 'No hay folios reservados en memorándums' },
-        entregado:  { titulo: 'Folios Entregados por Tipo',   icono: 'fa-paper-plane',  header: 'bg-info text-dark',      spinner: 'text-info',     blanco: false, vacio: 'No hay folios entregados' },
-        devuelto:   { titulo: 'Folios Devueltos por Tipo',    icono: 'fa-undo',         header: 'bg-success text-white',  spinner: 'text-success',  blanco: true, vacio: 'No hay folios devueltos' }
+        total:      { titulo: 'Total de folios por tipo',   vacio: 'No hay folios' },
+        digitado:   { titulo: 'Folios digitados por tipo',  vacio: 'No hay folios digitados' },
+        escaneado:  { titulo: 'Folios escaneados por tipo', vacio: 'No hay folios escaneados' },
+        nulo:       { titulo: 'Folios nulos por tipo',      vacio: 'No hay folios nulos' },
+        reservado:  { titulo: 'Folios reservados por tipo', vacio: 'No hay folios reservados en memorándums' },
+        entregado:  { titulo: 'Folios entregados por tipo', vacio: 'No hay folios entregados' },
+        devuelto:   { titulo: 'Folios devueltos por tipo',  vacio: 'No hay folios devueltos' }
     };
 
     let kpiModalInstancia = null;
@@ -278,12 +277,7 @@
         const tbody = modalEl.querySelector('.modal-tbody');
         const vacio = modalEl.querySelector('.modal-vacio');
 
-        // Pintar cabecera/estados según la configuración del KPI.
-        document.getElementById('kpiModalHeader').className = 'modal-header ' + cfg.header;
-        document.getElementById('kpiModalIcon').className = 'fas ' + cfg.icono + ' me-2';
         document.getElementById('kpiModalTitulo').textContent = cfg.titulo;
-        document.getElementById('kpiModalClose').className = 'btn-close' + (cfg.blanco ? ' btn-close-white' : '');
-        document.getElementById('kpiModalSpinner').className = 'spinner-border ' + cfg.spinner;
         vacio.textContent = cfg.vacio;
 
         spinner.style.display = 'block';
@@ -312,13 +306,12 @@
                 data.tipos.forEach(t => {
                     const tr = document.createElement('tr');
                     const tdNombre = document.createElement('td');
-                    const badge = document.createElement('span');
-                    badge.className = 'badge';
-                    badge.style.backgroundColor = t.color;
-                    badge.textContent = t.nombre;
-                    tdNombre.appendChild(badge);
+                    const punto = document.createElement('span');
+                    punto.className = 'punto-tipo';
+                    punto.style.backgroundColor = t.color;
+                    tdNombre.append(punto, t.nombre);
                     const tdCantidad = document.createElement('td');
-                    tdCantidad.className = 'text-center fw-bold';
+                    tdCantidad.className = 'text-end num-folio';
                     tdCantidad.textContent = t.cantidad;
                     tr.appendChild(tdNombre);
                     tr.appendChild(tdCantidad);
@@ -352,12 +345,27 @@
                 cargando.style.display = 'none';
                 wrap.style.display = 'block';
 
-                const oscuro = document.documentElement.getAttribute('data-bs-theme') === 'dark';
-                Chart.defaults.color = oscuro ? '#94A3B8' : '#475569';
-                // Rejilla con el borde del tema (oscuro teñido por /temas)
-                Chart.defaults.borderColor = oscuro
-                    ? getComputedStyle(document.documentElement).getPropertyValue('--dark-border').trim()
-                    : '#E2E8F0';
+                const raiz = document.documentElement;
+                Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+                let metricaActual = 'entregas';
+
+                function esOscuro() { return raiz.getAttribute('data-bs-theme') === 'dark'; }
+                function colorBase() {
+                    const css = getComputedStyle(raiz);
+                    return {
+                        texto: css.getPropertyValue('--text-muted-tone').trim(),
+                        rejilla: css.getPropertyValue('--bs-border-color').trim()
+                    };
+                }
+                // En oscuro, el color del tipo se aclara a medias con blanco: un azul
+                // profundo no se distingue sobre la tarjeta.
+                function colorTipo(color) {
+                    if (!esOscuro() || !/^#[0-9a-f]{6}$/i.test(color)) return color;
+                    return '#' + [1, 3, 5].map(function (i) {
+                        const v = parseInt(color.slice(i, i + 2), 16);
+                        return Math.round((v + 255) / 2).toString(16).padStart(2, '0');
+                    }).join('');
+                }
 
                 const porAnio = data.agrupacion === 'anio';
                 const canvas = document.getElementById('tendenciaChart');
@@ -366,27 +374,27 @@
                 // Una serie por tipo (con el color del tipo) y el total en línea punteada.
                 function datasets(metrica) {
                     const tipos = (data.por_tipo || []).map(function (t) {
-                        const hex = /^#[0-9a-f]{6}$/i.test(t.color);
+                        const color = colorTipo(t.color);
                         return {
                             label: t.nombre,
                             data: t[metrica],
                             type: porAnio ? 'bar' : 'line',
-                            borderColor: t.color,
-                            backgroundColor: porAnio ? t.color : (hex ? t.color + '1F' : t.color),
-                            tension: 0.3,
+                            borderColor: color,
+                            backgroundColor: color,
+                            borderWidth: 2,
                             pointRadius: 3
                         };
                     });
+                    const gris = colorBase().texto;
                     tipos.push({
                         label: etiquetaTotal,
                         data: data[metrica],
                         type: 'line',
-                        borderColor: Chart.defaults.color,
-                        backgroundColor: Chart.defaults.color,
+                        borderColor: gris,
+                        backgroundColor: gris,
                         borderDash: [6, 4],
                         borderWidth: 2,
                         fill: false,
-                        tension: 0.3,
                         pointRadius: 2
                     });
                     return tipos;
@@ -399,19 +407,32 @@
                         responsive: true,
                         maintainAspectRatio: false,
                         interaction: { mode: 'index', intersect: false },
-                        plugins: { legend: { position: 'bottom' } },
+                        plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', boxHeight: 6 } } },
                         scales: {
-                            y: { beginAtZero: true, ticks: { precision: 0 } }
+                            x: { grid: { display: false } },
+                            y: { beginAtZero: true, ticks: { precision: 0 }, border: { display: false } }
                         }
                     }
                 });
 
+                function pintar() {
+                    const base = colorBase();
+                    const o = grafico.options;
+                    o.plugins.legend.labels.color = base.texto;
+                    o.scales.x.ticks.color = o.scales.y.ticks.color = base.texto;
+                    o.scales.x.border.color = o.scales.y.grid.color = base.rejilla;
+                    grafico.data.datasets = datasets(metricaActual);
+                    grafico.update();
+                }
+                pintar();
+                // El botón claro/oscuro cambia el atributo sin recargar la página.
+                new MutationObserver(pintar).observe(raiz, { attributeFilter: ['data-bs-theme'] });
+
                 // Entregas / Devoluciones: mismas series por tipo, otra métrica.
                 document.querySelectorAll('#tendencia-metrica [data-metrica]').forEach(function (btn) {
                     btn.addEventListener('click', function () {
-                        const metrica = btn.dataset.metrica;
-                        grafico.data.datasets = datasets(metrica);
-                        grafico.update();
+                        const metrica = metricaActual = btn.dataset.metrica;
+                        pintar();
                         document.querySelectorAll('#tendencia-metrica [data-metrica]').forEach(function (b) {
                             const activo = b === btn;
                             b.classList.toggle('active', activo);

@@ -66,6 +66,14 @@ def test_dashboard_grafico_y_modal_kpi(pagina, base_url):
     assert devoluciones[-1][0] == 'Total'
     pagina.click('#tendencia-metrica [data-metrica="entregas"]')
 
+    # Cambiar de tema sin recargar repinta el gráfico (antes quedaba con los colores viejos).
+    rejilla = "Chart.getChart(document.getElementById('tendenciaChart')).options.scales.y.grid.color"
+    clara = pagina.evaluate(rejilla)
+    pagina.click('#theme-toggle')
+    pagina.wait_for_function(f"{rejilla} !== '{clara}'")
+    pagina.click('#theme-toggle')
+    pagina.wait_for_function(f"{rejilla} === '{clara}'")
+
     pagina.click('.kpi-card[data-kpi="entregado"]')
     expect(pagina.locator('#kpiModal')).to_be_visible()
     pagina.wait_for_timeout(500)  # Bootstrap ignora Escape durante la animación de apertura
@@ -75,7 +83,7 @@ def test_dashboard_grafico_y_modal_kpi(pagina, base_url):
     pagina.focus('.kpi-card[data-kpi="nulo"]')
     pagina.keyboard.press('Enter')
     expect(pagina.locator('#kpiModal')).to_be_visible()
-    assert 'Nulos' in pagina.locator('#kpiModal').inner_text()
+    assert 'Folios nulos por tipo' in pagina.locator('#kpiModal').inner_text()
     pagina.wait_for_timeout(500)
     pagina.keyboard.press('Escape')
     expect(pagina.locator('#kpiModal')).to_be_hidden()

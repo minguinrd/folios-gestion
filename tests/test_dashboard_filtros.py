@@ -61,7 +61,7 @@ def _disponibles(html):
     """(total, {tipo_id: cantidad}) de la sección «Folios disponibles»."""
     total = int(re.search(r'id="disponibles-total"[^>]*>(\d+)<', html).group(1))
     por_tipo = {int(i): int(n) for i, n in re.findall(
-        r'data-tipo-id="(\d+)".*?<div class="fs-3[^"]*">(\d+)</div>', html, re.S)}
+        r'data-tipo-id="(\d+)".*?<span class="talonario-cantidad[^"]*">(\d+)</span>', html, re.S)}
     return total, por_tipo
 
 
@@ -74,27 +74,27 @@ def _pagina(client, url=''):
 class TestKpis:
     def test_por_defecto_solo_el_anio_en_curso(self, auth_client, escenario):
         html = _pagina(auth_client)
-        assert _kpi(html, 'Total Folios') == 5
+        assert _kpi(html, 'Total folios') == 5
         assert _disponibles(html)[0] == 1
 
     def test_todos_los_anios(self, auth_client, escenario):
         html = _pagina(auth_client, '?anioCert=')
-        assert _kpi(html, 'Total Folios') == 6
+        assert _kpi(html, 'Total folios') == 6
 
     def test_otro_anio(self, auth_client, escenario):
         html = _pagina(auth_client, f'?anioCert={ANTES}')
-        assert _kpi(html, 'Total Folios') == 1
+        assert _kpi(html, 'Total folios') == 1
 
     def test_centro(self, auth_client, escenario):
         html = _pagina(auth_client, f"?centroId={escenario['a'].id}")
-        assert _kpi(html, 'Total Folios') == 3        # a1, a2, a3 del año en curso
+        assert _kpi(html, 'Total folios') == 3        # a1, a2, a3 del año en curso
         assert _kpi(html, 'Entregados') == 2
         assert _kpi(html, 'Devueltos') == 1
         assert _disponibles(html)[0] == 0
 
     def test_centro_y_todos_los_anios(self, auth_client, escenario):
         html = _pagina(auth_client, f"?anioCert=&centroId={escenario['a'].id}")
-        assert _kpi(html, 'Total Folios') == 4
+        assert _kpi(html, 'Total folios') == 4
 
 
 class TestControles:
@@ -134,19 +134,19 @@ class TestControles:
 class TestUltimos:
     def test_ultimas_entregas_respetan_centro(self, auth_client, escenario):
         html = _pagina(auth_client, f"?centroId={escenario['b'].id}")
-        entregas = html.split('Últimas Entregas')[1].split('Últimas Devoluciones')[0]
+        entregas = html.split('Últimas entregas')[1].split('Últimas devoluciones')[0]
         assert 'Centro B' in entregas and 'Centro A' not in entregas
 
     def test_ultimas_entregas_respetan_anio(self, auth_client, escenario):
         # El folio del año anterior (numero 105) no aparece con el año en curso.
-        entregas = _pagina(auth_client).split('Últimas Entregas')[1].split('Últimas Devoluciones')[0]
+        entregas = _pagina(auth_client).split('Últimas entregas')[1].split('Últimas devoluciones')[0]
         assert '>105<' not in entregas
-        entregas = _pagina(auth_client, f'?anioCert={ANTES}').split('Últimas Entregas')[1] \
-            .split('Últimas Devoluciones')[0]
+        entregas = _pagina(auth_client, f'?anioCert={ANTES}').split('Últimas entregas')[1] \
+            .split('Últimas devoluciones')[0]
         assert '>105<' in entregas
 
     def test_ultimas_devoluciones_respetan_centro(self, auth_client, escenario):
-        dev = _pagina(auth_client, f"?centroId={escenario['b'].id}").split('Últimas Devoluciones')[1]
+        dev = _pagina(auth_client, f"?centroId={escenario['b'].id}").split('Últimas devoluciones')[1]
         assert 'No hay devoluciones registradas' in dev
 
 
@@ -291,7 +291,7 @@ class TestFiltroTipoEnElDashboard:
     def test_kpis(self, auth_client, dos_tipos):
         t = dos_tipos['nac'].id
         html = _pagina(auth_client, f'?tipoCert={t}')
-        assert _kpi(html, 'Total Folios') == 3          # 401-403 del año en curso
+        assert _kpi(html, 'Total folios') == 3          # 401-403 del año en curso
         assert _kpi(html, 'Devueltos') == 2
 
     def test_select_de_tipo_marca_el_elegido(self, auth_client, dos_tipos):
@@ -310,8 +310,8 @@ class TestFiltroTipoEnElDashboard:
 
     def test_ultimas_entregas_con_tipo(self, auth_client, dos_tipos):
         t = dos_tipos['nac'].id
-        entregas = _pagina(auth_client, f'?tipoCert={t}').split('Últimas Entregas')[1] \
-            .split('Últimas Devoluciones')[0]
+        entregas = _pagina(auth_client, f'?tipoCert={t}').split('Últimas entregas')[1] \
+            .split('Últimas devoluciones')[0]
         assert '>401<' in entregas and '>301<' not in entregas
 
     def test_el_js_pasa_el_tipo_a_las_apis(self, auth_client, dos_tipos):
@@ -358,13 +358,13 @@ class TestDisponiblesPorTipo:
         make_folio(tipo, anio=HOY, numero=95, estado='entregado', rangoId=4)
         db.session.commit()
         html = _pagina(auth_client)
-        assert re.search(r'Siguiente: <span[^>]*>90</span>', html)
+        assert re.search(r'Siguiente folio</div>\s*<div[^>]*>90</div>', html)
 
     def test_todos_los_anios_toma_el_mas_antiguo_y_muestra_el_anio(self, auth_client, escenario, tipo):
         make_folio(tipo, anio=ANTES, numero=700, estado='disponible', rangoId=5)
         db.session.commit()
         html = _pagina(auth_client, '?anioCert=')
-        assert re.search(r'Siguiente: <span[^>]*>700</span> \(%d\)' % ANTES, html)
+        assert re.search(r'Siguiente folio \(%d\)</div>\s*<div[^>]*>700</div>' % ANTES, html)
 
     def test_tipo_sin_disponibles(self, auth_client, escenario, tipo):
         assert 'Sin folios disponibles' in _pagina(auth_client, f"?centroId={escenario['a'].id}")

@@ -8,8 +8,8 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h4 class="fw-bold mb-0">
-        <i class="fas fa-hospital me-2 text-primary"></i>{{ centro.name }}
+    <h4 class="fw-semibold mb-0">
+        {{ centro.name }}
     </h4>
     <div class="d-flex gap-2">
         <div class="btn-group">
@@ -170,7 +170,7 @@
                             {% for e in pendientes %}
                             {% set dias = (hoy - e.fechaEntrega).days %}
                             <tr>
-                                <td class="col-folio"><a href="{{ url_for('folios.details', id=e.folio_id) }}" class="badge bg-primary text-decoration-none">{{ e.folio.folio }}</a></td>
+                                <td class="col-folio"><a href="{{ url_for('folios.details', id=e.folio_id) }}" class="fw-semibold text-decoration-none">{{ e.folio.folio }}</a></td>
                                 <td>{{ e.folio.tipo_cert.name }}</td>
                                 <td>{{ e.fechaEntrega.strftime('%d/%m/%Y') }}</td>
                                 <td><span class="badge bg-secondary">{{ e.usuario.username }}</span></td>
@@ -219,7 +219,7 @@
                             {% for e in entregas %}
                             {% set folio = e.folio %}
                             <tr>
-                                <td class="col-folio"><a href="{{ url_for('folios.details', id=folio.id) }}" class="badge bg-primary text-decoration-none">{{ folio.folio }}</a></td>
+                                <td class="col-folio"><a href="{{ url_for('folios.details', id=folio.id) }}" class="fw-semibold text-decoration-none">{{ folio.folio }}</a></td>
                                 <td>{{ folio.tipo_cert.name }}</td>
                                 <td>
                                     {% if folio.estado == 'entregado' %}
@@ -283,7 +283,7 @@
                             {% for d in devueltos %}
                             {% set dias = (d.fechaDevolucion - d.folio.entrega.fechaEntrega).days if d.folio.entrega else 0 %}
                             <tr>
-                                <td class="col-folio"><a href="{{ url_for('folios.details', id=d.folio_id) }}" class="badge bg-success text-decoration-none">{{ d.folio.folio }}</a></td>
+                                <td class="col-folio"><a href="{{ url_for('folios.details', id=d.folio_id) }}" class="fw-semibold text-decoration-none">{{ d.folio.folio }}</a></td>
                                 <td>{{ d.folio.tipo_cert.name }}</td>
                                 <td>
                                     {% if d.folio.entrega %}

@@ -39,7 +39,7 @@ def test_dashboard_kpis_agregados_correctos(auth_client, app, tipo, centro, oper
     resp = auth_client.get('/dashboard/')
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    numeros = [int(n) for n in re.findall(r'<h3 class="fw-bold mb-0[^"]*">(\d+)</h3>', html)]
+    numeros = [int(n) for n in re.findall(r'<div class="kpi-value">(\d+)</div>', html)]
     assert len(numeros) == 7, f'KPIs encontrados: {numeros}'
     total, digitados, escaneados, nulos, reservados, entregados, devueltos = numeros
     assert reservados == 0  # sin memorándums en estos datos

@@ -48,7 +48,7 @@
     /* Bootstrap 5.3 (mismo specificity que :root de BS → gana el último) */
     --bs-primary: var(--primary);
     --bs-primary-rgb: var(--primary-rgb);
-    --bs-body-bg: #F1F5F9;
+    --bs-body-bg: #FFFFFF;      /* superficie (cards, tablas, campos, modales); la página usa --bg */
     --bs-body-color: #0F172A;
     --bs-body-font-family: 'Fira Sans', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     --bs-link-color: var(--primary);
@@ -131,6 +131,12 @@
     box-shadow: 0 0 0 0.25rem rgba(var(--primary-rgb), 0.25);
 }
 
+/* El ámbar de Bootstrap (#ffc107) da 1.6:1 sobre blanco. */
+[data-bs-theme="light"] .btn-outline-warning {
+    --bs-btn-color: #92400E;
+    --bs-btn-border-color: #B45309;
+}
+
 /* ---------- Tema oscuro (toggle del navbar, data-bs-theme="dark") ----------
    BS deriva .card/.form-control de --bs-body-bg: basta con redefinir tokens;
    lo hardcodeado (.table-light, .bg-white, .text-muted) se remapea aparte. */
@@ -150,14 +156,14 @@
     --scrollbar-thumb: #475569;        /* slate-600 */
     --scrollbar-thumb-hover: #94A3B8;  /* slate-400 */
 
-    --bs-body-bg: var(--dark-bg);
+    --bs-body-bg: var(--dark-surface);
     --bs-body-color: #E2E8F0;
     --bs-emphasis-color: #F1F5F9;
     --bs-secondary-color: #94A3B8;
     --bs-border-color: var(--dark-border);
     /* Paneles bg-body-tertiary / inputs deshabilitados: BS usa grises neutros
        (#2b3035) que desentonan con cualquier tema. */
-    --bs-tertiary-bg: var(--dark-surface);
+    --bs-tertiary-bg: var(--dark-bg);
     --bs-secondary-bg: var(--dark-border);
     --bs-link-color: var(--link-dark);
     --bs-link-hover-color: #BFDBFE;
@@ -186,7 +192,7 @@
 /* BS 5.3 pinta .bg-body-* con el -rgb (gris neutro #2b3035), no con
    --bs-tertiary-bg: sin esto el panel desentona con el tema. */
 [data-bs-theme="dark"] .bg-body-tertiary {
-    background-color: var(--dark-surface) !important;
+    background-color: var(--dark-bg) !important;
 }
 
 [data-bs-theme="dark"] .bg-body-secondary {
@@ -198,11 +204,18 @@
     --bs-btn-border-color: var(--link-dark);
 }
 
+/* #6c757d sobre las superficies oscuras no llega a 4.5:1. */
+[data-bs-theme="dark"] .btn-outline-secondary {
+    --bs-btn-color: var(--text-muted-tone);
+    --bs-btn-border-color: var(--input-border);
+    --bs-btn-disabled-color: var(--text-muted-tone);
+}
+
 [data-bs-theme="dark"] .table-light {
     --bs-table-color: #E2E8F0;
-    --bs-table-bg: var(--dark-surface);
+    --bs-table-bg: var(--dark-bg);
     --bs-table-border-color: var(--dark-border);
-    --bs-table-striped-bg: var(--dark-surface);
+    --bs-table-striped-bg: var(--dark-bg);
     --bs-table-striped-color: #E2E8F0;
     --bs-table-active-bg: var(--dark-border);
     --bs-table-active-color: #E2E8F0;

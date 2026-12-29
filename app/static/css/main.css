@@ -90,6 +90,12 @@ body {
     color: var(--sidebar-text-dim) !important;
 }
 
+/* Caja de ícono fija: los textos arrancan en la misma columna. */
+.sidebar .nav-link > i {
+    width: 1.25rem;
+    text-align: center;
+}
+
 .sidebar .nav-link:hover {
     background-color: rgba(255, 255, 255, 0.1);
     color: #fff !important;
@@ -98,10 +104,8 @@ body {
 /* Títulos de sección del menú (Operación / Control / Administración) */
 .sidebar-section {
     padding: 0.75rem 1.5rem 0.35rem;
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 0.8rem;
+    font-weight: 500;
     color: var(--sidebar-text-dim);
 }
 
@@ -242,17 +246,40 @@ summary.sidebar-section:hover {
 /* Sin hover global: mover tarjetas provoca saltos y clics difíciles.
    Solo las tarjetas KPI (clicables) dan feedback. */
 .card {
-    border-radius: 0.75rem;
-    transition: box-shadow 0.2s ease;
+    --bs-card-border-radius: 0.75rem;
+    --bs-card-inner-border-radius: calc(0.75rem - 1px);
 }
+
+/* Tabla a ras de la card: respeta las esquinas y alinea con el título. */
+.card > .card-body.p-0 {
+    border-radius: inherit;
+    overflow: hidden;
+}
+
+.card > .card-header + .card-body.p-0 {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+/* Controles de DataTables («Mostrar», «Buscar», páginas) con el mismo margen. */
+.card > .card-body.p-0 .dataTables_wrapper > :not(table) {
+    margin: 0;
+    padding: 0.75rem 1rem;
+}
+
+.card > .card-body.p-0 .dataTables_wrapper > .row > * { padding: 0; }
+
+.card > .card-body.p-0 .table > * > tr > :first-child { padding-left: 1rem; }
+.card > .card-body.p-0 .table > * > tr > :last-child { padding-right: 1rem; }
+.card > .card-body.p-0 .table > tbody:last-child > tr:last-child > * { border-bottom: 0; }
 
 .kpi-card {
     cursor: pointer;
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
+    transition: border-color 0.15s ease;
 }
 
-.kpi-card:hover {
-    box-shadow: 0 0.5rem 1rem rgba(15, 23, 42, 0.12) !important;
+.kpi-card.border-0:hover {
+    border-color: var(--input-border) !important;
 }
 
 .kpi-card:focus-visible {
@@ -260,18 +287,88 @@ summary.sidebar-section:hover {
     outline-offset: 2px;
 }
 
+/* Numeración impresa: folios y cifras siempre en la misma letra. */
+.num-folio,
 .kpi-value {
     font-family: var(--font-code);
     font-variant-numeric: tabular-nums;
-    font-weight: 600;
+}
+
+.kpi-value {
+    font-size: 1.75rem;
+    font-weight: 500;
+    line-height: 1.25;
+}
+
+.punto-tipo {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.5rem;
+    border-radius: 50%;
+}
+
+/* ---------- Talonarios (dashboard: folios disponibles) ----------
+   Matriz con el color del tipo, perforación y las hojas de abajo asomando. */
+.talonarios {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 1.25rem 1rem;
+    padding-bottom: 0.5rem;
+}
+
+.talonario {
+    --tinta: var(--tipo);
+    display: flex;
+    min-width: 0;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.5rem;
+    background-color: var(--bs-body-bg);
+    box-shadow: 0 4px 0 -1px var(--bs-body-bg), 0 4px 0 0 var(--bs-border-color),
+                0 8px 0 -1px var(--bs-body-bg), 0 8px 0 0 var(--bs-border-color);
+}
+
+[data-bs-theme="dark"] .talonario {
+    --tinta: color-mix(in srgb, var(--tipo) 50%, #fff);
+}
+
+.talonario-matriz {
+    flex: 0 0 3rem;
+    padding-top: 1rem;
+    text-align: center;
+    font-size: 0.8rem;
+    border-left: 4px solid var(--tinta);
+    border-right: 2px dashed var(--bs-border-color);
+    border-radius: 0.4rem 0 0 0.4rem;
+    background-color: color-mix(in srgb, var(--tinta) 10%, transparent);
+}
+
+.talonario-hoja {
+    flex: 1;
+    min-width: 0;
+    padding: 1rem;
+}
+
+.talonario-tipo {
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+}
+
+.talonario-numero {
+    font-size: 2rem;
+    font-weight: 500;
+    line-height: 1.25;
+}
+
+.talonario-agotado .talonario-numero {
+    color: var(--bs-secondary-color);
 }
 
 /* ---------- Tablas ---------- */
 .table th {
-    font-weight: 600;
+    font-weight: 500;
     font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    color: var(--bs-secondary-color);
 }
 
 .table td {
@@ -311,7 +408,7 @@ summary.sidebar-section:hover {
     min-height: 100vh;
     display: flex;
     align-items: stretch;
-    background: var(--bs-body-bg); /* el degradado vive en .login-brand */
+    background: var(--bg);
 }
 
 .login-split {
@@ -321,17 +418,23 @@ summary.sidebar-section:hover {
     grid-template-columns: minmax(0, 45%) 1fr;
 }
 
-/* Panel izquierdo: marca sobre degradado institucional (azul → verde).
-   Es color de marca, no de tema: no cambia con dark mode. */
+/* Panel izquierdo: marca sobre el color del tema elegido, igual en claro y oscuro. */
 .login-brand {
     position: relative;
     padding: clamp(2rem, 5vw, 4rem);
     color: #fff;
-    background:
-        radial-gradient(110% 80% at 12% 8%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 55%),
-        radial-gradient(75% 65% at 88% 92%, rgba(25, 135, 84, 0.5) 0%, rgba(25, 135, 84, 0) 60%),
-        linear-gradient(150deg, var(--primary-dark) 0%, var(--primary) 60%, #166534 140%);
-    overflow: hidden;
+    background-color: var(--primary-dark);
+}
+
+/* Borde perforado, como la hoja que se arranca del talonario. */
+.login-brand::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: -6px;
+    width: 12px;
+    background: radial-gradient(circle, var(--bg) 5px, transparent 5.5px) center top / 12px 20px repeat-y;
 }
 
 .login-brand-logo {
@@ -341,20 +444,15 @@ summary.sidebar-section:hover {
 }
 
 .login-brand-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 64px;
-    height: 64px;
-    border-radius: 1rem;
-    background: rgba(255, 255, 255, 0.12);
-    font-size: 1.75rem;
+    display: inline-block;
+    font-size: 2.5rem;
+    line-height: 1;
     margin-bottom: 1.5rem;
 }
 
 .login-brand-nombre {
     font-size: clamp(1.6rem, 2.4vw, 2.1rem);
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.2;
     margin: 0 0 0.5rem;
     color: #fff;
@@ -367,28 +465,14 @@ summary.sidebar-section:hover {
 }
 
 .login-brand-features {
-    display: grid;
-    gap: 0.85rem;
     margin-top: 2.5rem;
+    max-width: 24rem;
     color: rgba(255, 255, 255, 0.92);
 }
 
 .login-brand-features li {
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-    font-size: 0.95rem;
-}
-
-.login-brand-features i {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.1rem;
-    height: 2.1rem;
-    flex: 0 0 auto;
-    border-radius: 0.6rem;
-    background: rgba(255, 255, 255, 0.12);
+    padding: 0.75rem 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .login-brand-footer {
@@ -397,15 +481,11 @@ summary.sidebar-section:hover {
     margin: 0;
 }
 
-.login-brand-footer i {
-    margin-right: 0.5rem;
-}
-
 /* Panel derecho: formulario centrado sobre el fondo del tema (light/dark) */
 .login-form-panel {
     display: flex;
     flex-direction: column;
-    background: var(--bs-body-bg);
+    background: var(--bg);
 }
 
 .login-form-wrap {
@@ -417,7 +497,7 @@ summary.sidebar-section:hover {
 
 .login-form-titulo {
     font-size: 1.5rem;
-    font-weight: 700;
+    font-weight: 600;
     margin: 0 0 0.35rem;
 }
 
@@ -426,15 +506,11 @@ summary.sidebar-section:hover {
     margin: 0 0 1.75rem;
 }
 
-.login-form-wrap .form-control-lg {
-    border-radius: 0.75rem;
-    padding: 0.6rem 1rem;
-}
-
+.login-form-wrap .form-control-lg,
 .login-form-wrap .btn-lg {
-    border-radius: 0.75rem;
-    padding: 0.7rem;
-    font-weight: 600;
+    font-size: 1rem;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
 }
 
 /* Encabezado de marca en móvil (<lg): franja a ancho completo */
@@ -444,7 +520,7 @@ summary.sidebar-section:hover {
     gap: 0.9rem;
     padding: 1.1rem 1.5rem;
     color: #fff;
-    background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
+    background-color: var(--primary-dark);
 }
 
 .login-brand-compact i {
@@ -475,10 +551,6 @@ summary.sidebar-section:hover {
     font-size: 0.85rem;
     margin: 0;
     padding: 0 1.5rem 1.5rem;
-}
-
-.login-footer i {
-    margin-right: 0.5rem;
 }
 
 @media (max-width: 991.98px) {

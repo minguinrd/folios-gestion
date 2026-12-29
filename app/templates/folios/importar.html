@@ -9,8 +9,8 @@
 {% set confirm_url = url_for('folios.importar_nulos_confirmar') if modo == 'nulo' else url_for('folios.importar_confirmar') %}
 {% set cancel_url = url_for('folios.importar_nulos') if modo == 'nulo' else url_for('folios.importar') %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h4 class="fw-bold mb-0">
-        <i class="fas fa-file-import me-2 text-primary"></i>{{ 'Validar Nulos' if modo == 'nulo' else 'Importar Folios' }}
+    <h4 class="fw-semibold mb-0">
+        {{ 'Validar Nulos' if modo == 'nulo' else 'Importar Folios' }}
     </h4>
     <div class="d-flex gap-2">
         <a href="{{ url_for('folios.plantilla') }}" class="btn btn-outline-success">
