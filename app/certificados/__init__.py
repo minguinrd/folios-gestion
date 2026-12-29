@@ -31,7 +31,8 @@ def create():
             return render_template('certificados/create.html', form=form)
 
         cert = TipoCertificado(name=form.name.data, descripcion=form.descripcion.data,
-                               color=form.color.data, activo=form.activo.data,
+                               color=form.color.data,
+                               activo=True,  # el alta no muestra la casilla: llegaría como False
                                captura_defuncion=form.captura_defuncion.data)
         db.session.add(cert)
         try:

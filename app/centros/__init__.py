@@ -454,7 +454,7 @@ def create():
             name=form.name.data,
             telefono=form.telefono.data,
             direccion=form.direccion.data,
-            activo=form.activo.data,
+            activo=True,  # el alta no muestra la casilla: llegaría como False
         )
         db.session.add(centro)
         db.session.flush()

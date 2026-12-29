@@ -217,7 +217,7 @@ su historial) y define cuántos folios debe tener cada uno.</p>
 <h2>Crear o editar un centro</h2>
 {fig('a11-centro-nuevo.png', 'Formulario “Nuevo centro de salud”')}
 {leyenda('<b>Nombre.</b> No puede repetirse (sin importar mayúsculas): así evita duplicados en las listas.', '<b>Teléfono</b> (opcional).', '<b>Dirección</b> (opcional).', u('Guardar') + '.')}
-{caja('aviso', 'Compruebe que el centro quede “Activo”', 'Un centro solo aparece en los formularios de memorándum, entrega y devolución si está <b>Activo</b>, y uno creado con este formulario queda <b>Inactivo</b>. Después de crearlo, pulse el lápiz en la lista, marque <b>Activo</b> y guarde. Los centros importados desde Excel sí quedan activos.')}
+{caja('nota', 'Activo desde que se crea', 'Un centro nuevo queda <b>Activo</b> y aparece de inmediato en los formularios de memorándum, entrega y devolución. Uno <b>Inactivo</b> no aparece en ellos.')}
 <h2>La ficha del centro</h2>
 <p>Al abrir un centro ve sus datos, el sugerido por tipo y sus folios en tres pestañas: {u('Pendientes')}, {u('Todos entregados')} y {u('Devueltos')}. El filtro <b>Año</b> es el de los
 folios y empieza en el año en curso; si hay pendientes de otros años, un aviso lo dice. {u('Excel')} y {u('PDF')} exportan la pestaña abierta con ese año.</p>
@@ -664,7 +664,7 @@ and set how many folios each one should hold.</p>
 <h2>Creating or editing a center</h2>
 {fig('a11-centro-nuevo.png', '“Nuevo centro de salud” form')}
 {leyenda('<b>Nombre</b> (name). It cannot repeat (regardless of capitals), which prevents duplicates in the lists.', '<b>Teléfono</b> (phone; optional).', '<b>Dirección</b> (address; optional).', u('Guardar') + ' (Save).')}
-{caja('aviso', 'Check that the center ends up “Activo”', 'A center only appears in the memo, delivery and return forms if it is <b>Activo</b> (active), and one created with this form starts as <b>Inactivo</b>. After creating it, click the pencil in the list, tick <b>Activo</b> and save. Centers imported from Excel do come out active.')}
+{caja('nota', 'Active as soon as it is created', 'A new center is <b>Activo</b> (active) and appears right away in the memo, delivery and return forms. One that is <b>Inactivo</b> (inactive) does not appear in them.')}
 <h2>A center’s page</h2>
 <p>Opening a center shows its details, the suggested quantity per type and its folios in three tabs: {u('Pendientes')} (pending), {u('Todos entregados')} (all delivered) and {u('Devueltos')} (returned).
 The <b>Año</b> filter is the folios’ year and starts on the current one; if folios from other years are pending, a notice says so. {u('Excel')} and {u('PDF')} export the open tab for that year.</p>
