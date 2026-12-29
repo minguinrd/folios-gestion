@@ -183,12 +183,12 @@ Debajo de las tarjetas, la gráfica <b>Tendencia mensual</b> cambia entre entreg
 <b>Últimas entregas</b> y <b>Últimas devoluciones</b>.</p>
 <h2>La barra superior</h2>
 {fig('03-barra-superior.png', 'Barra superior de la aplicación')}
-{leyenda('Personas conectadas ahora.', 'Botón de tema claro / oscuro.',
+{leyenda('Personas conectadas ahora. Pase el mouse (o toque) para ver quiénes son, con su foto.', 'Botón de tema claro / oscuro.',
          'Su nombre de usuario, con su foto si la puso: abre <b>Mi perfil</b>.',
          'Cierra su sesión.')}
 <h2>Mi perfil: su foto, su nombre y su contraseña</h2>
 {fig('15-perfil.png', 'Pantalla “Mi perfil”', chica=True)}
-{leyenda('<b>Foto de perfil</b> (opcional): elija una imagen PNG, JPG o WEBP. Se recorta al centro y se reduce sola. Solo la ve usted, en la barra superior.',
+{leyenda('<b>Foto de perfil</b> (opcional): elija una imagen PNG, JPG o WEBP. Se recorta al centro y se reduce sola. Los demás usuarios la ven cuando usted está en línea.',
          '<b>Nombre completo.</b>',
          u('Guardar') + ' aplica la foto y el nombre. Con ' + u('Quitar foto') + ' vuelve al ícono.',
          'Para cambiar la <b>contraseña</b>, escriba primero la actual y luego la nueva dos veces (al menos 6 caracteres).',
@@ -490,12 +490,12 @@ Below the cards, the <b>Tendencia mensual</b> (monthly trend) chart switches bet
 <b>Últimas entregas</b> (latest deliveries) and <b>Últimas devoluciones</b> (latest returns).</p>
 <h2>The top bar</h2>
 {fig('03-barra-superior.png', 'The application’s top bar')}
-{leyenda('People connected now.', 'Light / dark theme button.',
+{leyenda('People connected now. Hover over it (or tap it) to see who they are, with their photo.', 'Light / dark theme button.',
          'Your username, with your photo if you added one: opens <b>Mi perfil</b> (My profile).',
          'Signs you out.')}
 <h2>My profile: your photo, name and password</h2>
 {fig('15-perfil.png', 'The “Mi perfil” screen', chica=True)}
-{leyenda('<b>Foto de perfil</b> (profile photo, optional): choose a PNG, JPG or WEBP image. It is cropped to the center and reduced by itself. Only you see it, in the top bar.',
+{leyenda('<b>Foto de perfil</b> (profile photo, optional): choose a PNG, JPG or WEBP image. It is cropped to the center and reduced by itself. Other users see it while you are online.',
          '<b>Nombre completo</b> (full name).',
          u('Guardar') + ' (Save) applies the photo and the name. ' + u('Quitar foto') + ' (Remove photo) brings the icon back.',
          'To change your <b>password</b>, type the current one first and then the new one twice (at least 6 characters).',

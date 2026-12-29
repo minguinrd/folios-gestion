@@ -339,6 +339,9 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.28.0 a 1.29.0:** sin migración (`pull` + `up -d`). `/api/en-linea` devuelve también el
+nombre y la foto de los conectados (antes solo el número) a cualquier usuario con sesión.
+
 **De 1.27.1 a 1.28.0:** **con migración** `0025_usuario_foto` (columnas `usuarios.foto` y
 `foto_mime`; se aplica sola al arrancar; dump SQL antes, §7). Página Mi perfil para cada usuario.
 
