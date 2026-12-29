@@ -52,3 +52,13 @@ def test_latido_no_toca_updated_at(auth_client, operador):
 def test_navbar_muestra_contador(auth_client):
     html = auth_client.get('/dashboard/').get_data(as_text=True)
     assert html.index('usuarios-en-linea') < html.index('id="theme-toggle"')
+
+
+def test_salir_quita_de_en_linea_al_momento(auth_client, operador):
+    antes = operador.updated_at
+    auth_client.get('/api/en-linea')
+    auth_client.post('/auth/logout')
+    db.session.expire_all()
+    u = db.session.get(Usuario, operador.id)
+    assert u.ultima_actividad is None
+    assert u.updated_at == antes

@@ -4,6 +4,7 @@ from urllib.parse import urljoin, urlparse
 
 from flask import Blueprint, render_template, redirect, url_for, flash, request, session
 from flask_login import login_user, logout_user, login_required, current_user
+from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -118,6 +119,14 @@ def registro():
 @auth_bp.route('/logout', methods=['POST'])
 @login_required
 def logout():
+    # Sale de «Usuarios en línea» sin esperar a que venza la ventana de presencia.
+    # Otro equipo con sesión abierta lo repone en su próximo latido (30 s).
+    # `updated_at` se fija para anular su onupdate (igual que en /api/en-linea).
+    db.session.execute(
+        update(Usuario).where(Usuario.id == current_user.id)
+        .values(ultima_actividad=None, updated_at=Usuario.updated_at)
+    )
+    db.session.commit()
     logout_user()
     flash('Sesión cerrada exitosamente.', 'info')
     return redirect(url_for('auth.login'))
