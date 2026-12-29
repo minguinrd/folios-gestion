@@ -62,6 +62,7 @@ def main():
             ctx = nav.new_context(viewport={'width': 1366, 'height': 820}, locale='es-DO',
                                   device_scale_factor=1.5)
             page = ctx.new_page()
+            page.set_default_timeout(10000)
             (capturar_memos if sys.argv[1:] == ['memos'] else capturar)(page, base, directorio)
             nav.close()
     finally:
@@ -92,17 +93,23 @@ def capturar(page, base, tmp):
                                        ('a[href$="/recepcion/importar"]', 3, 'abajo'),
                                        ('tbody tr:first-child td:last-child', 4, 'abajo')])
     ir(page, base, '/recepcion/create')
-    page.fill('[name=anioCert]', '2026')
-    page.select_option('[name=tipoCert]', label='Defunciones')
-    page.fill('[name=folioInicial]', '1200')
-    page.fill('[name=folioFinal]', '1299')
-    page.wait_for_timeout(300)
-    foto(page, 'a03-recepcion-nueva', [('[name=fecha]', 1, 'dentro'), ('[name=anioCert]', 2, 'dentro'),
-                                       ('[name=tipoCert]', 3, 'dentro'), ('[name=folioInicial]', 4, 'dentro'),
-                                       ('[name=folioFinal]', 5, 'dentro'), ('.alert-info', 6, 'dentro'),
-                                       ('[name=submit]', 7, 'abajo')])
+    fila = page.locator('tbody[data-fila]').first
+    fila.locator('[data-campo=tipo]').select_option(label='Defunciones')
+    fila.locator('[data-campo=anio]').fill('2026')
+    fila.locator('[data-campo=desde]').fill('1200')
+    fila.locator('[data-campo=hasta]').fill('1299')
+    page.evaluate("document.activeElement.blur()")
+    page.wait_for_timeout(700)  # aviso de solape en vivo
+    foto(page, 'a03-recepcion-nueva', [('#fecha', 1, 'dentro'),
+                                       ('tbody[data-fila] [data-campo=tipo]', 2, 'dentro'),
+                                       ('tbody[data-fila] [data-campo=anio]', 3, 'dentro'),
+                                       ('tbody[data-fila] [data-campo=desde]', 4, 'dentro'),
+                                       ('tbody[data-fila] [data-campo=hasta]', 5, 'dentro'),
+                                       ('tbody[data-fila] [data-campo=mensaje]', 6, 'abajo'),
+                                       ('#factura-agregar', 7, 'abajo'), ('[name=submit]', 8, 'esquina')], completa=True)
     page.click('[name=submit]')
-    page.wait_for_load_state('networkidle')
+    page.click('.swal2-confirm')
+    page.wait_for_url(re.compile(r'/recepcion/$'))
 
     # 3. Importar recepciones: vista previa con una fila válida y otra inválida
     ir(page, base, '/recepcion/importar')
@@ -120,7 +127,7 @@ def capturar(page, base, tmp):
     ir(page, base, '/folios/')
     page.click('#menu-validar')
     page.wait_for_selector('.dropdown-menu.show')
-    foto(page, 'a05-folios-validar', [('#menu-validar', 1, 'abajo'),
+    foto(page, 'a05-folios-validar', [('#menu-validar', 1, 'esquina'),
                                       ('.dropdown-menu a[href$="/folios/importar"]', 2, 'dentro'),
                                       ('.dropdown-menu a[href*="importar-nulos"]', 3, 'dentro'),
                                       ('#btn-validar-escaneados', 4, 'dentro')])
@@ -134,6 +141,15 @@ def capturar(page, base, tmp):
     page.wait_for_load_state('networkidle')
     foto(page, 'a06-folios-importar-previa', completa=True)
 
+    # 4b. Transferir un folio entregado (solo admin o permiso folios.transferir)
+    ir(page, base, '/folios/?estado=entregado')
+    page.locator('#folios-table tbody tr a').first.click()
+    page.click('summary:has-text("Transferir")')
+    page.fill('textarea[name=motivo]', 'El centro original ya no usa este tipo de certificado.')
+    foto(page, 'a31-folio-transferir', [('button:has(.fa-exclamation-triangle)', 1, 'abajo'),
+                                        ('select[name=centroDestino]', 2, 'dentro'),
+                                        ('textarea[name=motivo]', 3, 'dentro')])
+
     # 5. Escaneos: formulario y resultado
     ir(page, base, '/escaneos/subir')
     page.select_option('[name=tipo]', label='Defunciones')
@@ -143,12 +159,12 @@ def capturar(page, base, tmp):
     foto(page, 'a07-escaneos', [('[name=anio]', 1, 'dentro'), ('[name=tipo]', 2, 'dentro'),
                                 ('[name=archivos]', 3, 'abajo'), ('[name=submit]', 4, 'abajo')])
     page.click('[name=submit]')
-    page.wait_for_load_state('networkidle')
+    page.wait_for_selector('text=Marcado')
     foto(page, 'a08-escaneos-resultado', completa=True, toast=True)
 
     # 5b. BIRMM: captura por teclado, folio nulo, importar y listado
     ir(page, base, '/defunciones/capturar')
-    for numero, edad, p14 in (('1000', '31', '1'), ('1001', '27', '5'), ('1002', '45', '3')):
+    for numero, edad, p14, p22 in (('1000', '31', '1', '6'), ('1001', '27', '5', '2'), ('1002', '45', '3', '6')):
         page.fill('#captura-folio', numero)
         page.press('#captura-folio', 'Enter')
         page.wait_for_selector('#captura-datos:not([disabled])')
@@ -156,6 +172,8 @@ def capturar(page, base, tmp):
         page.press('#captura-edad', 'Enter')
         page.press('#captura-p14', p14)
         page.press('#captura-p14', 'Enter')
+        page.press('#captura-p22', p22)
+        page.press('#captura-p22', 'Enter')
         page.wait_for_selector(f'#captura-recientes a:text-is("{numero}")')
         page.wait_for_load_state('networkidle')
     page.fill('#captura-folio', '1003')
@@ -164,27 +182,31 @@ def capturar(page, base, tmp):
     page.fill('#captura-edad', '38')
     page.press('#captura-edad', 'Enter')
     page.press('#captura-p14', '2')
+    page.press('#captura-p14', 'Enter')
+    page.press('#captura-p22', '6')
     foto(page, 'a26-defunciones-captura', [('#captura-anio', 1, 'dentro'), ('#captura-tipo', 2, 'dentro'),
                                            ('#captura-folio', 3, 'dentro'), ('#captura-panel', 4, 'dentro'),
                                            ('#captura-edad', 5, 'dentro'), ('#captura-p14', 6, 'dentro'),
-                                           ('#captura-guardar', 7, 'abajo'), ('#captura-recientes', 8, 'dentro')])
+                                           ('#captura-p22', 7, 'dentro'), ('#captura-guardar', 8, 'abajo'),
+                                           ('#captura-recientes', 9, 'dentro')], completa=True)
     page.fill('#captura-folio', '1040')
     page.press('#captura-folio', 'Enter')
     page.wait_for_selector('#captura-bloqueo:not(.d-none)')
     foto(page, 'a27-defunciones-nulo', [('#captura-bloqueo', 1, 'dentro')])
     ir(page, base, '/defunciones/importar')
-    x = excel(os.path.join(tmp, 'defunciones.xlsx'), ['folio', 'edad', 'pregunta14', 'anio', 'tipo'],
-              [[1004, 28, 5, 2026, 'Defunciones'], [1000, 32, 1, 2026, 'Defunciones'],
-               [1002, 45, 3, 2026, 'Defunciones'], [1040, 30, 6, 2026, 'Defunciones'],
-               [1005, '45 años', 2, 2026, 'Defunciones']])
+    x = excel(os.path.join(tmp, 'defunciones.xlsx'), ['folio', 'edad', 'pregunta14', 'pregunta22', 'anio', 'tipo'],
+              [[1004, 28, 5, 6, 2026, 'Defunciones'], [1000, 32, 1, 6, 2026, 'Defunciones'],
+               [1002, 45, 3, 6, 2026, 'Defunciones'], [1040, 30, 6, 6, 2026, 'Defunciones'],
+               [1005, '45 años', 2, 6, 2026, 'Defunciones']])
     page.set_input_files('[name=archivo]', x)
     page.click('[name=submit]')
     page.wait_for_load_state('networkidle')
     foto(page, 'a28-defunciones-importar-previa', completa=True)
     ir(page, base, '/defunciones/?anioCert=2026')
     foto(page, 'a25-defunciones-lista', [('.btn-group', 1, 'abajo'), ('a[href$="/defunciones/importar"]', 2, 'abajo'),
-                                         ('a[href$="/defunciones/capturar"]', 3, 'abajo'), ('#captura', 4, 'dentro'),
-                                         ('#pregunta14', 5, 'dentro'), ('tbody tr:first-child td:nth-child(8)', 6, 'dentro')])
+                                         ('#page-content-wrapper a[href$="/defunciones/capturar"]', 3, 'abajo'),
+                                         ('#centroId', 4, 'dentro'), ('#pregunta14', 5, 'dentro'),
+                                         ('tbody tr:first-child td:last-child', 6, 'esquina')])
     ir(page, base, '/certificados/1/edit')
     foto(page, 'a29-certificado-captura', [('[name=captura_defuncion]', 1, 'arriba')])
 
@@ -195,7 +217,8 @@ def capturar(page, base, tmp):
     ir(page, base, '/centros/')
     foto(page, 'a10-centros-admin', [('a[href$="/centros/create"]', 1, 'abajo'),
                                      ('a[href$="/centros/importar"]', 2, 'abajo'),
-                                     ('tbody tr:first-child td:last-child', 3, 'abajo')])
+                                     ('a[href$="/objetivos/importar"]', 3, 'abajo'),
+                                     ('tbody tr:first-child td:last-child', 4, 'abajo')])
     ir(page, base, '/centros/create')
     page.fill('[name=name]', 'CPN Sur')
     page.fill('[name=telefono]', '809-555-0142')
@@ -236,15 +259,15 @@ def capturar(page, base, tmp):
     page.click('[name=submit]')
     page.wait_for_load_state('networkidle')
     foto(page, 'a17-usuarios-lista', [('a[href$="/usuarios/create"]', 1, 'abajo'),
-                                      ('tbody tr:nth-child(2) td:nth-child(4)', 2, 'abajo'),
+                                      ('tbody tr:nth-child(2) td:nth-child(4)', 2, 'esquina'),
                                       ('tbody tr:nth-child(2) td:last-child', 3, 'abajo')])
     ir(page, base, '/permisos/')
     foto(page, 'a18-permisos-lista', [('tbody tr:nth-child(2) td:last-child', 1, 'abajo')])
     ir(page, base, '/permisos/2')
-    page.check('#permiso_recepcion_ver')
+    page.check('#permiso_centros_ver')
     page.check('#permiso_escaneos_subir')
     foto(page, 'a19-permisos-usuario', [('[name=rol]', 1, 'dentro'), ('[name=activo]', 2, 'dentro'),
-                                        ('#permiso_recepcion_ver', 3, 'arriba'),
+                                        ('#permiso_centros_ver', 3, 'arriba'),
                                         ('#permiso_escaneos_subir', 4, 'arriba')], completa=True)
 
     # 10. Control: auditoría e inspecciones
@@ -259,8 +282,11 @@ def capturar(page, base, tmp):
     ir(page, base, '/marca/')
     foto(page, 'a22-marca', [('[name=nombre]', 1, 'dentro'), ('[name=institucion]', 2, 'dentro'),
                              ('[name=logo]', 3, 'abajo'), ('[name=submit]', 4, 'abajo')])
+    ir(page, base, '/temas/')
+    foto(page, 'a32-temas', [('#tablink-colores', 1, 'esquina'), ('#tablink-fuentes', 2, 'esquina'),
+                             ('.tema-card', 3, 'arriba')])
     ir(page, base, '/backup/')
-    foto(page, 'a23-copias', [('a[href*="descargar"]', 1, 'abajo'), ('[name=archivo]', 2, 'abajo'),
+    foto(page, 'a23-copias', [('a[href*="descargar"]', 1, 'abajo'), ('[name=archivo]', 2, 'dentro'),
                               ('[name=submit]', 3, 'abajo')])
     ir(page, base, '/sincronizacion/')
     foto(page, 'a24-sincronizacion', [('form[action*="sincronizar"] button', 1, 'abajo'),

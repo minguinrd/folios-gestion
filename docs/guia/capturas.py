@@ -38,11 +38,12 @@ JS_MARCAR = """
       `height:${r.height+6}px;border:3px solid #e11d48;border-radius:6px;pointer-events:none;z-index:99998;`;
     const c = document.createElement('div');
     c.className = 'guia-marca';
-    // abajo: bajo el elemento; dentro: a la derecha, dentro de un campo; esq: esquina sup. izq. dentro (bloques grandes)
+    // abajo: bajo el elemento; dentro: a la derecha, dentro de un campo; arriba: esquina sup. der. de un
+    // bloque (no tapa su título) o, si es muy pequeño (casilla), a su izquierda
     let dx = -14, dy = -14;
     if (pos === 'abajo') { dx = 0; dy = r.height + 8; }
     else if (pos === 'dentro') { dx = r.width - 62; dy = (r.height - 26) / 2; }
-    else if (pos === 'arriba') { dx = 8; dy = 8; }
+    else if (pos === 'arriba') { dx = r.width < 60 ? -36 : r.width - 34; dy = r.width < 60 ? (r.height - 26) / 2 : 8; }
     c.textContent = n;
     c.style.cssText = `position:absolute;left:${x+dx}px;top:${y+dy}px;width:26px;height:26px;`+
       `border-radius:50%;background:#e11d48;color:#fff;font:700 14px/26px Arial,sans-serif;`+
@@ -78,14 +79,34 @@ def main():
             ctx = nav.new_context(viewport={'width': 1366, 'height': 820}, locale='es-DO',
                                   device_scale_factor=1.5)
             page = ctx.new_page()
-            (capturar_memos if sys.argv[1:] == ['memos'] else capturar)(page, base)
+            page.set_default_timeout(10000)
+            # El servidor E2E le da BIRMM al operador: la guía muestra el menú por defecto.
+            permiso_operador(nav, base, 'defunciones_capturar', False)
+            if sys.argv[1:] == ['memos']:
+                capturar_memos(page, base)
+            else:
+                capturar(page, base)
+                permiso_operador(nav, base, 'centros_ver', True)
+                capturar_centros(page, base)
             nav.close()
     finally:
         proc.terminate()
         proc.wait(timeout=10)
 
 
-def foto(page, nombre, marcas=(), completa=False, clip_sel=None, toast=False):
+def permiso_operador(nav, base, permiso, conceder):
+    """Concede o retira un permiso al usuario `operador` (id 2) con una sesión de admin aparte."""
+    ctx = nav.new_context()
+    page = ctx.new_page()
+    entrar(page, base, 'admin')
+    page.goto(f'{base}/permisos/2')
+    page.set_checked(f'#permiso_{permiso}', conceder)
+    page.click('main [name=submit], #page-content-wrapper [name=submit]')
+    page.wait_for_url(re.compile(r'/permisos/$'))
+    ctx.close()
+
+
+def foto(page, nombre, marcas=(), completa=False, recorte=None, toast=False):
     page.wait_for_load_state('networkidle')
     page.wait_for_timeout(700)  # animaciones de gráficos/modales
     if not toast:
@@ -98,10 +119,7 @@ def foto(page, nombre, marcas=(), completa=False, clip_sel=None, toast=False):
     if marcas:
         page.evaluate(JS_MARCAR, [list(m) if len(m) == 3 else [m[0], m[1], 'arriba'] for m in marcas])
     destino = os.path.join(IMG, nombre + '.png')
-    if clip_sel:
-        page.locator(clip_sel).first.screenshot(path=destino)
-    else:
-        page.screenshot(path=destino)
+    page.screenshot(path=destino, clip=recorte)
     page.evaluate("document.querySelectorAll('.guia-marca').forEach(e => e.remove())")
     if completa:
         page.set_viewport_size({'width': 1366, 'height': 820})
@@ -123,28 +141,27 @@ def capturar(page, base):
                                 ('#usuarios-en-linea', 3, 'abajo'), ('#theme-toggle', 4, 'abajo')])
     foto(page, '03-barra-superior', [('#usuarios-en-linea', 1, 'abajo'), ('#theme-toggle', 2, 'abajo'),
                                      ('form[action*=logout] button', 3, 'abajo')],
-         clip_sel='nav.navbar')
+         recorte={'x': 260, 'y': 0, 'width': 1106, 'height': 92})
 
-    # 3. Folios
+    # 3. Estados (la lista de folios)
     page.goto(f'{base}/folios/')
     foto(page, '04-folios-lista', [('#estado', 1, 'dentro'), ('#digitado', 2, 'dentro'),
                                    ('#busqueda', 3, 'dentro'), ('#exportExcel', 4, 'abajo'),
-                                   ('#folios-table', 5, 'arriba')])
-    page.goto(f'{base}/folios/?estado=entregado&digitado=no&escaneado=no')
+                                   ('#folios-table tbody tr:first-child td:first-child', 5, 'esquina'),
+                                   ('#folios-table tbody tr:first-child td:last-child', 6, 'esquina')])
+    page.goto(f'{base}/folios/?estado=devuelto&digitado=no&escaneado=no')
     foto(page, '05-folios-filtrados', [('#estado', 1, 'dentro'), ('#digitado', 2, 'dentro'),
                                        ('#escaneado', 3, 'dentro')])
     page.goto(f'{base}/folios/?estado=entregado')
     page.locator('#folios-table tbody tr a').first.click()
     foto(page, '06-folio-detalle', completa=True)
-    page.click('summary:has-text("Transferir")')
-    page.fill('textarea[name=motivo]', 'El centro original ya no usa este tipo de certificado.')
-    foto(page, '14-folio-transferir', [('select[name=centroDestino]', 1, 'dentro'),
-                                       ('textarea[name=motivo]', 2, 'dentro')])
-    page.goto(f'{base}/folios/?estado=entregado')
-    page.click('[data-editar-estado] >> nth=0')
-    page.wait_for_selector('#statusModal', state='visible')
-    foto(page, '07-folio-estado', [('#modal-digitado', 1, 'arriba'), ('#modal-escaneado', 2, 'arriba'),
-                                   ('#btn-save-status', 3, 'abajo')])
+    page.goto(f'{base}/folios/')
+    page.click('[data-marcar-digitados]')
+    page.wait_for_selector('#md-lista input')
+    for i in range(3):
+        page.locator('#md-lista input').nth(i).check()
+    foto(page, '07-marcar-digitados', [('#md-centro', 1, 'dentro'), ('#md-lista', 2, 'arriba'),
+                                       ('.swal2-confirm', 3, 'abajo')])
     page.keyboard.press('Escape')
 
     # 4. Memorándum y entregas (con y sin memo) y su conduce
@@ -153,22 +170,34 @@ def capturar(page, base):
     # 5. Nueva devolución (del centro con 12 pendientes)
     page.goto(f'{base}/devoluciones/create')
     page.select_option('#centro-select', label='Hospital Central')
-    page.select_option('#tipo-select', label='Defunciones')
-    page.wait_for_function("() => document.querySelectorAll('#folio-select option').length > 3")
-    page.locator('#folio-select option').nth(0).click()
-    page.locator('#folio-select option').nth(2).click(modifiers=['Shift'])
-    foto(page, '10-devolucion-nueva', [('#centro-select', 1, 'dentro'), ('#tipo-select', 2, 'dentro'),
-                                       ('#folio-select', 3, 'arriba'), ('#fechaDevolucion', 4, 'dentro'),
-                                       ('#en-blanco', 5, 'arriba'), ('form[data-loading] [type=submit]', 6, 'abajo')], completa=True)
+    page.evaluate("document.querySelector('#fechaDevolucion')._flatpickr.setDate(new Date(), true)")
+    fila = page.locator('#factura-items tbody[data-fila]').first
+    fila.locator('[data-campo=tipo]').select_option(label='Defunciones')
+    fila.locator('[data-campo=anio]').select_option('2026')
+    page.wait_for_timeout(500)
+    fila.locator('[data-campo=desde]').fill('1018')
+    fila.locator('[data-campo=hasta]').fill('1022')
+    page.wait_for_function("() => /5 de 5/.test(document.body.innerText)")
+    page.evaluate("document.activeElement.blur()")
+    foto(page, '10-devolucion-nueva', [('#centro-select', 1, 'dentro'), ('#fechaDevolucion', 2, 'dentro'),
+                                       ('#en-blanco', 3, 'arriba'),
+                                       ('tbody[data-fila] [data-campo=desde]', 4, 'dentro'),
+                                       ('tbody[data-fila] [data-campo=mensaje]', 5, 'abajo'),
+                                       ('[data-factura-registrar], form [name=submit]', 6, 'esquina')], completa=True)
 
-    # 6. Centros y reportes
-    page.goto(f'{base}/centros/')
-    foto(page, '11-centros', completa=False)
-    page.click('table a:has-text("Hospital Central")')
-    foto(page, '12-centro-detalle', completa=True)
+    # 6. Reportes
     page.goto(f'{base}/reportes/?anioCert=2026&estado=entregado')
-    page.click('#filterForm [type=submit]') if page.locator('#filterForm [type=submit]').count() else None
     foto(page, '13-reportes', [('#exportExcel', 1, 'abajo'), ('#exportPdf', 2, 'abajo')])
+
+
+def capturar_centros(page, base):
+    """Centros, con el permiso `centros.ver` ya concedido al operador."""
+    page.goto(f'{base}/centros/')
+    foto(page, '11-centros')
+    page.click('table a:has-text("Hospital Central")')
+    foto(page, '12-centro-detalle', [('#filtro-centro #anioCert', 1, 'dentro'),
+                                     ('.nav-tabs', 2, 'arriba'),
+                                     ('#btn-export-excel', 3, 'abajo')], completa=True)
 
 
 def entrar(page, base, usuario='operador'):
@@ -198,7 +227,7 @@ def memos_y_entregas(page, base):
     page.wait_for_function("() => /25 de 25/.test(document.body.innerText)")
     page.evaluate("document.activeElement.blur()")  # sin el tooltip del campo enfocado
     foto(page, 'm01-memo-nuevo', [('#centroId', 1, 'dentro'), ('tbody[data-fila] [data-campo=tipo]', 2, 'dentro'),
-                                  ('tbody[data-fila] [data-campo=cantidad]', 3, 'dentro'),
+                                  ('tbody[data-fila] [data-campo=cantidad]', 3, 'esquina'),
                                   ('tbody[data-fila] [data-campo=mensaje]', 4, 'abajo'),
                                   ('[data-factura-registrar]', 5, 'esquina')], completa=True)
     page.click('[data-factura-registrar]')
