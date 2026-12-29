@@ -15,7 +15,7 @@
     'memos': ('memos', url_for('entregas.memos'), 'fa-file-signature', 'Memorándums', true),
     'entregas': ('entregas', url_for('entregas.index'), 'fa-paper-plane', 'Entregas', true),
     'devoluciones': ('devoluciones', url_for('devoluciones.index'), 'fa-undo', 'Devoluciones', true),
-    'centros': ('centros', url_for('centros.index'), 'fa-hospital', 'Centros', puede('centros.gestionar') or puede('centros.importar')),
+    'centros': ('centros', url_for('centros.index'), 'fa-hospital', 'Centros', puede('centros.ver') or puede('centros.gestionar') or puede('centros.importar')),
     'reportes': ('reportes', url_for('reportes.index'), 'fa-chart-bar', 'Reportes', true),
     'escaneos': ('escaneos', url_for('escaneos.subir'), 'fa-camera', 'Escaneos', puede('escaneos.subir')),
 } -%}

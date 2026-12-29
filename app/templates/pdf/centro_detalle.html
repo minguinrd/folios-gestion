@@ -11,6 +11,7 @@
         <tr><td>Nombre:</td><td>{{ centro.name }}</td></tr>
         <tr><td>Teléfono:</td><td>{{ centro.telefono or '-' }}</td></tr>
         <tr><td>Dirección:</td><td>{{ centro.direccion or '-' }}</td></tr>
+        <tr><td>Año de los folios:</td><td>{{ anio or 'Todos' }}</td></tr>
     </table>
     {% for s in secciones %}
     <div class="section-title">{{ s.titulo }} ({{ s.filas|length }})</div>

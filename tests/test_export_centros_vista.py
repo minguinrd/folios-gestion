@@ -11,7 +11,7 @@ from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
 from tests.conftest import make_folio
 
-Y = 2026
+Y = date.today().year  # los exports filtran por el año en curso por defecto
 
 VISTAS = ('pendientes', 'todos', 'devueltos')
 

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {#- Centros es de acceso restringido: sin acceso, el nombre va sin enlace. -#}
 {% macro enlace_centro(id, nombre, clase='') -%}
-{% if puede('centros.gestionar') or puede('centros.importar') %}<a href="{{ url_for('centros.detail', id=id) }}" class="text-decoration-none {{ clase }}">{{ nombre }}</a>{% else %}<span class="{{ clase }}">{{ nombre }}</span>{% endif %}
+{% if puede('centros.ver') or puede('centros.gestionar') or puede('centros.importar') %}<a href="{{ url_for('centros.detail', id=id) }}" class="text-decoration-none {{ clase }}">{{ nombre }}</a>{% else %}<span class="{{ clase }}">{{ nombre }}</span>{% endif %}
 {%- endmacro %}
 {% from 'components/estados.html' import estado_badge %}
 

@@ -18,7 +18,7 @@ from app.centros.forms import CentroForm, ImportarCentroForm
 from app.services import import_excel
 from app.services.audit import log_audit
 from app.services.pdf import pdf_de_plantilla
-from app.services.queries import get_or_404
+from app.services.queries import anio_solicitado, anios_con_folios, get_or_404
 from app.services.sugeridos import parametros as parametros_sugeridos, sugerencias_centro
 from app.services.excel import neutralizar_formulas
 from app.decorators import permiso_requerido
@@ -35,8 +35,8 @@ centros_bp = Blueprint('centros', __name__, url_prefix='/centros')
 
 
 def tiene_acceso(user=None):
-    """Admin o usuario con grant de gestionar/importar centros (default de ambos: admin)."""
-    return puede('centros.gestionar', user) or puede('centros.importar', user)
+    """Admin o usuario con grant de ver, gestionar o importar centros (default: admin)."""
+    return any(puede(f'centros.{accion}', user) for accion in ('ver', 'gestionar', 'importar'))
 
 
 @centros_bp.before_request
@@ -91,19 +91,34 @@ def _eager_devolucion():
     )
 
 
-def _datos_del_centro(centro_id):
-    """Entregas, pendientes y devoluciones de un centro: detail y ambos exports."""
-    entregas = EntregaFolio.query.options(*_eager_entrega())\
-        .filter_by(centroId=centro_id).order_by(EntregaFolio.fechaEntrega.desc()).all()
+def _datos_del_centro(centro_id, anio):
+    """Entregas, pendientes y devoluciones de un centro: detail y ambos exports.
 
+    `anio` es el año del folio (None = todos), no el de la entrega o devolución."""
+    entregas = EntregaFolio.query.options(*_eager_entrega())\
+        .filter_by(centroId=centro_id).order_by(EntregaFolio.fechaEntrega.desc())
     devueltos = DevolucionFolio.query.options(*_eager_devolucion())\
-        .filter_by(centroId=centro_id).order_by(DevolucionFolio.fechaDevolucion.desc()).all()
+        .filter_by(centroId=centro_id).order_by(DevolucionFolio.fechaDevolucion.desc())
+    if anio is not None:
+        entregas = entregas.filter(EntregaFolio.folio.has(Folio.anioCert == anio))
+        devueltos = devueltos.filter(DevolucionFolio.folio.has(Folio.anioCert == anio))
+    entregas, devueltos = entregas.all(), devueltos.all()
 
     # Misma consulta de devoluciones para ambos usos (antes se pedía dos veces).
     folios_devueltos_ids = {d.folio_id for d in devueltos}
     pendientes = [e for e in entregas if e.folio_id not in folios_devueltos_ids]
 
     return entregas, pendientes, devueltos
+
+
+def _pendientes_de_otros_anios(centro_id, anio):
+    """Pendientes del centro que el filtro de año deja fuera (0 con «Todos»)."""
+    if anio is None:
+        return 0
+    devueltos = db.session.query(DevolucionFolio.folio_id).filter_by(centroId=centro_id)
+    return EntregaFolio.query.filter_by(centroId=centro_id).filter(
+        EntregaFolio.folio.has(Folio.anioCert != anio),
+        EntregaFolio.folio_id.notin_(devueltos)).count()
 
 
 def _secciones_detalle(entregas, pendientes, devueltos, hoy):
@@ -185,7 +200,8 @@ def index():
 def detail(id):
     centro = get_or_404(Centro, id)
 
-    entregas, pendientes, devueltos = _datos_del_centro(id)
+    anio = anio_solicitado()
+    entregas, pendientes, devueltos = _datos_del_centro(id, anio)
 
     hoy = date.today()
     ventana, cobertura = parametros_sugeridos()
@@ -195,6 +211,9 @@ def detail(id):
         entregas=entregas,
         pendientes=pendientes,
         devueltos=devueltos,
+        anio=anio,
+        anios=anios_con_folios(),
+        pendientes_otros_anios=_pendientes_de_otros_anios(id, anio),
         hoy=hoy,
         sugerencias=sugerencias_centro(id, hoy),
         ventana_meses=ventana,
@@ -713,7 +732,7 @@ def export_excel(id):
     centro = get_or_404(Centro, id)
     vista = _vista_detalle()
 
-    entregas, pendientes, devueltos = _datos_del_centro(id)
+    entregas, pendientes, devueltos = _datos_del_centro(id, anio_solicitado())
 
     wb = Workbook()
 
@@ -766,11 +785,12 @@ def export_pdf(id):
     # importación revienta con OSError en el venv local y el 400 nunca se vería.
     vista = _vista_detalle()
 
-    entregas, pendientes, devueltos = _datos_del_centro(id)
+    anio = anio_solicitado()
+    entregas, pendientes, devueltos = _datos_del_centro(id, anio)
     secciones = _secciones_detalle(entregas, pendientes, devueltos, date.today())
     # vista → solo esa sección; sin vista → las 3 (export completo, como siempre).
     pdf = pdf_de_plantilla(
-        'pdf/centro_detalle.html', f'Detalle del Centro: {centro.name}', centro=centro,
+        'pdf/centro_detalle.html', f'Detalle del Centro: {centro.name}', centro=centro, anio=anio,
         secciones=[{'titulo': titulo, 'vacio': vacio, 'columnas': columnas,
                     'filas': [_con_dias(f) if columnas[-1] == 'Días en Centro' else f
                               for f in filas]}

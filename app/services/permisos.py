@@ -15,6 +15,7 @@ from app.models.permiso_usuario import PermisoUsuario
 
 PERMISOS = {
     'usuarios.gestionar': ('Gestionar usuarios', 'admin'),
+    'centros.ver': ('Ver centros, su detalle y exportaciones', 'admin'),
     'centros.gestionar': ('Crear/editar/desactivar centros', 'admin'),
     'centros.importar': ('Importar centros desde Excel', 'admin'),
     'recepcion.ver': ('Ver recepción y exports', 'admin'),

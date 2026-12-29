@@ -530,3 +530,19 @@ def test_editar_entrega_completa(pagina, base_url):
     pagina.click('.swal2-confirm')
     pagina.wait_for_url(re.compile(re.escape(destino) + '$'))
     assert '2 folios agregados y 2 quitados (vuelven a estar disponibles)' in pagina.content()
+
+
+def test_centro_filtrar_por_anio_conserva_la_pestana(pagina, base_url):
+    pagina.goto(f'{base_url}/centros/1/detail')
+    pagina.click('#tablink-devueltos')
+    pagina.select_option('#anioCert', '')
+    pagina.click('#filtro-centro button[type=submit]')
+    pagina.wait_for_url('**anioCert=#tab-devueltos')
+    expect(pagina.locator('#tab-devueltos')).to_be_visible()
+    for boton in ('#btn-export-excel', '#btn-export-pdf'):
+        expect(pagina.locator(boton)).to_have_attribute('href', re.compile(r'anioCert=&vista=devueltos$'))
+    # La pestaña por defecto va sin fragmento (el navegador enfocaría la tabla).
+    pagina.click('#tablink-pendientes')
+    pagina.click('#filtro-centro button[type=submit]')
+    pagina.wait_for_url('**/detail?anioCert=')
+    expect(pagina.locator('#tab-pendientes')).to_be_visible()
