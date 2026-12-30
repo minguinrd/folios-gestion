@@ -53,7 +53,7 @@ El compose de despliegue usa la imagen publicada:
 ```yaml
 services:
   app:
-    image: m809/folios-gestion:1.29.1
+    image: m809/folios-gestion:1.30.0
     ports:
       - "8089:8089"
     env_file: .env
@@ -101,13 +101,16 @@ services:
 
 ```bash
 cd /opt/folios
-# respaldo y compose nuevo (tag 1.29.1); las migraciones se aplican solas al arrancar
+# respaldo y compose nuevo (tag 1.30.0); las migraciones se aplican solas al arrancar
 docker compose -f docker-compose.deploy.yml exec db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb-dump -uroot "$MYSQL_DATABASE"' > respaldo_pre_1.14.sql
 curl -fsSLO https://raw.githubusercontent.com/minguinrd/folios-gestion/main/docker-compose.deploy.yml
 docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
 docker compose -f docker-compose.deploy.yml logs app | grep auto-migrate
 ```
+
+Novedades de 1.30.0 (sin migración): página **Acerca de**, al pie del menú lateral: versión,
+institución, autor, colaboradores, licencia y código fuente. La ve todo usuario con sesión.
 
 Novedades de 1.29.1 (sin migración): al pulsar **Salir**, el usuario deja de figurar **en línea** al
 momento (antes seguía en la lista hasta unos 2 minutos).
@@ -385,7 +388,7 @@ en reportes grandes. Detalle en `docs/despliegue.md` §9.
 
 ## Tags
 
-- `m809/folios-gestion:1.29.1` — versión fija, recomendada en
+- `m809/folios-gestion:1.30.0` — versión fija, recomendada en
   producción
 - `m809/folios-gestion:latest` — última build, para pruebas
 
