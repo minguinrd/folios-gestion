@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% from 'components/migas.html' import migas %}
+
+{% block title %}Acerca de{% endblock %}
+{% block migas %}{{ migas([('Acerca de', none)]) }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-semibold mb-0">
+        Acerca de
+    </h4>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-semibold">
+                {{ marca.nombre }}
+            </div>
+            <div class="card-body">
+                <p>Sistema para llevar el control de los folios de certificados: recepción, entrega a los centros de salud, devolución, escaneo y reportes.</p>
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Versión</dt><dd class="col-sm-8">{{ app_version }}</dd>
+                    <dt class="col-sm-4">Institución</dt><dd class="col-sm-8">{{ marca.institucion }}</dd>
+                    <dt class="col-sm-4">Departamento</dt><dd class="col-sm-8">{{ marca.departamento }}</dd>
+                    <dt class="col-sm-4">Autor</dt><dd class="col-sm-8">Dom Hernandez</dd>
+                    <dt class="col-sm-4">Colaboradores</dt><dd class="col-sm-8">Soporte DPSS1, Claude (Anthropic)</dd>
+                    <dt class="col-sm-4">Licencia</dt><dd class="col-sm-8">GNU GPL, versión 2</dd>
+                    <dt class="col-sm-4">Código fuente</dt>
+                    <dd class="col-sm-8 mb-0">
+                        <a href="https://github.com/minguinrd/folios-gestion" target="_blank" rel="noopener">
+                            Abrir en GitHub <i class="fas fa-external-link-alt small" aria-hidden="true"></i>
+                        </a>
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

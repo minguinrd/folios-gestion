@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from flask import Blueprint, jsonify, redirect, url_for
+from flask import Blueprint, jsonify, redirect, render_template, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import update
 
@@ -17,6 +17,12 @@ VENTANA_EN_LINEA = timedelta(seconds=90)
 @main_bp.route('/')
 def index():
     return redirect(url_for('dashboard.index'))
+
+
+@main_bp.route('/acerca')
+@login_required
+def acerca():
+    return render_template('main/acerca.html')
 
 
 @main_bp.route('/api/en-linea')

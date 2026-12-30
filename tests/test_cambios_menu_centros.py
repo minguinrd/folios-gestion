@@ -31,7 +31,7 @@ def test_admin_entra_a_centros(admin_client, centro):
 
 
 def _menu_operacion(html):
-    seccion = html.split('>Operación<', 1)[1].split('sidebar-section', 1)[0]
+    seccion = html.split('>Operación<', 1)[1].split('</ul>', 1)[0]
     return re.findall(r'</i>\s*([^<]+?)\s*</a>', seccion)
 
 
