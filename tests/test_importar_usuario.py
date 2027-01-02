@@ -18,7 +18,7 @@ from openpyxl import Workbook, load_workbook
 from app.models.audit_log import AuditLog
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.recepcion_folio import RecepcionFolio
-from tests.conftest import make_folio, make_user
+from tests.conftest import make_user
 
 HEADERS_RECEPCION = ['fecha', 'anioCert', 'tipoCert', 'folioInicial', 'folioFinal', 'usuario']
 HEADERS_RECEPCION_SIN_USUARIO = HEADERS_RECEPCION[:-1]

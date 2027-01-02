@@ -10,7 +10,7 @@ from app.extensions import db
 from app.models.defuncion_dato import DefuncionDato
 from app.models.permiso_usuario import PermisoUsuario
 from app.services.defunciones import CapturaError, guardar
-from tests.conftest import make_folio, make_user
+from tests.conftest import make_folio, make_user, tabla_excel
 
 
 @pytest.fixture()
@@ -124,13 +124,13 @@ def test_exports_del_usuario_solo_llevan_sus_folios(client, operador, escenario)
     _conceder(operador, 'defunciones.capturar')
     _entrar(client, operador)
     resp = client.get('/defunciones/export/excel?anioCert=')
-    filas = list(load_workbook(BytesIO(resp.data)).active.values)[1:]
+    filas = tabla_excel(load_workbook(BytesIO(resp.data)).active)[1:]
     assert sorted(f[0] for f in filas) == [1, 2]
 
 
 def test_export_del_admin_lleva_todo_lo_capturado(admin_client, escenario):
     resp = admin_client.get('/defunciones/export/excel?anioCert=')
-    filas = list(load_workbook(BytesIO(resp.data)).active.values)[1:]
+    filas = tabla_excel(load_workbook(BytesIO(resp.data)).active)[1:]
     assert sorted(f[0] for f in filas) == [1, 2, 3]
 
 

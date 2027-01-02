@@ -9,7 +9,7 @@ from openpyxl import load_workbook
 from app.extensions import db
 from app.models.entrega_folio import EntregaFolio
 from app.models.recepcion_folio import RecepcionFolio
-from tests.conftest import make_folio
+from tests.conftest import make_folio, tabla_excel
 
 Y = 2026
 
@@ -34,7 +34,7 @@ def test_reportes_excel_contiene_filas_correctas(auth_client, app, tipo, centro,
 
     wb = load_workbook(BytesIO(resp.data))
     ws = wb.active
-    rows = list(ws.iter_rows(values_only=True))
+    rows = tabla_excel(ws)
     assert rows[0][0] == 'Folio'
     assert len(rows) == 2, f'esperaba header + 1 fila, hay {len(rows)}'
     assert rows[1][0] == 6001
@@ -56,7 +56,7 @@ def test_centros_excel_hoja_pendientes_correcta(admin_client, app, tipo, centro,
 
     wb = load_workbook(BytesIO(resp.data))
     ws = wb['Pendientes']
-    rows = list(ws.iter_rows(values_only=True))
+    rows = tabla_excel(ws)
     assert rows[0][0] == 'Folio'
     assert len(rows) == 2, f'esperaba header + 1 fila, hay {len(rows)}'
     assert rows[1][0] == 6002
@@ -108,7 +108,7 @@ def test_recepcion_excel_contiene_filas(admin_client, app, tipo, operador):
     assert 'recepciones.xlsx' in resp.headers['Content-Disposition']
 
     wb = load_workbook(BytesIO(resp.data))
-    rows = list(wb.active.iter_rows(values_only=True))
+    rows = tabla_excel(wb.active)
     assert rows[0] == ('#', 'Fecha', 'Año Cert.', 'Tipo', 'Folio Inicial',
                        'Folio Final', 'Total Folios', 'Registrado Por')
     assert len(rows) == 2, f'esperaba header + 1 fila, hay {len(rows)}'
@@ -192,7 +192,7 @@ def test_centros_lista_excel_contiene_filas(admin_client, app, centro):
     assert 'centros.xlsx' in resp.headers['Content-Disposition']
 
     wb = load_workbook(BytesIO(resp.data))
-    rows = list(wb.active.iter_rows(values_only=True))
+    rows = tabla_excel(wb.active)
     assert rows[0] == ('#', 'Nombre', 'Teléfono', 'Dirección',
                        'Última entrega', 'Última devolución', 'Estado')
     assert len(rows) == 2, f'esperaba header + 1 fila, hay {len(rows)}'

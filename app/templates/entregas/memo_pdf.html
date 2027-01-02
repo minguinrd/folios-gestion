@@ -8,24 +8,30 @@
 <meta charset="utf-8">
 <title>Memorándum {{ memo.numero }}</title>
 <style>
-    @page { size: letter; margin: 2cm 2.2cm 2.5cm;
+    {% include 'pdf/_estilos.html' %}
+    @page { size: letter; margin: 1.5cm 2cm 2.2cm;
             @bottom-center { content: element(pie); } }
-    body { font-family: 'Times New Roman', 'Liberation Serif', 'DejaVu Serif', serif; font-size: 12pt; color: #111; }
-    .escudo { display: block; height: 78px; margin: 0 auto 4px; }
-    .institucion { text-align: center; font-family: 'Arial', 'Liberation Sans', sans-serif;
-                   font-weight: bold; font-size: 12pt; margin: 0 0 22px; }
-    .cabecera { display: flex; justify-content: space-between; margin-bottom: 18px; }
-    h1 { text-align: center; font-size: 15pt; margin: 6px 0 24px; }
-    p { line-height: 1.45; text-align: justify; }
-    table { width: 100%; border-collapse: collapse; margin: 18px 0 28px; }
-    th, td { border: 1px solid #bbb; padding: 9px 8px; font-size: 11pt; text-align: left; }
-    td.num { text-align: right; }
-    tfoot td { font-weight: bold; }
-    /* 80px + dos renglones en blanco (2 × 12pt × 1.45 ≈ 46px) para la firma a mano. */
-    .firmas { display: flex; justify-content: space-between; margin-top: 126px; text-align: center; }
-    /* Un poco más pequeñas que el cuerpo y en una sola línea: las dos firmas quedan alineadas. */
-    .firma { width: 48%; font-weight: bold; font-size: 10.5pt; line-height: 1.7; white-space: nowrap; }
-    .pie { position: running(pie); text-align: center; font-size: 9pt; }
+    body { font-size: 11pt; line-height: 1.5; }
+    .escudo { display: block; height: 74pt; margin: 0 auto 2pt; }
+    .institucion { text-align: center; font-weight: 600; font-size: 12pt; color: #17365d; letter-spacing: 0.3pt;
+                   padding-bottom: 9pt; border-bottom: 2pt solid #17365d; }
+    .cabecera { display: flex; justify-content: space-between; margin: 12pt 0 22pt; }
+    h1 { text-align: center; font-size: 16pt; font-weight: 600; color: #17365d; margin-bottom: 20pt; }
+    strong { font-weight: 600; }
+    .datos { margin-bottom: 12pt; }
+    .texto { text-align: justify; }
+    table { margin: 18pt 0 20pt; }
+    th, td { padding: 6pt 8pt; font-size: 10.5pt; }
+    th.num, td.num { text-align: right; }
+    /* El total va una vez, al final: WeasyPrint repite un tfoot en cada hoja. */
+    tfoot { display: table-row-group; }
+    tfoot td { font-weight: 600; border-bottom: 1.2pt solid #17365d; }
+    /* Espacio para firmar a mano sobre cada raya; el cierre no se separa de las firmas. */
+    .cierre { break-inside: avoid; }
+    .firmas { display: flex; justify-content: space-between; margin-top: 88pt; text-align: center; }
+    .firma { width: 45%; border-top: 0.8pt solid #1f2937; padding-top: 5pt; font-size: 10pt; white-space: nowrap; }
+    .pie { position: running(pie); text-align: center; font-size: 8pt; line-height: 1.5; color: #475569;
+           border-top: 0.5pt solid #cbd5e1; padding-top: 5pt; }
 </style>
 </head>
 <body>
@@ -36,15 +42,15 @@
         <span>Santiago, {{ memo.fecha.day }} de {{ meses[memo.fecha.month - 1] }} {{ memo.fecha.year }}</span>
     </div>
     <h1>MEMORÁNDUM DE ENTREGA</h1>
-    <p><strong>Asunto:</strong> Entrega de Certificados en Blanco – Año: {{ renglones|map(attribute='anio')|unique|sort|join(', ') or memo.anio }}<br>
+    <p class="datos"><strong>Asunto:</strong> Entrega de Certificados en Blanco – Año: {{ renglones|map(attribute='anio')|unique|sort|join(', ') or memo.anio }}<br>
        <strong>Al centro de salud:</strong> {{ memo.centro.name }}</p>
-    <p>Por medio de la presente se hace constar la preparación y entrega formal del paquete de
+    <p class="texto">Por medio de la presente se hace constar la preparación y entrega formal del paquete de
        certificados en blanco correspondiente al centro de salud antes indicado, conforme a las
        Instrucciones para control y entrega de los Nacidos Vivos y Defunciones a los Centros de
        Salud Públicos y Privados (DPS/DAS).</p>
     <table>
         <thead>
-            <tr><th>N.º</th><th>Tipo de Certificado</th><th>Año</th><th>Folio Desde</th><th>Folio Hasta</th><th>Cantidad</th></tr>
+            <tr><th>N.º</th><th>Tipo de Certificado</th><th>Año</th><th class="num">Folio Desde</th><th class="num">Folio Hasta</th><th class="num">Cantidad</th></tr>
         </thead>
         <tbody>
             {% for r in renglones %}
@@ -56,10 +62,12 @@
             <tr><td colspan="5" style="text-align:right">Total</td><td class="num">{{ renglones|sum(attribute='cantidad') }}</td></tr>
         </tfoot>
     </table>
+    <div class="cierre">
     <p>Sin otro particular, les saludan,<br>Atentamente,</p>
     <div class="firmas">
-        <div class="firma">Dr. Víctor Tomás Méndez<br>Director Provincial DPS Santiago I</div>
-        <div class="firma">Ing. Extraña Esmeralda Carrión R.<br>Enc. Bioestadística, Santiago I</div>
+        <div class="firma"><strong>Dr. Víctor Tomás Méndez</strong><br>Director Provincial DPS Santiago I</div>
+        <div class="firma"><strong>Ing. Extraña Esmeralda Carrión R.</strong><br>Enc. Bioestadística, Santiago I</div>
+    </div>
     </div>
     <div class="pie">
         Av. Imbert. #54, Baracoa. Santiago de Los Caballeros. República Dominicana<br>

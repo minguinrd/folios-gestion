@@ -3,8 +3,6 @@
 import json
 from io import BytesIO
 
-from openpyxl import Workbook
-
 from app.extensions import db
 from app.models.audit_log import AuditLog
 from app.models.folio import Folio

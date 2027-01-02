@@ -5,11 +5,11 @@ from flask import Blueprint, abort, render_template, request, jsonify, flash, re
 from flask_login import login_required, current_user
 from sqlalchemy.orm import selectinload
 from app.decorators import permiso_requerido
+from app.form_fields import ImportarExcelForm
 from app.extensions import db
-from app.folios.forms import ComentarioFolioForm, ImportarFolioForm, TransferirFolioForm
+from app.folios.forms import ComentarioFolioForm, TransferirFolioForm
 from app.models.centro import Centro
-from app.models.entrega_folio import EntregaFolio
-from app.models.folio import ESTADOS_ENTREGABLES, Folio
+from app.models.folio import Folio
 from app.models.folio_comentario import FolioComentario
 from app.models.tipo_certificado import TipoCertificado
 from app.models.transferencia_folio import TransferenciaFolio
@@ -21,7 +21,8 @@ from app.services.emparejar_folios import resolver_filas
 from app.services.escaneos import archivo_escaneo, validar_carpeta
 from app.services.movimientos import choices_centros
 from app.services.permisos import puede
-from app.services.queries import anio_solicitado, anios_con_folios, get_or_404, numero_contiene
+from app.services.queries import (anio_solicitado, anios_con_folios, filtrar_folios, get_or_404,
+                                  numero_contiene, url_con_filtros)
 from app.utils import plural, quiere_json
 
 folios_bp = Blueprint('folios', __name__, url_prefix='/folios')
@@ -51,22 +52,7 @@ def _filtrar_folios(query):
     digitado = _valor_si_no(request.args.get('digitado'))
     escaneado = _valor_si_no(request.args.get('escaneado'))
 
-    if anio:
-        query = query.filter_by(anioCert=anio)
-    if tipo:
-        query = query.filter_by(tipoCert_id=tipo)
-    if centro:
-        # Folios entregados a ese centro (misma regla que Reportes).
-        query = query.join(EntregaFolio, Folio.entrega).filter(EntregaFolio.centroId == centro)
-    if estado:
-        # Columnas explícitas: tras el join de centroId, filter_by apuntaría a EntregaFolio.
-        if estado == 'nulo':
-            query = query.filter(Folio.nulo.is_(True))
-        else:
-            # «Disponible» incluye los devueltos vacíos (igual que los KPIs).
-            query = query.filter(Folio.estado.in_(
-                ESTADOS_ENTREGABLES if estado == 'disponible' else (estado,)),
-                Folio.nulo.is_(False))
+    query = filtrar_folios(query, anio, tipo, centro, estado)
     for columna, valor in ((Folio.digitado, digitado), (Folio.escaneado, escaneado)):
         if valor == 'si':
             query = query.filter(columna.is_(True))
@@ -89,10 +75,7 @@ def export_excel():
 @login_required
 def export_pdf():
     query, filtros = _filtrar_folios(Folio.query)
-    volver = url_for('folios.index', **{k: v for k, v in request.args.items()
-                                  # anioCert vacío = «Todos»: no es lo mismo que ausente.
-                                  if v or k == 'anioCert'})
-    return respuesta_pdf(query, filtros['anio'], volver)
+    return respuesta_pdf(query, filtros['anio'], url_con_filtros('folios.index'))
 
 
 @folios_bp.route('/')
@@ -263,7 +246,6 @@ def borrar_comentario(cid):
 
 
 @folios_bp.route('/validar-escaneados', methods=['POST'])
-@login_required
 @permiso_requerido('escaneos.subir', hacia='blueprint')
 def validar_escaneados():
     """Reconcilia scans/ contra la DB (marca y desmarca folios escaneados).
@@ -381,12 +363,7 @@ def api_devueltos_sin_digitar():
     centro = request.args.get('centroId', type=int)
     tipo = request.args.get('tipoCert', type=int)
     anio = anio_solicitado()
-    if centro:
-        query = query.join(EntregaFolio, Folio.entrega).filter(EntregaFolio.centroId == centro)
-    if tipo:
-        query = query.filter(Folio.tipoCert_id == tipo)
-    if anio:
-        query = query.filter(Folio.anioCert == anio)
+    query = filtrar_folios(query, anio, tipo, centro)
     folios = (query.order_by(Folio.tipoCert_id, Folio.anioCert, Folio.folio)
               .limit(MAX_MARCAR_DIGITADOS + 1).all())
     return jsonify({
@@ -487,25 +464,21 @@ def cambiar_estado(id):
             return jsonify(ok=True, campos_html=render_template(
                 'folios/_form_estado.html', folio=folio))
         return redirect(url_for('folios.details', id=folio.id))
+
+    def rechazar(error, categoria='danger'):
+        if quiere_json():
+            return jsonify(ok=False, error=error), 400
+        flash(error, categoria)
+        return redirect(url_for('folios.details', id=folio.id))
+
     nuevo = request.form.get('estado', '').strip()
     if folio.estado == 'reservado':
         # Su memo manda: liberarlo a mano dejaría el memo con un folio fantasma.
-        error = 'El folio está reservado en un memorándum: anule el memo para liberarlo.'
-        if quiere_json():
-            return jsonify(ok=False, error=error), 400
-        flash(error, 'danger')
-        return redirect(url_for('folios.details', id=folio.id))
+        return rechazar('El folio está reservado en un memorándum: anule el memo para liberarlo.')
     if nuevo not in ESTADOS_CORREGIBLES:
-        if quiere_json():
-            return jsonify(ok=False, error='Estado inválido.'), 400
-        flash('Estado inválido.', 'danger')
-        return redirect(url_for('folios.details', id=folio.id))
+        return rechazar('Estado inválido.')
     if nuevo == folio.estado:
-        if quiere_json():
-            return jsonify(ok=False,
-                           error='Ese ya es el estado del folio.'), 400
-        flash('Ese ya es el estado del folio.', 'info')
-        return redirect(url_for('folios.details', id=folio.id))
+        return rechazar('Ese ya es el estado del folio.', 'info')
     _cambiar_estado(folio, nuevo)
     db.session.commit()
     aviso = _contradiccion_con_registros(folio)
@@ -639,19 +612,10 @@ def _preview_flag(filas, attr):
     return preview, payload
 
 
-def _preview_digitado(filas):
-    """Filas del Excel → (preview, payload) para marcar digitado."""
-    return _preview_flag(filas, 'digitado')
-
-
 def _parsear_payload(payload_raw):
     """Hidden payload → conjunto de ids de folio únicos, o None si es inválido."""
-    try:
-        datos = json.loads(payload_raw or '')
-    except (TypeError, ValueError):
-        return None
-    if not isinstance(datos, list) or not datos \
-            or len(datos) > import_excel.MAX_FOLIOS_POR_ARCHIVO:
+    datos = import_excel.leer_payload(payload_raw)
+    if datos is None:
         return None
     ids = set()
     for valor in datos:
@@ -661,14 +625,7 @@ def _parsear_payload(payload_raw):
     return ids
 
 
-def _leer_import_folios(archivo):
-    return import_excel.leer_filas(
-        archivo, HEADERS_FOLIO, import_excel.MAX_FOLIOS_POR_ARCHIVO,
-        opcionales=HEADERS_FOLIO_OPCIONALES)
-
-
 @folios_bp.route('/plantilla')
-@login_required
 @permiso_requerido('folios.importar')
 def plantilla():
     tipo = TipoCertificado.query.filter_by(activo=True) \
@@ -678,115 +635,72 @@ def plantilla():
         [1000, date.today().year, tipo.name if tipo else ''])
 
 
-@folios_bp.route('/importar', methods=['GET', 'POST'])
-@login_required
-@permiso_requerido('folios.importar')
-def importar():
-    form = ImportarFolioForm()
+def _importar_bandera(bandera):
+    """Vista previa del Excel que marca `bandera` ('digitado' o 'nulo')."""
+    form = ImportarExcelForm()
+    contexto = {}
     if form.validate_on_submit():
         try:
-            filas = _leer_import_folios(form.archivo.data)
+            filas = import_excel.leer_filas(
+                form.archivo.data, HEADERS_FOLIO, import_excel.MAX_FOLIOS_POR_ARCHIVO,
+                opcionales=HEADERS_FOLIO_OPCIONALES)
         except import_excel.ImportExcelError as e:
             flash(str(e), 'danger')
-            return render_template('folios/importar.html', form=form)
+        else:
+            preview, payload = _preview_flag(filas, bandera)
+            if not payload:
+                flash('Ningún folio del archivo coincide con la base de datos.', 'danger')
+            contexto = dict(preview=preview, payload_json=json.dumps(payload),
+                            total_validas=len(payload), max_mostrar=MAX_PREVIA_MOSTRAR)
+    return render_template('folios/importar.html', form=form, modo=bandera, **contexto)
 
-        preview, payload = _preview_digitado(filas)
-        total_validos = sum(1 for p in preview if p['error'] is None)
-        if not total_validos:
-            flash('Ningún folio del archivo coincide con la base de datos.',
-                  'danger')
-        return render_template(
-            'folios/importar.html', form=form, preview=preview,
-            payload_json=json.dumps(payload), total_validas=total_validos,
-            max_mostrar=MAX_PREVIA_MOSTRAR,
-        )
-    return render_template('folios/importar.html', form=form)
+
+def _confirmar_bandera(bandera, volver):
+    ids = _parsear_payload(request.form.get('payload'))
+    if ids is None:
+        flash('Datos de importación inválidos. Repita la operación.', 'danger')
+        return redirect(url_for(volver))
+
+    # Revalida contra la DB: el hidden es editable y los folios pudieron
+    # cambiar desde la vista previa (ids inexistentes se ignoran).
+    actualizados = 0
+    for folio in Folio.query.filter(Folio.id.in_(ids)).all():
+        anterior = getattr(folio, bandera)
+        if anterior:
+            continue
+        setattr(folio, bandera, True)
+        log_audit(current_user.id, 'UPDATE', 'folios', folio.id,
+                  {bandera: anterior}, {bandera: True})
+        actualizados += 1
+
+    db.session.commit()
+    if actualizados:
+        flash(f'{actualizados} {plural(actualizados, "folio")} '
+              f'{plural(actualizados, "marcado")} como {bandera}.', 'success')
+    else:
+        flash(f'Ningún folio nuevo por marcar: todos ya estaban {bandera}s.', 'warning')
+    return redirect(url_for('folios.index'))
+
+
+@folios_bp.route('/importar', methods=['GET', 'POST'])
+@permiso_requerido('folios.importar')
+def importar():
+    return _importar_bandera('digitado')
 
 
 @folios_bp.route('/importar/confirmar', methods=['POST'])
-@login_required
 @permiso_requerido('folios.importar')
 def importar_confirmar():
-    ids = _parsear_payload(request.form.get('payload'))
-    if ids is None:
-        flash('Datos de importación inválidos. Repita la operación.', 'danger')
-        return redirect(url_for('folios.importar'))
-
-    # Revalida contra la DB: el hidden es editable y los folios pudieron
-    # cambiar desde la vista previa (ids inexistentes se ignoran).
-    actualizados = 0
-    for folio in Folio.query.filter(Folio.id.in_(ids)).all():
-        if folio.digitado:
-            continue
-        old = {'digitado': folio.digitado}
-        folio.digitado = True
-        log_audit(current_user.id, 'UPDATE', 'folios', folio.id, old,
-                  {'digitado': True})
-        actualizados += 1
-
-    db.session.commit()
-    if actualizados:
-        flash(f'{actualizados} {plural(actualizados, "folio")} '
-              f'{plural(actualizados, "marcado")} como digitado.', 'success')
-    else:
-        flash('Ningún folio nuevo por marcar: todos ya estaban digitados.',
-              'warning')
-    return redirect(url_for('folios.index'))
+    return _confirmar_bandera('digitado', 'folios.importar')
 
 
 @folios_bp.route('/importar-nulos', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('folios.importar')
 def importar_nulos():
-    """Mismo flujo que importar(), pero marca la bandera `nulo`."""
-    form = ImportarFolioForm()
-    if form.validate_on_submit():
-        try:
-            filas = _leer_import_folios(form.archivo.data)
-        except import_excel.ImportExcelError as e:
-            flash(str(e), 'danger')
-            return render_template('folios/importar.html', form=form,
-                                   modo='nulo')
-
-        preview, payload = _preview_flag(filas, 'nulo')
-        total_validos = sum(1 for p in preview if p['error'] is None)
-        if not total_validos:
-            flash('Ningún folio del archivo coincide con la base de datos.',
-                  'danger')
-        return render_template(
-            'folios/importar.html', form=form, preview=preview,
-            payload_json=json.dumps(payload), total_validas=total_validos,
-            max_mostrar=MAX_PREVIA_MOSTRAR, modo='nulo',
-        )
-    return render_template('folios/importar.html', form=form, modo='nulo')
+    return _importar_bandera('nulo')
 
 
 @folios_bp.route('/importar-nulos/confirmar', methods=['POST'])
-@login_required
 @permiso_requerido('folios.importar')
 def importar_nulos_confirmar():
-    ids = _parsear_payload(request.form.get('payload'))
-    if ids is None:
-        flash('Datos de importación inválidos. Repita la operación.', 'danger')
-        return redirect(url_for('folios.importar_nulos'))
-
-    # Revalida contra la DB: el hidden es editable y los folios pudieron
-    # cambiar desde la vista previa (ids inexistentes se ignoran).
-    actualizados = 0
-    for folio in Folio.query.filter(Folio.id.in_(ids)).all():
-        if folio.nulo:
-            continue
-        old = {'nulo': folio.nulo}
-        folio.nulo = True
-        log_audit(current_user.id, 'UPDATE', 'folios', folio.id, old,
-                  {'nulo': True})
-        actualizados += 1
-
-    db.session.commit()
-    if actualizados:
-        flash(f'{actualizados} {plural(actualizados, "folio")} '
-              f'{plural(actualizados, "marcado")} como nulo.', 'success')
-    else:
-        flash('Ningún folio nuevo por marcar: todos ya estaban nulos.',
-              'warning')
-    return redirect(url_for('folios.index'))
+    return _confirmar_bandera('nulo', 'folios.importar_nulos')

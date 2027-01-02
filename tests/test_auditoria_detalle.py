@@ -5,11 +5,10 @@ mostraba. Ahora cada fila dice qué registro afectó (etiqueta) y qué cambió
 (diff de campos), resuelto desde el JSON guardado con fallback a DB en lote.
 """
 
-from datetime import date, datetime
+from datetime import datetime
 
 from app.extensions import db
 from app.models.audit_log import AuditLog
-from app.models.centro import Centro
 from tests.conftest import make_folio
 
 

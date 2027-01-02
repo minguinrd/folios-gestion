@@ -10,7 +10,7 @@ from app.extensions import db
 from app.models.centro import Centro
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
-from tests.conftest import make_folio
+from tests.conftest import make_folio, tabla_excel
 
 
 def _seed(centro, tipo, operador):
@@ -52,7 +52,7 @@ def test_excel_lista_muestra_ultimas_fechas(admin_client, app, tipo, centro,
     resp = admin_client.get('/centros/export/excel')
     assert resp.status_code == 200
     wb = load_workbook(BytesIO(resp.data))
-    filas = list(wb.active.iter_rows(values_only=True))
+    filas = tabla_excel(wb.active)
     assert filas[0] == ('#', 'Nombre', 'Teléfono', 'Dirección',
                         'Última entrega', 'Última devolución', 'Estado')
     fila = next(r for r in filas[1:] if r[1] == centro.name)
@@ -64,7 +64,7 @@ def test_excel_centro_sin_movimientos_muestra_vacio(admin_client, app, centro):
     resp = admin_client.get('/centros/export/excel')
     assert resp.status_code == 200
     wb = load_workbook(BytesIO(resp.data))
-    filas = list(wb.active.iter_rows(values_only=True))
+    filas = tabla_excel(wb.active)
     fila = next(r for r in filas[1:] if r[1] == centro.name)
     # openpyxl serializa '' como celda vacía: al leerla vuelve None
     assert not fila[4] and not fila[5], \

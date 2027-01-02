@@ -8,7 +8,6 @@ from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
-from app.models.folio import Folio
 from tests.conftest import make_folio
 
 

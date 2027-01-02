@@ -14,8 +14,7 @@ body {
 /* Anillo claro sobre superficies oscuras/primarias */
 .sidebar :focus-visible,
 .navbar :focus-visible,
-.btn-primary:focus-visible,
-.btn-dark:focus-visible {
+.btn-primary:focus-visible {
     outline-color: #fff;
 }
 
@@ -169,8 +168,7 @@ summary.sidebar-section:hover {
 .sidebar,
 .table-responsive,
 .modal-body,
-.overflow-auto,
-.overflow-y-auto {
+.overflow-auto {
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
@@ -178,8 +176,7 @@ summary.sidebar-section:hover {
 .sidebar::-webkit-scrollbar,
 .table-responsive::-webkit-scrollbar,
 .modal-body::-webkit-scrollbar,
-.overflow-auto::-webkit-scrollbar,
-.overflow-y-auto::-webkit-scrollbar {
+.overflow-auto::-webkit-scrollbar {
     width: 8px;
     height: 8px;
 }
@@ -187,16 +184,14 @@ summary.sidebar-section:hover {
 .sidebar::-webkit-scrollbar-track,
 .table-responsive::-webkit-scrollbar-track,
 .modal-body::-webkit-scrollbar-track,
-.overflow-auto::-webkit-scrollbar-track,
-.overflow-y-auto::-webkit-scrollbar-track {
+.overflow-auto::-webkit-scrollbar-track {
     background: transparent; /* el fondo del contenedor se ve por debajo */
 }
 
 .sidebar::-webkit-scrollbar-thumb,
 .table-responsive::-webkit-scrollbar-thumb,
 .modal-body::-webkit-scrollbar-thumb,
-.overflow-auto::-webkit-scrollbar-thumb,
-.overflow-y-auto::-webkit-scrollbar-thumb {
+.overflow-auto::-webkit-scrollbar-thumb {
     background-color: var(--scrollbar-thumb);
     border-radius: 9999px;      /* píldora redondeada */
     border: 2px solid transparent; /* deja aire alrededor del thumb */
@@ -206,8 +201,7 @@ summary.sidebar-section:hover {
 .sidebar::-webkit-scrollbar-thumb:hover,
 .table-responsive::-webkit-scrollbar-thumb:hover,
 .modal-body::-webkit-scrollbar-thumb:hover,
-.overflow-auto::-webkit-scrollbar-thumb:hover,
-.overflow-y-auto::-webkit-scrollbar-thumb:hover {
+.overflow-auto::-webkit-scrollbar-thumb:hover {
     background-color: var(--scrollbar-thumb-hover);
 }
 
@@ -796,23 +790,6 @@ summary.sidebar-section:hover {
 
 .sticky-top {
     z-index: 1020;
-}
-
-/* ---------- Resumen de selección de folios (crear entrega/devolución) ---------- */
-#folio-resumen {
-    font-size: 1.05rem;
-}
-
-#folio-resumen .text-muted {
-    font-weight: 500;
-}
-
-#folio-resumen #resumen-inicial,
-#folio-resumen #resumen-final,
-#folio-resumen #resumen-cantidad {
-    font-size: 1.25rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Comentarios de folio ---------- */

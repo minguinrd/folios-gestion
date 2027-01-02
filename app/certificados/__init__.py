@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, redirect, url_for, flash
-from flask_login import login_required, current_user
+from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models.tipo_certificado import TipoCertificado
@@ -13,7 +13,6 @@ certificados_bp = Blueprint('certificados', __name__, url_prefix='/certificados'
 
 
 @certificados_bp.route('/')
-@login_required
 @permiso_requerido('certificados.gestionar')
 def index():
     certificados = TipoCertificado.query.order_by(TipoCertificado.name).all()
@@ -21,7 +20,6 @@ def index():
 
 
 @certificados_bp.route('/create', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('certificados.gestionar')
 def create():
     form = TipoCertificadoForm()
@@ -49,7 +47,6 @@ def create():
 
 
 @certificados_bp.route('/<int:id>/edit', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('certificados.gestionar')
 def edit(id):
     cert = get_or_404(TipoCertificado, id)
@@ -83,7 +80,6 @@ def edit(id):
 
 
 @certificados_bp.route('/<int:id>/delete', methods=['POST'])
-@login_required
 @permiso_requerido('certificados.gestionar')
 def delete(id):
     cert = get_or_404(TipoCertificado, id)

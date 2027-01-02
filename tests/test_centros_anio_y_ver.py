@@ -10,7 +10,7 @@ from app.extensions import db
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
 from app.models.permiso_usuario import PermisoUsuario
-from tests.conftest import make_folio
+from tests.conftest import make_folio, tabla_excel
 
 HOY = date.today().year
 ANTES = HOY - 1
@@ -63,7 +63,7 @@ def test_avisa_de_pendientes_de_otros_anios(admin_client, dos_anios):
 def test_excel_respeta_el_anio(admin_client, dos_anios, qs, esperados):
     resp = admin_client.get(f'/centros/{dos_anios.id}/export/excel{qs}')
     hoja = load_workbook(BytesIO(resp.data))['Todos Entregados']
-    assert {f[0] for f in hoja.iter_rows(min_row=2, values_only=True)} == esperados
+    assert {f[0] for f in tabla_excel(hoja)[1:]} == esperados
 
 
 def test_botones_de_exportar_llevan_el_anio(admin_client, dos_anios):

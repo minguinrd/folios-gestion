@@ -1,12 +1,12 @@
 import json
 from datetime import date
-from io import BytesIO
 
 from flask import (Blueprint, render_template, redirect, url_for, flash, request,
-                   make_response, jsonify)
-from flask_login import login_required, current_user
+                   jsonify)
+from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
+from app.form_fields import ImportarExcelForm
 from app.extensions import db
 from app.models.recepcion_folio import RecepcionFolio
 from app.models.defuncion_dato import DefuncionDato
@@ -20,17 +20,17 @@ from app.models.folio_comentario import FolioComentario
 from app.models.transferencia_folio import TransferenciaFolio
 from app.recepcion.forms import (
     RecepcionLoteForm,
-    EditarRecepcionForm, ImportarRecepcionForm,
+    EditarRecepcionForm,
     detectar_solape, MAX_FOLIOS_POR_RECEPCION, FOLIO_MAX,
 )
 from app.services import import_excel
 from app.services.audit import log_audit
-from app.services.excel import neutralizar_formulas
+from app.services.excel import descarga_hojas
 from app.services.mensajes import msg_solape, INTENTE_DE_NUEVO
 from app.services.pdf import pdf_de_plantilla
 from app.services.queries import (anio_solicitado, anios_con_folios, get_or_404, resolver_usuario_nombre,
                                   usuario_activo)
-from app.utils import plural, quiere_json
+from app.utils import MIME_PDF, descarga, dmy, plural, quiere_json
 from app.decorators import permiso_requerido
 
 recepcion_bp = Blueprint('recepcion', __name__, url_prefix='/recepcion')
@@ -54,6 +54,15 @@ def _next_rango_id():
     last = RecepcionFolio.query.order_by(RecepcionFolio.rangoId.desc()) \
         .with_for_update().first()
     return (last.rangoId + 1) if last else 1
+
+
+def _insertar_folios(rango_id, anio, tipo_id, numeros):
+    """Crea folios disponibles en bulk: un INSERT multi-fila, no uno por folio."""
+    db.session.bulk_insert_mappings(Folio, [
+        {'rangoId': rango_id, 'anioCert': anio, 'tipoCert_id': tipo_id, 'folio': n,
+         'digitado': False, 'escaneado': False, 'nulo': False, 'estado': 'disponible'}
+        for n in numeros
+    ])
 
 
 def registrar_rango(*, fecha, anioCert, tipoCert_id, folioInicial, folioFinal,
@@ -92,20 +101,7 @@ def registrar_rango(*, fecha, anioCert, tipoCert_id, folioInicial, folioFinal,
     db.session.add(recepcion)
     db.session.flush()
 
-    # bulk insert: un solo INSERT multi-fila en vez de uno por folio
-    db.session.bulk_insert_mappings(Folio, [
-        {
-            'rangoId': new_rango_id,
-            'anioCert': anioCert,
-            'tipoCert_id': tipoCert_id,
-            'folio': num,
-            'digitado': False,
-            'escaneado': False,
-            'nulo': False,
-            'estado': 'disponible',
-        }
-        for num in range(folioInicial, folioFinal + 1)
-    ])
+    _insertar_folios(new_rango_id, anioCert, tipoCert_id, range(folioInicial, folioFinal + 1))
 
     log_audit(audit_user_id or user_id, 'INSERT', 'recepcion_folios', recepcion.id, None,
               recepcion.to_dict())
@@ -113,7 +109,6 @@ def registrar_rango(*, fecha, anioCert, tipoCert_id, folioInicial, folioFinal,
 
 
 @recepcion_bp.route('/')
-@login_required
 @permiso_requerido('recepcion.ver')
 def index():
     page = request.args.get('page', 1, type=int)
@@ -139,84 +134,39 @@ def _filtrar_recepciones(query):
     return query, anio
 
 
-def _recepciones_para_exportar():
+COLUMNAS_RECEPCION = ['#', 'Fecha', 'Año Cert.', 'Tipo', 'Folio Inicial', 'Folio Final',
+                      'Total Folios', 'Registrado Por']
+
+
+def _filas_exportar(vacio):
+    """Filas de COLUMNAS_RECEPCION; `vacio` es el texto de una fecha faltante."""
     query, _ = _filtrar_recepciones(RecepcionFolio.query.options(
         selectinload(RecepcionFolio.tipo_cert),
         selectinload(RecepcionFolio.usuario),
     ))
-    return query.order_by(RecepcionFolio.id).all()
+    return [[r.id, dmy(r.fecha, vacio), r.anioCert, r.tipo_cert.name if r.tipo_cert else '',
+             r.folioInicial, r.folioFinal, r.folioFinal - r.folioInicial + 1,
+             r.usuario.username if r.usuario else '']
+            for r in query.order_by(RecepcionFolio.id)]
 
 
 @recepcion_bp.route('/export/excel')
-@login_required
 @permiso_requerido('recepcion.ver')
 def export_excel():
-    from openpyxl import Workbook
-    from openpyxl.styles import Font, Alignment, PatternFill
-
-    recepciones = _recepciones_para_exportar()
-
-    wb = Workbook()
-    ws = wb.active
-    ws.title = 'Recepciones'
-
-    headers = ['#', 'Fecha', 'Año Cert.', 'Tipo', 'Folio Inicial', 'Folio Final',
-               'Total Folios', 'Registrado Por']
-    header_font = Font(bold=True, color='FFFFFF')
-    header_fill = PatternFill(start_color='0D6EFD', end_color='0D6EFD', fill_type='solid')
-    header_align = Alignment(horizontal='center')
-    for col, header in enumerate(headers, 1):
-        cell = ws.cell(row=1, column=col, value=header)
-        cell.font = header_font
-        cell.fill = header_fill
-        cell.alignment = header_align
-
-    for row, r in enumerate(recepciones, 2):
-        ws.cell(row=row, column=1, value=r.id)
-        ws.cell(row=row, column=2, value=r.fecha.strftime('%d/%m/%Y') if r.fecha else '')
-        ws.cell(row=row, column=3, value=r.anioCert)
-        ws.cell(row=row, column=4, value=r.tipo_cert.name if r.tipo_cert else '')
-        ws.cell(row=row, column=5, value=r.folioInicial)
-        ws.cell(row=row, column=6, value=r.folioFinal)
-        ws.cell(row=row, column=7, value=r.folioFinal - r.folioInicial + 1)
-        ws.cell(row=row, column=8, value=r.usuario.username if r.usuario else '')
-
-    for col in ws.columns:
-        max_length = max(len(str(cell.value or '')) for cell in col)
-        ws.column_dimensions[col[0].column_letter].width = max_length + 2
-
-    output = BytesIO()
-    neutralizar_formulas(wb)  # nunca escribir '=...' como fórmula (inyección al abrir)
-    wb.save(output)
-    output.seek(0)
-
-    response = make_response(output.getvalue())
-    response.headers['Content-Type'] = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    response.headers['Content-Disposition'] = 'attachment; filename=recepciones.xlsx'
-    return response
+    return descarga_hojas('recepciones.xlsx',
+                          ('Recepciones', COLUMNAS_RECEPCION, _filas_exportar(''),
+                           'Recepción Nivel Central'))
 
 
 @recepcion_bp.route('/export/pdf')
-@login_required
 @permiso_requerido('recepcion.ver')
 def export_pdf():
-    filas = [[r.id, r.fecha.strftime('%d/%m/%Y') if r.fecha else '-', r.anioCert,
-              r.tipo_cert.name if r.tipo_cert else '', r.folioInicial, r.folioFinal,
-              r.folioFinal - r.folioInicial + 1, r.usuario.username if r.usuario else '']
-             for r in _recepciones_para_exportar()]
-    pdf = pdf_de_plantilla(
-        'pdf/tabla.html', 'Recepción Nivel Central', filas=filas,
-        columnas=['#', 'Fecha', 'Año Cert.', 'Tipo', 'Folio Inicial', 'Folio Final',
-                  'Total Folios', 'Registrado Por'])
-
-    response = make_response(pdf)
-    response.headers['Content-Type'] = 'application/pdf'
-    response.headers['Content-Disposition'] = 'attachment; filename=recepciones.pdf'
-    return response
+    pdf = pdf_de_plantilla('pdf/tabla.html', 'Recepción Nivel Central',
+                           filas=_filas_exportar('-'), columnas=COLUMNAS_RECEPCION)
+    return descarga(pdf, MIME_PDF, 'recepciones.pdf')
 
 
 @recepcion_bp.route('/create', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('recepcion.crear', hacia='blueprint')
 def create():
     form = RecepcionLoteForm()
@@ -269,7 +219,6 @@ def _render_create(form, tipos):
 
 
 @recepcion_bp.route('/api/solape')
-@login_required
 @permiso_requerido('recepcion.crear', hacia='blueprint')
 def api_solape():
     """Rango ya recibido que se cruza con el renglón (validación en vivo)."""
@@ -293,19 +242,11 @@ def _folios_usados(folios):
     ids = [f.id for f in folios]
     if not ids:
         return []
-    con_registro = {r.folio_id for r in
-                    EntregaFolio.query.filter(EntregaFolio.folio_id.in_(ids)).all()}
-    con_registro |= {r.folio_id for r in
-                     DevolucionFolio.query.filter(DevolucionFolio.folio_id.in_(ids)).all()}
-    con_registro |= {r.folio_id for r in
-                     FolioComentario.query.filter(FolioComentario.folio_id.in_(ids)).all()}
-    con_registro |= {r.folio_id for r in
-                     TransferenciaFolio.query.filter(
-                         TransferenciaFolio.folio_id.in_(ids)).all()}
-    con_registro |= {r.folio_id for r in
-                     DevolucionVacia.query.filter(DevolucionVacia.folio_id.in_(ids)).all()}
-    con_registro |= {r.folio_id for r in
-                     DefuncionDato.query.filter(DefuncionDato.folio_id.in_(ids)).all()}
+    con_registro = set()
+    for modelo in (EntregaFolio, DevolucionFolio, FolioComentario, TransferenciaFolio,
+                   DevolucionVacia, DefuncionDato):
+        con_registro.update(db.session.scalars(
+            db.select(modelo.folio_id).where(modelo.folio_id.in_(ids))))
     return [f for f in folios
             if f.estado != 'disponible' or f.escaneado or f.nulo or f.digitado
             or f.id in con_registro]
@@ -320,8 +261,15 @@ def _mensaje_usados(accion, usados):
             f'escaneado, nulo o digitado): {muestra}. Modifique esos folios primero.')
 
 
+def _rechazar_edicion(mensaje):
+    """Error de edit: JSON para el panel de Inspecciones, flash + listado si no."""
+    if quiere_json():
+        return jsonify(ok=False, error=mensaje), 400
+    flash(mensaje, 'danger')
+    return redirect(url_for('recepcion.index'))
+
+
 @recepcion_bp.route('/<int:id>/edit', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('recepcion.gestionar', hacia='blueprint')
 def edit(id):
     recepcion = get_or_404(RecepcionFolio, id)
@@ -359,11 +307,7 @@ def edit(id):
                      if cambia_nivel or not (ini <= f.folio <= fin)]
         usados = _folios_usados(afectados)
         if usados:
-            if quiere_json():
-                return jsonify(ok=False,
-                               error=_mensaje_usados('editar', usados)), 400
-            flash(_mensaje_usados('editar', usados), 'danger')
-            return redirect(url_for('recepcion.index'))
+            return _rechazar_edicion(_mensaje_usados('editar', usados))
 
         # Rechequeo bajo el lock de _next_rango_id, como create: la validación del
         # form corrió antes y no ve otro POST concurrente (sin test posible en SQLite).
@@ -371,11 +315,8 @@ def edit(id):
         solape = detectar_solape(anio, tipo_id, ini, fin, excluir_id=recepcion.id, bloquear=True)
         if solape:
             db.session.rollback()
-            mensaje = msg_solape(ini, fin, solape.folioInicial, solape.folioFinal)
-            if quiere_json():
-                return jsonify(ok=False, error=mensaje), 400
-            flash(mensaje, 'danger')
-            return redirect(url_for('recepcion.index'))
+            return _rechazar_edicion(
+                msg_solape(ini, fin, solape.folioInicial, solape.folioFinal))
 
         datos_anteriores = recepcion.to_dict()
         try:
@@ -390,12 +331,7 @@ def edit(id):
                     folio.tipoCert_id = tipo_id
             faltantes = [n for n in range(ini, fin + 1) if n not in conservados]
             if faltantes:
-                db.session.bulk_insert_mappings(Folio, [
-                    {'rangoId': recepcion.rangoId, 'anioCert': anio,
-                     'tipoCert_id': tipo_id, 'folio': n, 'digitado': False,
-                     'escaneado': False, 'nulo': False, 'estado': 'disponible'}
-                    for n in faltantes
-                ])
+                _insertar_folios(recepcion.rangoId, anio, tipo_id, faltantes)
 
             recepcion.fecha = form.fecha.data
             recepcion.anioCert = anio
@@ -408,12 +344,8 @@ def edit(id):
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
-            if quiere_json():
-                return jsonify(ok=False, error='Conflicto de integridad al '
-                              'actualizar la recepción. ' + INTENTE_DE_NUEVO), 400
-            flash('Conflicto de integridad al actualizar la recepción. '
-                  + INTENTE_DE_NUEVO, 'danger')
-            return redirect(url_for('recepcion.index'))
+            return _rechazar_edicion('Conflicto de integridad al actualizar la recepción. '
+                                     + INTENTE_DE_NUEVO)
 
         if quiere_json():
             return jsonify(ok=True)
@@ -427,7 +359,6 @@ def edit(id):
 
 
 @recepcion_bp.route('/<int:id>/delete', methods=['POST'])
-@login_required
 @permiso_requerido('recepcion.gestionar', hacia='blueprint')
 def delete(id):
     recepcion = get_or_404(RecepcionFolio, id)
@@ -516,7 +447,7 @@ def _validar_filas_recepcion(filas):
             'n': n,
             'etiqueta': (
                 f'{ini}-{fin} · {nombre or "?"} · {anio or "?"} · '
-                f'{fecha.strftime("%d/%m/%Y") if fecha else "?"}'
+                f'{dmy(fecha, "?")}'
             ),
             'usuario': usuario.username if usuario else None,
             'error': error,
@@ -526,11 +457,8 @@ def _validar_filas_recepcion(filas):
 
 def _payload_recepcion(raw):
     """Hidden input del confirm → lista saneada, o None si hay datos ajenos."""
-    try:
-        datos = json.loads(raw or '')
-    except (TypeError, ValueError):
-        return None
-    if not isinstance(datos, list) or not datos or len(datos) > MAX_RANGOS_POR_ARCHIVO:
+    datos = import_excel.leer_payload(raw, MAX_RANGOS_POR_ARCHIVO)
+    if datos is None:
         return None
     limpio = []
     for item in datos:
@@ -575,7 +503,6 @@ def _payload_recepcion(raw):
 
 
 @recepcion_bp.route('/plantilla')
-@login_required
 @permiso_requerido('recepcion.importar')
 def plantilla():
     tipo = TipoCertificado.query.filter_by(activo=True) \
@@ -587,10 +514,9 @@ def plantilla():
 
 
 @recepcion_bp.route('/importar', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('recepcion.importar')
 def importar():
-    form = ImportarRecepcionForm()
+    form = ImportarExcelForm()
     if form.validate_on_submit():
         try:
             filas = import_excel.leer_filas(
@@ -612,7 +538,6 @@ def importar():
 
 
 @recepcion_bp.route('/importar/confirmar', methods=['POST'])
-@login_required
 @permiso_requerido('recepcion.importar')
 def importar_confirmar():
     payload = _payload_recepcion(request.form.get('payload'))

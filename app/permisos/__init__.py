@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request
-from flask_login import login_required, current_user
+from flask_login import current_user
 
 from app.decorators import admin_required
 from app.extensions import db
@@ -15,7 +15,6 @@ permisos_bp = Blueprint('permisos', __name__, url_prefix='/permisos')
 
 
 @permisos_bp.route('/')
-@login_required
 @admin_required
 def index():
     usuarios = Usuario.query.order_by(Usuario.username).all()
@@ -23,7 +22,6 @@ def index():
 
 
 @permisos_bp.route('/<int:id>', methods=['GET', 'POST'])
-@login_required
 @admin_required
 def gestionar(id):
     user = get_or_404(Usuario, id)

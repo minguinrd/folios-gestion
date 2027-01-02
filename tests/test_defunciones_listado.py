@@ -8,7 +8,7 @@ from openpyxl import load_workbook
 from app.extensions import db
 from app.models.defuncion_dato import DefuncionDato
 from app.models.tipo_certificado import TipoCertificado
-from tests.conftest import make_folio
+from tests.conftest import make_folio, tabla_excel
 
 COLUMNAS = ['Folio', 'Año', 'Tipo', 'Centro', 'Edad',
             'Pregunta 14', 'Pregunta 22', 'Capturado por', 'Actualizado']
@@ -76,7 +76,7 @@ def test_export_excel_columnas_y_valores(admin_client, datos):
     resp = admin_client.get('/defunciones/export/excel')
     assert resp.status_code == 200
     ws = load_workbook(BytesIO(resp.data)).active
-    filas = list(ws.values)
+    filas = tabla_excel(ws)
     assert list(filas[0]) == COLUMNAS
     uno = filas[1]
     assert uno[0] == 1 and uno[4] == 45 and uno[5] == 'El Embarazo' and not uno[6] and uno[7] == 'operador'
@@ -85,7 +85,7 @@ def test_export_excel_columnas_y_valores(admin_client, datos):
 
 def test_export_excel_respeta_filtros(admin_client, datos):
     resp = admin_client.get('/defunciones/export/excel?pregunta14=5')
-    filas = list(load_workbook(BytesIO(resp.data)).active.values)
+    filas = tabla_excel(load_workbook(BytesIO(resp.data)).active)
     assert [f[0] for f in filas[1:]] == [2]
 
 
@@ -99,7 +99,7 @@ def test_export_pdf_sobre_tope_redirige(admin_client, app, datos):
 def test_reportes_export_sin_cambios(admin_client, datos):
     from app.reportes import COLUMNAS_REPORTE
     resp = admin_client.get('/reportes/export/excel')
-    filas = list(load_workbook(BytesIO(resp.data)).active.values)
+    filas = tabla_excel(load_workbook(BytesIO(resp.data)).active)
     assert list(filas[0]) == COLUMNAS_REPORTE
 
 
@@ -113,8 +113,8 @@ def test_tipo_desactivado_conserva_datos_capturados_en_listado_y_excel(admin_cli
     db.session.commit()
     html = admin_client.get('/defunciones/').get_data(as_text=True)
     assert _numeros(html) == [1, 2]
-    filas = list(load_workbook(BytesIO(
-        admin_client.get('/defunciones/export/excel').data)).active.values)
+    filas = tabla_excel(load_workbook(BytesIO(
+        admin_client.get('/defunciones/export/excel').data)).active)
     assert [f[0] for f in filas[1:]] == [1, 2]
 
 

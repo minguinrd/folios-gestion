@@ -1,0 +1,10 @@
+{#- Estilos comunes de todos los PDF (WeasyPrint). `fuentes` = services/pdf.py::fuentes_pdf(). -#}
+        {{ fuentes }}
+        body { font-family: 'Fira Sans', 'DejaVu Sans', sans-serif; color: #1f2937; margin: 0;
+               font-variant-numeric: tabular-nums; }
+        h1, h2, h3, p { margin: 0; }
+        table { width: 100%; border-collapse: collapse; }
+        th { color: #17365d; font-weight: 600; text-align: left; vertical-align: bottom;
+             border-top: 1.2pt solid #17365d; border-bottom: 1.2pt solid #17365d; }
+        td { border-bottom: 0.5pt solid #cbd5e1; }
+        tr { break-inside: avoid; }

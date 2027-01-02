@@ -218,7 +218,7 @@ def test_stats_reportes_siguen_el_filtro_de_estado(auth_client, app, tipo, centr
                                 centroId=centro.id, userId=operador.id))
     db.session.commit()
 
-    data = auth_client.get(f'/reportes/api/data?anioCert=Y&estado=entregado').get_json()
+    data = auth_client.get('/reportes/api/data?anioCert=Y&estado=entregado').get_json()
     assert data['pagination']['total'] == 1
     assert data['stats']['total'] == 1, (
         'las tarjetas no siguen el filtro de estado y quedan '

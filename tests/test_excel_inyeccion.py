@@ -8,7 +8,7 @@ from app.extensions import db
 from app.models.entrega_folio import EntregaFolio
 from app.models.recepcion_folio import RecepcionFolio
 from datetime import date
-from tests.conftest import make_folio
+from tests.conftest import FILA_ENCABEZADO, make_folio
 
 Y = 2026
 
@@ -36,7 +36,7 @@ def test_reportes_excel_no_escribe_formulas(auth_client, app, tipo, centro):
     formulas = _celdas_formula(wb)
     assert not formulas, f'celdas escritas como fórmula: {formulas}'
     # el contenido se conserva tal cual, solo cambia el tipo de celda
-    assert wb.active.cell(row=2, column=2).value == '=1+1'
+    assert wb.active.cell(row=FILA_ENCABEZADO + 1, column=2).value == '=1+1'
 
 
 def test_centros_excel_no_escribe_formulas(admin_client, app, tipo, centro, operador):
@@ -69,5 +69,5 @@ def test_recepcion_excel_no_escribe_formulas(admin_client, app, tipo, operador):
     wb = load_workbook(BytesIO(resp.data))
     formulas = _celdas_formula(wb)
     assert not formulas, f'celdas escritas como fórmula: {formulas}'
-    assert wb.active.cell(row=2, column=4).value == '=1+1'
-    assert wb.active.cell(row=2, column=8).value == operador.username
+    assert wb.active.cell(row=FILA_ENCABEZADO + 1, column=4).value == '=1+1'
+    assert wb.active.cell(row=FILA_ENCABEZADO + 1, column=8).value == operador.username

@@ -2,6 +2,7 @@
 
 {% block title %}Importar reservados{% endblock %}
 {% from 'components/migas.html' import migas %}
+{% from 'components/importar.html' import subir_archivo, confirmar_importacion %}
 {% block migas %}{{ migas([('Memorándums', url_for('entregas.memos')), ('Importar reservados', none)]) }}{% endblock %}
 
 {% block content %}
@@ -39,21 +40,7 @@
                     deben traer el mismo centro y la misma fecha, y si una de ellas tiene error no se
                     importa ninguna fila de ese memo.
                 </p>
-                <form method="POST" enctype="multipart/form-data" data-loading>
-                    {{ form.hidden_tag() }}
-                    <div class="row g-3">
-                        <div class="col-md-8">
-                            {{ form.archivo.label(class="form-label fw-semibold") }}
-                            {{ form.archivo(class="form-control", accept=".xlsx") }}
-                            {% for error in form.archivo.errors %}
-                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-                        <div class="col-md-4 d-flex align-items-end">
-                            {{ form.submit(class="btn btn-primary w-100") }}
-                        </div>
-                    </div>
-                </form>
+                {{ subir_archivo(form, fila='', col_boton='d-flex align-items-end') }}
             </div>
         </div>
 
@@ -123,16 +110,8 @@
                 {% endif %}
 
                 {% if total_validas %}
-                <form method="POST" action="{{ url_for('entregas.memos_importar_confirmar') }}" data-loading>
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <input type="hidden" name="payload" value="{{ payload_json }}">
-                    <div class="d-flex justify-content-end gap-2">
-                        <a href="{{ url_for('entregas.memos') }}" class="btn btn-outline-secondary">Cancelar</a>
-                        <button type="submit" class="btn btn-success">
-                            <i class="fas fa-file-import me-1"></i>Reservar folios válidos
-                        </button>
-                    </div>
-                </form>
+                {{ confirmar_importacion(url_for('entregas.memos_importar_confirmar'), url_for('entregas.memos'), payload_json,
+                                            texto='Reservar folios válidos') }}
                 {% endif %}
             </div>
         </div>

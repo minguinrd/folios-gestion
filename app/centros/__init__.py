@@ -2,11 +2,12 @@ import json
 import re
 
 from flask import (Blueprint, render_template, redirect, url_for, flash,
-                   make_response, request, abort, jsonify)
+                   request, abort, jsonify)
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 from sqlalchemy.exc import IntegrityError
 
+from app.form_fields import ImportarExcelForm
 from app.extensions import db
 from app.models.centro import Centro
 from app.models.folio import Folio
@@ -14,19 +15,18 @@ from app.models.entrega_folio import EntregaFolio
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.centro_objetivo import CentroObjetivo
 from app.models.tipo_certificado import TipoCertificado
-from app.centros.forms import CentroForm, ImportarCentroForm
+from app.centros.forms import CentroForm
 from app.services import import_excel
 from app.services.audit import log_audit
 from app.services.pdf import pdf_de_plantilla
 from app.services.queries import anio_solicitado, anios_con_folios, get_or_404
 from app.services.sugeridos import parametros as parametros_sugeridos, sugerencias_centro
-from app.services.excel import neutralizar_formulas
+from app.services.excel import descarga_hojas
 from app.decorators import permiso_requerido
 from app.extensions import login_manager
 from app.services.permisos import puede
-from app.utils import plural
+from app.utils import MIME_PDF, descarga, dmy, plural
 from datetime import date
-from io import BytesIO
 from sqlalchemy import func
 from sqlalchemy.orm import selectinload
 
@@ -124,17 +124,11 @@ def _pendientes_de_otros_anios(centro_id, anio):
 def _secciones_detalle(entregas, pendientes, devueltos, hoy):
     """{vista: (hoja Excel, título PDF, texto sin filas, columnas, filas)}:
     los mismos datos para el Excel y el PDF del detalle."""
-    def dmy(f):
-        return f.strftime('%d/%m/%Y')
-
     def tipo(folio):
         return folio.tipo_cert.name if folio.tipo_cert else ''
 
     def usuario(registro):
-        return registro.usuario.username if registro.usuario else ''
-
-    def devolucion(folio):
-        return folio.devolucion
+        return registro.usuario.username if registro and registro.usuario else ''
 
     return {
         'pendientes': (
@@ -148,10 +142,8 @@ def _secciones_detalle(entregas, pendientes, devueltos, hoy):
             ['Folio', 'Tipo Certificado', 'Estado', 'F. Entrega', 'Entregado por',
              'F. Devolución', 'Recibido Por'],
             [[e.folio.folio, tipo(e.folio), e.folio.estado, dmy(e.fechaEntrega), usuario(e),
-              (dmy(devolucion(e.folio).fechaDevolucion)
-               if devolucion(e.folio) and devolucion(e.folio).fechaDevolucion else '-'),
-              (devolucion(e.folio).usuario.username
-               if devolucion(e.folio) and devolucion(e.folio).usuario else '-')]
+              dmy(e.folio.devolucion and e.folio.devolucion.fechaDevolucion),
+              usuario(e.folio.devolucion) or '-']
              for e in entregas],
         ),
         'devueltos': (
@@ -159,7 +151,7 @@ def _secciones_detalle(entregas, pendientes, devueltos, hoy):
             ['Folio', 'Tipo Certificado', 'F. Entrega', 'F. Devolución',
              'Recibido Por', 'Días en Centro'],
             [[d.folio.folio, tipo(d.folio),
-              dmy(d.folio.entrega.fechaEntrega) if d.folio.entrega else '-',
+              dmy(d.folio.entrega and d.folio.entrega.fechaEntrega),
               dmy(d.fechaDevolucion), usuario(d),
               (d.fechaDevolucion - d.folio.entrega.fechaEntrega).days if d.folio.entrega else 0]
              for d in devueltos],
@@ -356,11 +348,8 @@ def _validar_filas_objetivos(filas):
 def _payload_objetivos(raw):
     """Hidden del confirm → lista saneada de (centro_id, tipo_id, cantidad|None),
     o None si trae datos ajenos (el hidden es editable)."""
-    try:
-        datos = json.loads(raw or '')
-    except (TypeError, ValueError):
-        return None
-    if not isinstance(datos, list) or not datos or len(datos) > MAX_OBJETIVOS_POR_ARCHIVO:
+    datos = import_excel.leer_payload(raw, MAX_OBJETIVOS_POR_ARCHIVO)
+    if datos is None:
         return None
     limpio = []
     for item in datos:
@@ -392,7 +381,7 @@ def objetivos_plantilla():
 @centros_bp.route('/objetivos/importar', methods=['GET', 'POST'])
 @permiso_requerido('centros.gestionar')
 def objetivos_importar():
-    form = ImportarCentroForm()
+    form = ImportarExcelForm()
     if form.validate_on_submit():
         try:
             filas = import_excel.leer_filas(
@@ -549,11 +538,8 @@ def _validar_filas_centros(filas):
 
 def _payload_centros(raw):
     """Hidden input del confirm → lista saneada, o None si hay datos ajenos."""
-    try:
-        datos = json.loads(raw or '')
-    except (TypeError, ValueError):
-        return None
-    if not isinstance(datos, list) or not datos or len(datos) > MAX_CENTROS_POR_ARCHIVO:
+    datos = import_excel.leer_payload(raw, MAX_CENTROS_POR_ARCHIVO)
+    if datos is None:
         return None
     limpio = []
     for item in datos:
@@ -573,7 +559,6 @@ def _payload_centros(raw):
 
 
 @centros_bp.route('/plantilla')
-@login_required
 @permiso_requerido('centros.importar')
 def plantilla():
     ejemplo = ['Hospital General', '555555', 'Calle 1 #2']
@@ -582,10 +567,9 @@ def plantilla():
 
 
 @centros_bp.route('/importar', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('centros.importar')
 def importar():
-    form = ImportarCentroForm()
+    form = ImportarExcelForm()
     if form.validate_on_submit():
         try:
             filas = import_excel.leer_filas(
@@ -607,7 +591,6 @@ def importar():
 
 
 @centros_bp.route('/importar/confirmar', methods=['POST'])
-@login_required
 @permiso_requerido('centros.importar')
 def importar_confirmar():
     payload = _payload_centros(request.form.get('payload'))
@@ -650,131 +633,54 @@ def importar_confirmar():
     return redirect(url_for('centros.index'))
 
 
+COLUMNAS_CENTROS = ['#', 'Nombre', 'Teléfono', 'Dirección', 'Última entrega',
+                    'Última devolución', 'Estado']
+
+
+def _filas_centros(vacio):
+    """Filas de COLUMNAS_CENTROS; `vacio` es el texto de un dato faltante."""
+    ultima_entrega, ultima_devolucion = _ultimos_por_centro()
+    return [[c.id, c.name, c.telefono or vacio, c.direccion or vacio,
+             dmy(ultima_entrega.get(c.id), vacio), dmy(ultima_devolucion.get(c.id), vacio),
+             'Activo' if c.activo else 'Inactivo']
+            for c in Centro.query.order_by(Centro.name)]
+
+
 @centros_bp.route('/export/excel')
 @login_required
 def export_lista_excel():
-    from openpyxl import Workbook
-    from openpyxl.styles import Font, Alignment, PatternFill
-
-    centros = Centro.query.order_by(Centro.name).all()
-    ultima_entrega, ultima_devolucion = _ultimos_por_centro()
-
-    wb = Workbook()
-    ws = wb.active
-    ws.title = 'Centros'
-
-    headers = ['#', 'Nombre', 'Teléfono', 'Dirección', 'Última entrega',
-               'Última devolución', 'Estado']
-    header_font = Font(bold=True, color='FFFFFF')
-    header_fill = PatternFill(start_color='0D6EFD', end_color='0D6EFD', fill_type='solid')
-    header_align = Alignment(horizontal='center')
-    for col, header in enumerate(headers, 1):
-        cell = ws.cell(row=1, column=col, value=header)
-        cell.font = header_font
-        cell.fill = header_fill
-        cell.alignment = header_align
-
-    for row, c in enumerate(centros, 2):
-        e = ultima_entrega.get(c.id)
-        d = ultima_devolucion.get(c.id)
-        ws.cell(row=row, column=1, value=c.id)
-        ws.cell(row=row, column=2, value=c.name)
-        ws.cell(row=row, column=3, value=c.telefono or '')
-        ws.cell(row=row, column=4, value=c.direccion or '')
-        ws.cell(row=row, column=5, value=e.strftime('%d/%m/%Y') if e else '')
-        ws.cell(row=row, column=6, value=d.strftime('%d/%m/%Y') if d else '')
-        ws.cell(row=row, column=7, value='Activo' if c.activo else 'Inactivo')
-
-    for col in ws.columns:
-        max_length = max(len(str(cell.value or '')) for cell in col)
-        ws.column_dimensions[col[0].column_letter].width = max_length + 2
-
-    output = BytesIO()
-    neutralizar_formulas(wb)  # nunca escribir '=...' como fórmula (inyección al abrir)
-    wb.save(output)
-    output.seek(0)
-
-    response = make_response(output.getvalue())
-    response.headers['Content-Type'] = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    response.headers['Content-Disposition'] = 'attachment; filename=centros.xlsx'
-    return response
+    return descarga_hojas('centros.xlsx', ('Centros', COLUMNAS_CENTROS, _filas_centros(''),
+                                           'Gestión de Centros de Salud'))
 
 
 @centros_bp.route('/export/pdf')
 @login_required
 def export_lista_pdf():
-    centros = Centro.query.order_by(Centro.name).all()
-    ultima_entrega, ultima_devolucion = _ultimos_por_centro()
-
-    def dmy(f):
-        return f.strftime('%d/%m/%Y') if f else '-'
-
-    filas = [[c.id, c.name, c.telefono or '-', c.direccion or '-',
-              dmy(ultima_entrega.get(c.id)), dmy(ultima_devolucion.get(c.id)),
-              'Activo' if c.activo else 'Inactivo'] for c in centros]
     pdf = pdf_de_plantilla(
-        'pdf/tabla.html', 'Gestión de Centros de Salud', letra_tabla='10px', filas=filas,
-        columnas=['#', 'Nombre', 'Teléfono', 'Dirección', 'Última entrega',
-                  'Última devolución', 'Estado'])
+        'pdf/tabla.html', 'Gestión de Centros de Salud',
+        filas=_filas_centros('-'), columnas=COLUMNAS_CENTROS)
+    return descarga(pdf, MIME_PDF, 'centros.pdf')
 
-    response = make_response(pdf)
-    response.headers['Content-Type'] = 'application/pdf'
-    response.headers['Content-Disposition'] = 'attachment; filename=centros.pdf'
-    return response
+
+def _nombre_export(centro, extension):
+    """El nombre del centro es dato de usuario: saltos de línea o comillas
+    romperían el header."""
+    nombre = secure_filename(f'centro_{centro.name}') or 'centro'
+    return f'{nombre}_{date.today().strftime("%Y%m%d")}.{extension}'
 
 
 @centros_bp.route('/<int:id>/export/excel')
 @login_required
 def export_excel(id):
-    from openpyxl import Workbook
-    from openpyxl.styles import Font, Alignment, PatternFill
-
     centro = get_or_404(Centro, id)
     vista = _vista_detalle()
-
-    entregas, pendientes, devueltos = _datos_del_centro(id, anio_solicitado())
-
-    wb = Workbook()
-
-    header_font = Font(bold=True, color='FFFFFF')
-    header_fill = PatternFill(start_color='0D6EFD', end_color='0D6EFD', fill_type='solid')
-    header_align = Alignment(horizontal='center')
-
-    def add_sheet(titulo, headers, filas, activa=False):
-        """Hoja con header formateado, filas y ancho automático de columnas."""
-        ws = wb.active if activa else wb.create_sheet()
-        ws.title = titulo
-        for col, header in enumerate(headers, 1):
-            cell = ws.cell(row=1, column=col, value=header)
-            cell.font = header_font
-            cell.fill = header_fill
-            cell.alignment = header_align
-        for row, valores in enumerate(filas, 2):
-            for col, valor in enumerate(valores, 1):
-                ws.cell(row=row, column=col, value=valor)
-        for col in ws.columns:
-            max_length = max(len(str(cell.value or '')) for cell in col)
-            ws.column_dimensions[col[0].column_letter].width = max_length + 2
-
-    secciones = _secciones_detalle(entregas, pendientes, devueltos, date.today())
+    anio = anio_solicitado()
+    secciones = _secciones_detalle(*_datos_del_centro(id, anio), date.today())
     # vista → solo esa hoja; sin vista → las 3 (export completo, como siempre).
-    for i, clave in enumerate(VISTAS_DETALLE if vista is None else (vista,)):
-        hoja, _titulo_pdf, _vacio, headers, filas = secciones[clave]
-        add_sheet(hoja, headers, filas, activa=(i == 0))
-
-    output = BytesIO()
-    neutralizar_formulas(wb)  # nunca escribir '=...' como fórmula (inyección al abrir)
-    wb.save(output)
-    output.seek(0)
-
-    response = make_response(output.getvalue())
-    response.headers['Content-Type'] = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    # El nombre del centro es dato de usuario: con newline/acentos/quotes el
-    # header crudo tiraba ValueError en werkzeug → 500 para todos.
-    nombre = secure_filename(f'centro_{centro.name}') or 'centro'
-    response.headers.set('Content-Disposition', 'attachment',
-                         filename=f'{nombre}_{date.today().strftime("%Y%m%d")}.xlsx')
-    return response
+    hojas = [(hoja, columnas, filas, f'{titulo} - {centro.name} - Año {anio or "Todos"}')
+             for hoja, titulo, _vacio, columnas, filas in
+             (secciones[c] for c in (VISTAS_DETALLE if vista is None else (vista,)))]
+    return descarga_hojas(_nombre_export(centro, 'xlsx'), *hojas)
 
 
 @centros_bp.route('/<int:id>/export/pdf')
@@ -786,8 +692,7 @@ def export_pdf(id):
     vista = _vista_detalle()
 
     anio = anio_solicitado()
-    entregas, pendientes, devueltos = _datos_del_centro(id, anio)
-    secciones = _secciones_detalle(entregas, pendientes, devueltos, date.today())
+    secciones = _secciones_detalle(*_datos_del_centro(id, anio), date.today())
     # vista → solo esa sección; sin vista → las 3 (export completo, como siempre).
     pdf = pdf_de_plantilla(
         'pdf/centro_detalle.html', f'Detalle del Centro: {centro.name}', centro=centro, anio=anio,
@@ -796,10 +701,4 @@ def export_pdf(id):
                               for f in filas]}
                    for _hoja, titulo, vacio, columnas, filas in
                    (secciones[c] for c in (VISTAS_DETALLE if vista is None else (vista,)))])
-
-    response = make_response(pdf)
-    response.headers['Content-Type'] = 'application/pdf'
-    nombre = secure_filename(f'centro_{centro.name}') or 'centro'
-    response.headers.set('Content-Disposition', 'attachment',
-                         filename=f'{nombre}_{date.today().strftime("%Y%m%d")}.pdf')
-    return response
+    return descarga(pdf, MIME_PDF, _nombre_export(centro, 'pdf'))

@@ -8,7 +8,6 @@ ANIO_CON_MEMO un `disponible` sin memo ya no se entrega. Anular el memo
 devuelve sus reservados a `disponible` sin memo.
 """
 
-import json
 from datetime import date
 
 from sqlalchemy import and_, func, or_, select
@@ -21,10 +20,11 @@ from app.models.entrega_folio import EntregaFolio
 from app.models.folio import ESTADOS_ENTREGABLES, Folio
 from app.models.memo import ANIO_CON_MEMO, MEMO_RE, Memo, prefijo_memo
 from app.services import movimientos as mov
-from app.services.import_excel import COLUMNA_USUARIO, MAX_FOLIOS_POR_ARCHIVO, a_entero, a_fecha
+from app.services.import_excel import (COLUMNA_USUARIO, MAX_FOLIOS_POR_ARCHIVO, a_entero, a_fecha,
+                                       leer_payload)
 from app.services.movimientos import rangos
 from app.services.queries import mapas_importacion
-from app.utils import plural, utcnow
+from app.utils import dmy, plural, utcnow
 
 HEADERS_RESERVADOS = ['memo', 'tipoCert', 'anioCert', 'folioInicial', 'folioFinal', 'fecha',
                       'centro', 'estado', COLUMNA_USUARIO]
@@ -117,7 +117,7 @@ def resolver_reservados(filas):
             error = 'La fecha no puede ser posterior a hoy.'
         elif not fecha_admitida(int(MEMO_RE.match(numero).group(2)), fecha):
             error = (f'El año del memo {numero} no coincide con su fecha '
-                     f'({fecha.strftime("%d/%m/%Y")}): {msg_fecha(int(MEMO_RE.match(numero).group(2)))}')
+                     f'({dmy(fecha)}): {msg_fecha(int(MEMO_RE.match(numero).group(2)))}')
         elif estado != 'reservado':
             error = f'Estado «{estado or "vacío"}»: el archivo solo trae reservados.'
         elif not texto_centro:
@@ -134,9 +134,9 @@ def resolver_reservados(filas):
             error = f'El memo {numero} trae otro centro en una fila anterior: un memo es para un solo centro.'
         elif numero in existentes and existentes[numero].fecha != fecha:
             error = (f'El memo {numero} ya existe con fecha '
-                     f'{existentes[numero].fecha.strftime("%d/%m/%Y")}: un memo tiene una sola fecha.')
+                     f'{dmy(existentes[numero].fecha)}: un memo tiene una sola fecha.')
         elif fecha_en_archivo.setdefault(numero, fecha) != fecha:
-            error = (f'El memo {numero} trae otra fecha ({fecha_en_archivo[numero].strftime("%d/%m/%Y")}) '
+            error = (f'El memo {numero} trae otra fecha ({dmy(fecha_en_archivo[numero])}) '
                      'en una fila anterior: un memo tiene una sola fecha.')
         if inicial is not None and final is not None and final != inicial:
             rango = f'{inicial}–{final}'
@@ -225,11 +225,8 @@ def parsear_payload(texto):
     """Hidden del confirm → {memo: {'centroId', 'fecha', 'elaboradoPor', 'ids'}}.
     Lanza ErrorMemo si el JSON no tiene la forma esperada (el hidden es editable)."""
     invalido = ErrorMemo('Datos de importación inválidos. Repita la operación.')
-    try:
-        datos = json.loads(texto or '')
-    except (TypeError, ValueError):
-        raise invalido
-    if not isinstance(datos, list) or not datos or len(datos) > MAX_FOLIOS_POR_ARCHIVO:
+    datos = leer_payload(texto)
+    if datos is None:
         raise invalido
     grupos = {}
     for d in datos:

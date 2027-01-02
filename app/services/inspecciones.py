@@ -19,6 +19,7 @@ from app.models.entrega_folio import EntregaFolio
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.centro import Centro
 from app.models.folio import Folio
+from app.utils import dmy
 
 # modulo → endpoint de la pantalla de corrección (lo consume la ruta detalle).
 URLS_CORREGIR = {
@@ -42,11 +43,6 @@ NOMBRES_MODULO = {
     'entregas': 'Entrega',
     'devoluciones': 'Devolución',
 }
-
-
-def dmy(f):
-    """Fecha Date → dd/mm/aaaa ('-' si falta)."""
-    return f.strftime('%d/%m/%Y') if f else '-'
 
 
 def entrega_antes_recepcion():

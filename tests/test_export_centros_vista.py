@@ -9,7 +9,7 @@ from openpyxl import load_workbook
 from app.extensions import db
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.entrega_folio import EntregaFolio
-from tests.conftest import make_folio
+from tests.conftest import make_folio, tabla_excel
 
 Y = date.today().year  # los exports filtran por el año en curso por defecto
 
@@ -45,7 +45,7 @@ def test_excel_vista_pendientes_una_sola_hoja(admin_client, app, tipo, centro, o
     assert resp.status_code == 200
     wb, hojas = _nombres_hojas(resp)
     assert hojas == ['Pendientes'], f'esperaba solo la hoja Pendientes, hay {hojas}'
-    filas = list(wb['Pendientes'].iter_rows(values_only=True))
+    filas = tabla_excel(wb['Pendientes'])
     numeros = [f[0] for f in filas[1:]]
     assert 7001 in numeros, 'el pendiente debe exportarse'
     assert 7002 not in numeros, 'el devuelto no debe estar en Pendientes'
@@ -57,7 +57,7 @@ def test_excel_vista_todos_una_sola_hoja(admin_client, app, tipo, centro, operad
     assert resp.status_code == 200
     wb, hojas = _nombres_hojas(resp)
     assert hojas == ['Todos Entregados'], f'esperaba solo "Todos Entregados", hay {hojas}'
-    filas = list(wb['Todos Entregados'].iter_rows(values_only=True))
+    filas = tabla_excel(wb['Todos Entregados'])
     numeros = [f[0] for f in filas[1:]]
     assert 7001 in numeros and 7002 in numeros
 
@@ -68,7 +68,7 @@ def test_excel_vista_devueltos_una_sola_hoja(admin_client, app, tipo, centro, op
     assert resp.status_code == 200
     wb, hojas = _nombres_hojas(resp)
     assert hojas == ['Devueltos'], f'esperaba solo la hoja Devueltos, hay {hojas}'
-    filas = list(wb['Devueltos'].iter_rows(values_only=True))
+    filas = tabla_excel(wb['Devueltos'])
     numeros = [f[0] for f in filas[1:]]
     assert 7002 in numeros
     assert 7001 not in numeros, 'el pendiente no debe estar en Devueltos'

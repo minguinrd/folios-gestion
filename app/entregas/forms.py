@@ -1,5 +1,4 @@
 from flask_wtf import FlaskForm
-from flask_wtf.file import FileAllowed, FileField, FileRequired
 from wtforms import SelectField, SelectMultipleField, StringField, SubmitField
 from wtforms.validators import DataRequired, Length, Optional
 
@@ -50,14 +49,6 @@ class EntregaEditForm(FlaskForm):
         Optional(), Length(max=120, message='Máximo 120 caracteres.'),
     ])
     submit = SubmitField('Guardar')
-
-
-class ImportarMemoForm(FlaskForm):
-    archivo = FileField('Archivo Excel (.xlsx)', validators=[
-        FileRequired(message='Seleccione un archivo.'),
-        FileAllowed(['xlsx'], message='El archivo debe ser un Excel (.xlsx).'),
-    ])
-    submit = SubmitField('Validar archivo')
 
 
 class MemoCreateForm(FlaskForm):

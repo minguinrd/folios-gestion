@@ -3,7 +3,7 @@
 from app.extensions import db
 from app.models.audit_log import AuditLog
 from app.models.entrega_folio import EntregaFolio
-from tests.conftest import make_folio
+from tests.conftest import make_folio, tabla_excel
 
 
 def _crear(client, folio, centro, recibido):
@@ -68,7 +68,7 @@ def test_reporte_excel_columna_entregado_a(admin_client, folio_entregado):
     folio_entregado.entrega.recibidoPor = 'Ana Pérez'
     db.session.commit()
     resp = admin_client.get('/reportes/export/excel')
-    filas = list(load_workbook(BytesIO(resp.data)).active.iter_rows(values_only=True))
+    filas = tabla_excel(load_workbook(BytesIO(resp.data)).active)
     col = filas[0].index('Entregado a')
     assert filas[0][col - 1] == 'Entregado por'
     assert filas[1][col] == 'Ana Pérez'
@@ -79,7 +79,7 @@ def test_reporte_excel_entregado_a_vacio_es_guion(admin_client, folio_entregado)
     from openpyxl import load_workbook
 
     resp = admin_client.get('/reportes/export/excel')
-    filas = list(load_workbook(BytesIO(resp.data)).active.iter_rows(values_only=True))
+    filas = tabla_excel(load_workbook(BytesIO(resp.data)).active)
     assert filas[1][filas[0].index('Entregado a')] == '-'
 
 

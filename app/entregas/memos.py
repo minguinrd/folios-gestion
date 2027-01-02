@@ -5,7 +5,7 @@ entregas para no sumar un ítem al menú lateral (ya está al límite)."""
 import json
 from datetime import date
 
-from flask import flash, jsonify, make_response, redirect, render_template, request, url_for
+from flask import flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -13,7 +13,8 @@ from sqlalchemy.orm import selectinload
 
 from app.decorators import permiso_requerido
 from app.entregas.comun import _tras_registrar, entregas_bp
-from app.entregas.forms import EntregaMemoForm, ImportarMemoForm, MemoCreateForm
+from app.entregas.forms import EntregaMemoForm, MemoCreateForm
+from app.form_fields import ImportarExcelForm
 from app.extensions import db
 from app.models.centro import Centro
 from app.models.entrega import Entrega
@@ -24,11 +25,11 @@ from app.services import import_excel
 from app.services import memos as svc
 from app.services.audit import log_audit
 from app.services import movimientos as mov
-from app.services.pdf import imagen_pdf, pdf_bytes
+from app.services.pdf import fuentes_pdf, imagen_pdf, pdf_bytes
 from app.services.movimientos import choices_centros, rangos
 from app.services.permisos import puede
 from app.services.queries import anios_con_folios, get_or_404
-from app.utils import plural
+from app.utils import MIME_PDF, descarga, dmy, plural
 
 MAX_PREVIA_MOSTRAR = 200
 
@@ -74,7 +75,6 @@ def memos():
 
 
 @entregas_bp.route('/memos/nuevo', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('memos.crear', hacia='blueprint')
 def memo_nuevo():
     """Hace un memorándum en la app: centro + fecha + renglones de folios
@@ -113,7 +113,6 @@ def memo_nuevo():
 
 
 @entregas_bp.route('/memos/api/reservables')
-@login_required
 @permiso_requerido('memos.crear', hacia='blueprint')
 def memos_reservables():
     return jsonify(svc.folios_reservables(request.args.get('tipo', type=int),
@@ -122,7 +121,6 @@ def memos_reservables():
 
 
 @entregas_bp.route('/memos/<int:id>/editar', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('memos.crear', hacia='blueprint')
 def memo_editar(id):
     """Agrega o quita folios del memo (y su fecha). Si ya se entregó, su
@@ -190,7 +188,6 @@ def memo_detalle(id):
 
 
 @entregas_bp.route('/memos/<int:id>/entregar', methods=['POST'])
-@login_required
 @permiso_requerido('entregas.gestionar', hacia='blueprint')
 def memo_entregar(id):
     """Registra la entrega de TODOS los folios reservados del memo a su centro:
@@ -229,15 +226,11 @@ def memo_pdf(id):
     folios = [f for f in Folio.query.filter_by(memoId=memo.id)
               if f.estado != 'devuelto_vacio']
     html = render_template('entregas/memo_pdf.html', memo=memo, renglones=rangos(folios),
-                           escudo=imagen_pdf('escudo_salud_publica.png'))
-    response = make_response(pdf_bytes(html))
-    response.headers['Content-Type'] = 'application/pdf'
-    response.headers['Content-Disposition'] = f'inline; filename={memo.numero}.pdf'
-    return response
+                           escudo=imagen_pdf('escudo_salud_publica.png'), fuentes=fuentes_pdf())
+    return descarga(pdf_bytes(html), MIME_PDF, f'{memo.numero}.pdf', 'inline')
 
 
 @entregas_bp.route('/memos/<int:id>/anular', methods=['POST'])
-@login_required
 @permiso_requerido('memos.anular')
 def memo_anular(id):
     memo = get_or_404(Memo, id)
@@ -255,12 +248,11 @@ def memo_anular(id):
 
 
 @entregas_bp.route('/memos/plantilla')
-@login_required
 @permiso_requerido('memos.importar')
 def memos_plantilla():
     centro = Centro.query.filter_by(activo=True).order_by(Centro.name).first()
     ejemplo = [f'DPSS1-{date.today().year}-0001', 'DEFUNCIONES', date.today().year, 1000, 1049,
-               date.today().strftime('%d/%m/%Y'),
+               dmy(date.today()),
                centro.name if centro else 'Nombre del centro', 'reservado',
                current_user.username]
     return import_excel.respuesta_plantilla(
@@ -268,10 +260,9 @@ def memos_plantilla():
 
 
 @entregas_bp.route('/memos/importar', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('memos.importar')
 def memos_importar():
-    form = ImportarMemoForm()
+    form = ImportarExcelForm()
     if form.validate_on_submit():
         try:
             filas = import_excel.leer_filas(form.archivo.data, svc.HEADERS_RESERVADOS,
@@ -291,7 +282,6 @@ def memos_importar():
 
 
 @entregas_bp.route('/memos/importar/confirmar', methods=['POST'])
-@login_required
 @permiso_requerido('memos.importar')
 def memos_importar_confirmar():
     try:

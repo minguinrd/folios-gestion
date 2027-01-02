@@ -8,30 +8,35 @@
 <meta charset="utf-8">
 <title>Conduce de entrega #{{ entrega.id }}</title>
 <style>
-    @page { size: letter; margin: 1.2cm 1.6cm 1.5cm; }
-    body { font-family: 'Calibri', 'Carlito', 'Liberation Sans', 'DejaVu Sans', sans-serif;
-           font-size: 10pt; color: #111; }
+    {% include 'pdf/_estilos.html' %}
+    @page { size: letter; margin: 1.2cm 1.5cm 1.5cm;
+            font: 7.5pt 'Fira Sans', 'DejaVu Sans', sans-serif; color: #64748b;
+            @bottom-left { content: 'Conduce de entrega #{{ entrega.id }}'; }
+            @bottom-right { content: 'Página ' counter(page) ' de ' counter(pages); } }
+    body { font-size: 10.5pt; }
+    strong { font-weight: 600; }
     /* Encabezado igual al del memorándum (memo_pdf.html). */
-    .escudo { display: block; height: 78px; margin: 0 auto 4px; }
-    .institucion { text-align: center; font-family: 'Arial', 'Liberation Sans', sans-serif;
-                   font-weight: bold; font-size: 12pt; margin: 0 0 18px; }
-    h1 { font-size: 12.5pt; text-decoration: underline; margin: 0 0 14px; }
-    .linea { margin: 0 0 12px; }
-    .campo { display: inline-block; min-width: 140px; border-bottom: 1px solid #111; padding: 0 4px; }
-    .marca { display: inline-block; min-width: 22px; border-bottom: 1px solid #111; text-align: center; font-weight: bold; }
+    .escudo { display: block; height: 74pt; margin: 0 auto 2pt; }
+    .institucion { text-align: center; font-weight: 600; font-size: 12pt; color: #17365d; letter-spacing: 0.3pt;
+                   padding-bottom: 9pt; border-bottom: 2pt solid #17365d; }
+    h1 { text-align: center; font-size: 14pt; font-weight: 600; color: #17365d; margin: 12pt 0 14pt; }
+    .linea { margin-bottom: 9pt; }
+    .campo { display: inline-block; min-width: 110pt; border-bottom: 0.8pt solid #1f2937; padding: 0 4pt 1pt; }
+    .marca { display: inline-block; min-width: 18pt; border-bottom: 0.8pt solid #1f2937; text-align: center; font-weight: 600; }
     .fila { display: flex; justify-content: space-between; }
-    .seccion { font-weight: bold; margin: 16px 0 6px; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { border: 1px solid #111; padding: 3px 6px; height: 13pt; font-size: 9.5pt; }
-    th { font-size: 8.5pt; text-align: center; }
+    .seccion { font-weight: 600; color: #17365d; margin: 14pt 0 5pt; }
+    /* Cuadrícula completa: los renglones vacíos se llenan a mano. */
+    th, td { border: 0.6pt solid #94a3b8; padding: 3pt 7pt; height: 14pt; font-size: 10pt; vertical-align: middle; }
+    th { font-size: 8.5pt; text-align: center; background-color: #e8eef6; }
     td.c { text-align: center; }
     td.n { text-align: right; }
-    tfoot td { font-weight: bold; }
-    .firmas { display: flex; justify-content: space-between; margin-top: 34px; }
+    tfoot { display: table-row-group; }
+    tfoot td { font-weight: 600; background-color: #f4f7fb; }
+    .firmas { display: flex; justify-content: space-between; margin-top: 30pt; break-inside: avoid; }
     .firma { width: 46%; }
-    .firma .raya { border-top: 1px solid #111; padding-top: 3px; font-weight: bold; }
-    .firma .valor { min-height: 14pt; padding-left: 2px; }
-    .firma .cedula { border-top: 1px solid #111; margin-top: 22px; padding-top: 3px; font-weight: bold; }
+    .firma .raya { border-top: 0.8pt solid #1f2937; padding-top: 3pt; font-weight: 600; }
+    .firma .valor { min-height: 15pt; padding-left: 2pt; }
+    .firma .cedula { border-top: 0.8pt solid #1f2937; margin-top: 28pt; padding-top: 3pt; font-weight: 600; }
 </style>
 </head>
 <body>

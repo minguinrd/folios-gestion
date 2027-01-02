@@ -270,7 +270,6 @@ def test_grant_usuarios_no_puede_crear_admin(client, app):
 
 
 def test_grant_usuarios_no_puede_editar_admin(client, app):
-    from app.models.usuario import Usuario
     lectura = make_user('lec_edita', 'lectura')
     objetivo = make_user('admin_obj', 'admin')
     make_user('admin_extra', 'admin')  # para que no aplique el guard de último admin
@@ -292,7 +291,6 @@ def test_grant_usuarios_no_puede_editar_admin(client, app):
 
 
 def test_grant_usuarios_no_puede_autorascalar(client, app):
-    from app.models.usuario import Usuario
     lectura = make_user('lec_auto', 'lectura')
     db.session.add(PermisoUsuario(user_id=lectura.id, permiso='usuarios.gestionar'))
     db.session.commit()

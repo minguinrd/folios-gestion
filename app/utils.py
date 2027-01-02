@@ -2,7 +2,9 @@
 
 from datetime import datetime, timezone
 
-from flask import request
+from flask import make_response, request
+
+MIME_PDF = 'application/pdf'
 
 
 def quiere_json():
@@ -47,6 +49,19 @@ def parsear_fecha(valor):
         except ValueError:
             continue
     return None
+
+
+def dmy(fecha, vacio='-'):
+    """date → 'dd/mm/aaaa' (`vacio` si falta)."""
+    return fecha.strftime('%d/%m/%Y') if fecha else vacio
+
+
+def descarga(contenido, mime, nombre, disposicion='attachment'):
+    """Response de un archivo generado. `headers.set` cita el nombre si hace falta."""
+    response = make_response(contenido)
+    response.headers['Content-Type'] = mime
+    response.headers.set('Content-Disposition', disposicion, filename=nombre)
+    return response
 
 
 def coerce_id_opcional(valor):

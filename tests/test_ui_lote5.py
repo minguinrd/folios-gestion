@@ -11,7 +11,7 @@ import pytest
 from openpyxl import load_workbook
 
 from app.extensions import db
-from tests.conftest import make_folio
+from tests.conftest import make_folio, tabla_excel
 
 RAIZ = Path(__file__).resolve().parents[1]
 PLANTILLAS = RAIZ / 'app' / 'templates'
@@ -82,7 +82,7 @@ def test_reportes_excel_con_columnas_canonicas(admin_client, app, tipo):
 
     resp = admin_client.get('/reportes/export/excel')
     assert resp.status_code == 200
-    filas = list(load_workbook(BytesIO(resp.data)).active.iter_rows(values_only=True))
+    filas = tabla_excel(load_workbook(BytesIO(resp.data)).active)
     assert list(filas[0]) == COLUMNAS_REPORTE, \
         'el Excel de reportes no usa el orden de columnas compartido'
     assert filas[1][5] == 'Sí', 'digitado sin tilde'
@@ -106,8 +106,8 @@ def test_reportes_pdf_comparte_columnas_con_excel(admin_client, app, tipo,
     assert re.search(r'<td>Sí</td>', html), '"Sí" sin tilde en el PDF'
 
     xl = admin_client.get('/reportes/export/excel')
-    encabezado_excel = list(
-        load_workbook(BytesIO(xl.data)).active.iter_rows(values_only=True))[0]
+    encabezado_excel = tabla_excel(
+        load_workbook(BytesIO(xl.data)).active)[0]
     assert list(theads) == list(encabezado_excel), \
         'el PDF y el Excel del mismo reporte no comparten columnas'
 

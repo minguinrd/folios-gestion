@@ -23,7 +23,6 @@
     const LOTE_BYTES = 24 * 1024 * 1024;
 
     const entrada = document.getElementById('archivos');
-    const botonEnviar = form.querySelector('[type="submit"]');
     const errorCampo = document.getElementById('archivos-error');
     const panel = document.getElementById('progreso-escaneos');
     const textoAvance = document.getElementById('progreso-texto');

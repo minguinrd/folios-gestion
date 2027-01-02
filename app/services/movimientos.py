@@ -127,9 +127,7 @@ def folios_entregados_a(centro_id, tipo_id=None):
         query = query.filter(Folio.tipoCert_id == tipo_id)
     folios = query.options(selectinload(Folio.tipo_cert)) \
         .order_by(Folio.folio, Folio.id).all()
-    return [{'id': f.id, 'texto': f'Folio {f.folio} - {f.tipo_cert.name}',
-             'folio': f.folio, 'anio': f.anioCert, 'tipo': f.tipoCert_id,
-             'tipo_nombre': f.tipo_cert.name} for f in folios]
+    return [item_folio(f) for f in folios]
 
 
 def resolver_folios_para_importar(filas):

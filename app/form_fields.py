@@ -2,7 +2,9 @@
 
 from datetime import date
 
-from wtforms import DateField, widgets
+from flask_wtf import FlaskForm
+from flask_wtf.file import FileAllowed, FileField, FileRequired
+from wtforms import DateField, SubmitField, widgets
 from wtforms.validators import ValidationError
 
 
@@ -48,3 +50,12 @@ class NoFutura:
     def __call__(self, form, field):
         if field.data is not None and field.data > date.today():
             raise ValidationError(self.message)
+
+
+class ImportarExcelForm(FlaskForm):
+    """Subida del .xlsx de cualquier importación."""
+    archivo = FileField('Archivo Excel (.xlsx)', validators=[
+        FileRequired(message='Seleccione un archivo.'),
+        FileAllowed(['xlsx'], message='El archivo debe ser un Excel (.xlsx).'),
+    ])
+    submit = SubmitField('Validar archivo')

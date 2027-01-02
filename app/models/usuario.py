@@ -48,12 +48,6 @@ class Usuario(UserMixin, db.Model):
     def is_admin(self):
         return self.rol == 'admin'
 
-    def is_operador(self):
-        return self.rol == 'operador'
-
-    def is_lectura(self):
-        return self.rol == 'lectura'
-
     def can_edit(self):
         return self.rol in ('admin', 'operador')
 

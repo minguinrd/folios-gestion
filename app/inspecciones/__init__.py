@@ -5,7 +5,6 @@ edición del módulo dueño (URLS_CORREGIR). La corrección ocurre allí.
 """
 
 from flask import Blueprint, abort, render_template, request, url_for
-from flask_login import login_required
 
 from app.decorators import permiso_requerido
 from app.extensions import db
@@ -32,7 +31,6 @@ def _url_corregir(modulo, registro_id):
 
 
 @inspecciones_bp.route('/')
-@login_required
 @permiso_requerido('inspecciones.ver')
 def index():
     conteos = {clave: c['query']().count() for clave, c in CHEQUEOS.items()}
@@ -41,7 +39,6 @@ def index():
 
 
 @inspecciones_bp.route('/<clave>')
-@login_required
 @permiso_requerido('inspecciones.ver')
 def detalle(clave):
     chequeo = CHEQUEOS.get(clave)

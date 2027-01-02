@@ -4,7 +4,7 @@ from io import BytesIO
 
 from openpyxl import load_workbook
 
-from tests.conftest import make_folio
+from tests.conftest import make_folio, tabla_excel
 
 
 def _seed(tipo):
@@ -16,7 +16,7 @@ def _seed(tipo):
 
 def _folios_excel(resp):
     ws = load_workbook(BytesIO(resp.data)).active
-    return {fila[0] for fila in ws.iter_rows(min_row=2, values_only=True)}
+    return {fila[0] for fila in tabla_excel(ws)[1:]}
 
 
 def test_excel_respeta_filtros_del_listado(auth_client, tipo):

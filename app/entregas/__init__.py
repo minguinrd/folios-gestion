@@ -1,6 +1,6 @@
 from datetime import date
 
-from flask import render_template, redirect, url_for, flash, request, jsonify, make_response
+from flask import render_template, redirect, url_for, flash, request, jsonify
 from flask_login import login_required, current_user
 from sqlalchemy.exc import IntegrityError
 from app.extensions import db
@@ -12,11 +12,11 @@ from app.models.tipo_certificado import TipoCertificado
 from app.entregas.forms import EntregaCreateForm, EntregaEditForm
 from app.services import memos as memos_svc
 from app.services import movimientos as mov
-from app.services.pdf import imagen_pdf, pdf_bytes
+from app.services.pdf import fuentes_pdf, imagen_pdf, pdf_bytes
 from app.services.audit import log_audit
 from app.services.mensajes import REFRESQUE_INTENTE
 from app.services.queries import anio_solicitado, anios_con_folios, get_or_404
-from app.utils import plural, parsear_fecha, quiere_json
+from app.utils import MIME_PDF, descarga, plural, parsear_fecha, quiere_json
 from app.decorators import permiso_requerido
 
 from app.entregas.comun import _tras_registrar, entregas_bp  # noqa: F401  (create_app lo importa de aquí)
@@ -69,11 +69,8 @@ def conduce(id):
     ).order_by(TipoCertificado.name).all()
     html = render_template('entregas/conduce_pdf.html', entrega=entrega, renglones=renglones,
                            tipos=tipos, tipos_entrega=tipos_entrega,
-                           escudo=imagen_pdf('escudo_salud_publica.png'))
-    response = make_response(pdf_bytes(html))
-    response.headers['Content-Type'] = 'application/pdf'
-    response.headers['Content-Disposition'] = f'inline; filename=conduce-entrega-{entrega.id}.pdf'
-    return response
+                           escudo=imagen_pdf('escudo_salud_publica.png'), fuentes=fuentes_pdf())
+    return descarga(pdf_bytes(html), MIME_PDF, f'conduce-entrega-{entrega.id}.pdf', 'inline')
 
 
 @entregas_bp.route('/api/folios-disponibles')
@@ -98,7 +95,6 @@ def folios_disponibles():
 
 
 @entregas_bp.route('/create', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('entregas.gestionar', hacia='blueprint')
 def create():
 
@@ -170,7 +166,6 @@ def create():
 
 
 @entregas_bp.route('/<int:id>/api/folios')
-@login_required
 @permiso_requerido('entregas.gestionar', hacia='blueprint')
 def api_folios_edicion(id):
     """Editor de folios de la entrega: los que puede tener (suyos + disponibles)
@@ -183,7 +178,6 @@ def api_folios_edicion(id):
 
 
 @entregas_bp.route('/<int:id>/edit', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('entregas.gestionar', hacia='blueprint')
 def edit(id):
     """Edita la entrega completa: encabezado (fecha, centro y recibió de TODOS
@@ -244,7 +238,6 @@ def edit(id):
 
 
 @entregas_bp.route('/<int:id>/anular', methods=['POST'])
-@login_required
 @permiso_requerido('entregas.anular', hacia='blueprint')
 def anular(id):
     """Deshace una entrega completa registrada por error (todos sus rangos);

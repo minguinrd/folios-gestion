@@ -8,23 +8,6 @@ from flask_login import current_user, login_required
 from app.services.permisos import puede
 
 
-def edit_required(f):
-    """Bloquea rutas que requieren rol editor y redirige al índice del blueprint.
-
-    Incluye login_required: la ruta queda protegida aunque no se apile
-    @login_required aparte.
-    """
-    @wraps(f)
-    @login_required
-    def decorated_function(*args, **kwargs):
-        if not current_user.can_edit():
-            flash('No tiene permisos para esta acción.', 'danger')
-            blueprint = request.endpoint.rsplit('.', 1)[0]
-            return redirect(url_for(f'{blueprint}.index'))
-        return f(*args, **kwargs)
-    return decorated_function
-
-
 def admin_required(f):
     """Bloquea rutas de administración: exige sesión iniciada y rol admin."""
     @wraps(f)

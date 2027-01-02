@@ -23,11 +23,6 @@ def test_formularios_entregas_en_forms():
     assert EntregaCreateForm is not None and EntregaEditForm is not None
 
 
-def test_decorator_edit_required_disponible():
-    from app.decorators import edit_required
-    assert callable(edit_required)
-
-
 def test_utils_utcnow_disponible():
     from datetime import datetime, timezone
     from app.utils import utcnow

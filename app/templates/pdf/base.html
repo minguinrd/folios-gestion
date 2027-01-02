@@ -1,19 +1,30 @@
-{#- Base de los PDF de listados (WeasyPrint vía services/pdf.py::pdf_de_plantilla). -#}
+{#- Base de los PDF de listados (WeasyPrint vía services/pdf.py::pdf_de_plantilla).
+    Hoja carta: vertical, u horizontal si la tabla tiene más de 8 columnas. -#}
+{%- set ancha = columnas|default([])|length > 8 -%}
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
+    <meta charset="utf-8">
+    <title>{{ titulo }}</title>
     <style>
-        @page { size: landscape; margin: 1.5cm; }
-        body { font-family: Arial, sans-serif; margin: 20px; font-size: 10px; }
-        h1 { color: #0d6efd; text-align: center; font-size: 16px; }
-        h2 { color: #333; text-align: center; font-size: 13px; margin-top: 5px; }
-        h3 { color: #666; text-align: center; font-size: 11px; margin-top: 5px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: {{ letra_tabla|default('9px') }}; }
-        th, td { border: 1px solid #ddd; padding: 5px 6px; text-align: left; }
-        th { background-color: #0d6efd; color: white; font-size: {{ letra_tabla|default('9px') }}; }
-        tr:nth-child(even) { background-color: #f2f2f2; }
-        .header { text-align: center; margin-bottom: 20px; }
-        .date { color: #666; font-size: 10px; text-align: right; margin-bottom: 10px; }
+        {% include 'pdf/_estilos.html' %}
+        @page { size: letter{{ ' landscape' if ancha }}; margin: 1.1cm 1.2cm 1.5cm;
+                font: 7.5pt 'Fira Sans', 'DejaVu Sans', sans-serif; color: #64748b;
+                @bottom-left { content: string(titulo); width: 75%; }
+                @bottom-right { content: 'Página ' counter(page) ' de ' counter(pages); } }
+        body { font-size: 8.5pt; }
+        .header { display: flex; align-items: center; padding-bottom: 7pt; border-bottom: 2pt solid #17365d; }
+        .header img { height: 38pt; margin-right: 10pt; }
+        .header .institucion { flex: 1; }
+        .header .documento { max-width: 55%; text-align: right; }
+        h1 { font-size: 12pt; font-weight: 600; color: #17365d; }
+        h2 { font-size: 9pt; font-weight: 400; color: #475569; margin-top: 2pt; }
+        h3 { font-size: 12pt; font-weight: 600; string-set: titulo content(); }
+        .date { font-size: 8pt; color: #64748b; text-align: right; margin: 4pt 0 8pt; }
+        th, td { padding: {{ '3pt 3.5pt' if ancha else '3.5pt 5pt' }}; }
+        th { font-size: {{ '7.5pt' if ancha else '8pt' }}; }
+        td { font-size: {{ '7.5pt' if ancha else '8.5pt' }}; }
+        tbody tr:nth-child(even) { background-color: #f4f7fb; }
         {% block estilos %}{% endblock %}
     </style>
 </head>

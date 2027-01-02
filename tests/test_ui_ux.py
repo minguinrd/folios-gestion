@@ -3,7 +3,7 @@
 import re
 
 from app.extensions import db
-from tests.conftest import make_folio, make_user
+from tests.conftest import make_folio
 
 
 # --- Folios: título y filtro de año ---

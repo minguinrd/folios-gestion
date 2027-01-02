@@ -2,7 +2,6 @@ import re
 
 from flask import request
 from flask_wtf import FlaskForm
-from flask_wtf.file import FileAllowed, FileField, FileRequired
 from wtforms import FieldList, Form, FormField, IntegerField, SelectField, SubmitField
 from wtforms.validators import DataRequired, NumberRange
 from datetime import date
@@ -192,11 +191,3 @@ class EditarRecepcionForm(RecepcionForm):
         DataRequired(message='Seleccione un responsable.'),
     ])
     submit = SubmitField('Guardar cambios')
-
-
-class ImportarRecepcionForm(FlaskForm):
-    archivo = FileField('Archivo Excel (.xlsx)', validators=[
-        FileRequired(message='Seleccione un archivo.'),
-        FileAllowed(['xlsx'], message='El archivo debe ser un Excel (.xlsx).'),
-    ])
-    submit = SubmitField('Validar archivo')

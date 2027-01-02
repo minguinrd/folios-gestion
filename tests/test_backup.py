@@ -339,7 +339,7 @@ def test_columna_obsoleta_se_ignora(app, admin, centro):
     assert Centro.query.count() == 1
 
 
-def test_alembic_distinto_con_esquema_se_restaura(app, admin, centro):
+def test_restaurar_backup_ignora_alembic_si_hay_esquema(app, admin, centro):
     respaldo = crear_backup()
     respaldo['meta']['alembic'] = 'version_de_otra_instalacion'
 

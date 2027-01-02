@@ -16,7 +16,6 @@ from tests.test_importar_recepcion import (
     HEADERS as RECEPCION_HEADERS,
     post_importar as post_recepcion,
 )
-from tests.conftest import make_folio
 
 
 def _afirma_cancelar(body, indice):

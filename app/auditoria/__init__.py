@@ -1,5 +1,4 @@
 from flask import Blueprint, render_template, request
-from flask_login import login_required
 from app.models.audit_log import AuditLog
 from app.models.usuario import Usuario
 from app.services.audit import describir_logs
@@ -9,7 +8,6 @@ auditoria_bp = Blueprint('auditoria', __name__, url_prefix='/auditoria')
 
 
 @auditoria_bp.route('/')
-@login_required
 @permiso_requerido('auditoria.ver')
 def index():
     user_id = request.args.get('user_id', type=int)

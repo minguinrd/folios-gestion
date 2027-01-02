@@ -69,14 +69,12 @@ def _vista_index(form):
 
 
 @sincronizacion_bp.route('/')
-@login_required
 @permiso_requerido('sincronizacion.usar')
 def index():
     return _vista_index(SyncConfigForm(obj=get_config()))
 
 
 @sincronizacion_bp.route('/config', methods=['POST'])
-@login_required
 @permiso_requerido('sincronizacion.usar')
 def guardar_config():
     form = SyncConfigForm()
@@ -93,7 +91,6 @@ def guardar_config():
 
 
 @sincronizacion_bp.route('/sincronizar', methods=['POST'])
-@login_required
 @permiso_requerido('sincronizacion.usar')
 def sincronizar_ahora():
     cfg = get_config()

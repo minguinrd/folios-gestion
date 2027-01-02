@@ -14,9 +14,8 @@ class LoginForm(FlaskForm):
     submit = SubmitField('Iniciar sesión')
 
 
-class RegistroForm(FlaskForm):
-    """Espejo de UsuarioForm de gestión de usuarios, sin rol: el registro
-    público siempre crea operadores y la aprobación es del admin."""
+class DatosUsuarioForm(FlaskForm):
+    """Identidad de un usuario: registro, alta y edición."""
     name = StringField('Nombre completo', validators=[
         DataRequired(message='Este campo es obligatorio.'),
         Length(min=3, max=255, message='Debe tener entre 3 y 255 caracteres.'),
@@ -30,6 +29,11 @@ class RegistroForm(FlaskForm):
         Email(message='Introduzca un correo electrónico válido.'),
         Length(max=100, message='No puede superar 100 caracteres.'),
     ])
+
+
+class RegistroForm(DatosUsuarioForm):
+    """Registro público, sin rol a propósito: siempre crea operadores y la
+    aprobación es del admin."""
     password = PasswordField('Contraseña', validators=[
         DataRequired(message='Este campo es obligatorio.'),
         Length(min=6, message='Debe tener al menos 6 caracteres.'),

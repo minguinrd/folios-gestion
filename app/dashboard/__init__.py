@@ -9,7 +9,7 @@ from app.models.entrega_folio import EntregaFolio
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.tipo_certificado import TipoCertificado
 from app.services.kpis import conteos_folios
-from app.services.queries import anio_solicitado, anios_con_folios
+from app.services.queries import anio_solicitado, anios_con_folios, filtrar_folios
 from datetime import date, datetime
 from urllib.parse import urlencode
 
@@ -20,19 +20,6 @@ def _filtros():
     """(año, centro, tipo) del dashboard: año ausente = en curso, vacío = todos."""
     return (anio_solicitado(), request.args.get('centroId', type=int),
             request.args.get('tipoCert', type=int))
-
-
-def _folios_filtrados(anio, centro_id, tipo_id=None):
-    """Folios del año y, si se pide, solo los de ese tipo / entregados a ese centro
-    (el centro, como en Reportes)."""
-    query = Folio.query
-    if anio:
-        query = query.filter(Folio.anioCert == anio)
-    if tipo_id:
-        query = query.filter(Folio.tipoCert_id == tipo_id)
-    if centro_id:
-        query = query.join(EntregaFolio, Folio.entrega).filter(EntregaFolio.centroId == centro_id)
-    return query
 
 
 def _por_fecha_y_centro(query, modelo, columna, anio, centro_id, tipo_id=None,
@@ -55,11 +42,8 @@ def _por_fecha_y_centro(query, modelo, columna, anio, centro_id, tipo_id=None,
 def index():
     year, centro_id, tipo_id = _filtros()
 
-    kpis = conteos_folios(_folios_filtrados(year, centro_id, tipo_id))
-    (total_folios, digitados, escaneados, nulos,
-     disponibles, entregados, devueltos) = (
-        kpis['total'], kpis['digitados'], kpis['escaneados'], kpis['nulos'],
-        kpis['disponibles'], kpis['entregados'], kpis['devueltos'])
+    folios = filtrar_folios(Folio.query, year, tipo_id, centro_id)
+    kpis = conteos_folios(folios)
 
     # La plantilla recorre folio.folio y folio.entrega.centro por fila
     entregas_recientes = _por_fecha_y_centro(EntregaFolio.query.options(
@@ -84,8 +68,7 @@ def index():
     # antiguo si se ven todos los años: los números se repiten entre años.
     disp, siguiente = {}, {}
     for tid, anio, minimo, n in (
-            _folios_filtrados(year, centro_id, tipo_id)
-            .filter(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo == False)
+            folios.filter(Folio.estado.in_(ESTADOS_ENTREGABLES), Folio.nulo == False)
             .with_entities(Folio.tipoCert_id, Folio.anioCert,
                            func.min(Folio.folio), func.count(Folio.id))
             .group_by(Folio.tipoCert_id, Folio.anioCert).all()):
@@ -106,15 +89,15 @@ def index():
              **({'tipoCert': tipo_id} if tipo_id else {})}
 
     return render_template('dashboard/index.html',
-        total_folios=total_folios,
-        digitados=digitados,
-        escaneados=escaneados,
-        nulos=nulos,
-        disponibles=disponibles,
+        total_folios=kpis['total'],
+        digitados=kpis['digitados'],
+        escaneados=kpis['escaneados'],
+        nulos=kpis['nulos'],
+        disponibles=kpis['disponibles'],
         disponibles_tipo=disponibles_tipo,
         reservados=kpis['reservados'],
-        entregados=entregados,
-        devueltos=devueltos,
+        entregados=kpis['entregados'],
+        devueltos=kpis['devueltos'],
         entregas_recientes=entregas_recientes,
         devoluciones_recientes=devoluciones_recientes,
         year=year,
@@ -214,24 +197,6 @@ def tendencia():
                    **_series(anio, centro_id, tipo_id))
 
 
-@dashboard_bp.route('/api/disponibles_por_tipo')
-@login_required
-def disponibles_por_tipo():
-    year = datetime.now().year
-    result = db.session.query(
-        TipoCertificado.name,
-        TipoCertificado.color,
-        func.count(Folio.id)
-    ).join(Folio, Folio.tipoCert_id == TipoCertificado.id).filter(
-        Folio.anioCert == year,
-        Folio.estado == 'disponible',
-        Folio.nulo == False
-    ).group_by(TipoCertificado.name, TipoCertificado.color).all()
-
-    tipos = [{'nombre': nombre, 'color': color or '#6c757d', 'cantidad': cantidad} for nombre, color, cantidad in result]
-    return jsonify(tipos=tipos)
-
-
 @dashboard_bp.route('/api/folios_por_tipo')
 @login_required
 def folios_por_tipo():
@@ -243,13 +208,7 @@ def folios_por_tipo():
         TipoCertificado.color,
         func.count(Folio.id)
     ).join(Folio, Folio.tipoCert_id == TipoCertificado.id)
-    if year:
-        query = query.filter(Folio.anioCert == year)
-    if tipo_id:
-        query = query.filter(Folio.tipoCert_id == tipo_id)
-    if centro_id:
-        query = query.join(EntregaFolio, EntregaFolio.folio_id == Folio.id) \
-            .filter(EntregaFolio.centroId == centro_id)
+    query = filtrar_folios(query, year, tipo_id, centro_id)
 
     filtros = {
         'digitado': (Folio.digitado == True,),

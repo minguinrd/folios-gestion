@@ -1,7 +1,5 @@
 """Fase 4 — endpoint de búsqueda de folios para entregas (select sin miles de options)."""
 
-from datetime import date
-
 from app.extensions import db
 from app.models.entrega_folio import EntregaFolio
 from tests.conftest import make_folio

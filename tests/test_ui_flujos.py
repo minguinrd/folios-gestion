@@ -3,7 +3,6 @@
 Escribir tests primero: deben fallar antes de tocar templates/JS.
 """
 
-from datetime import datetime
 from pathlib import Path
 
 from app.extensions import db

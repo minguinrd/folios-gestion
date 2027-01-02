@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% from 'components/migas.html' import migas %}
+{% from 'components/importar.html' import subir_archivo, confirmar_importacion %}
 {% from 'components/estados.html' import resultado_importacion_badge %}
 {% block title %}Importar BIRMM{% endblock %}
 {% block migas %}{{ migas([('BIRMM', url_for('defunciones.index')), ('Importar', none)]) }}{% endblock %}
@@ -53,21 +54,7 @@
                     coinciden con más de un folio, los folios nulos y los tipos sin
                     captura de defunción no se guardan.
                 </p>
-                <form method="POST" enctype="multipart/form-data" data-loading>
-                    {{ form.hidden_tag() }}
-                    <div class="row g-3 align-items-end">
-                        <div class="col-md-8">
-                            {{ form.archivo.label(class="form-label fw-semibold") }}
-                            {{ form.archivo(class="form-control", accept=".xlsx") }}
-                            {% for error in form.archivo.errors %}
-                                <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-                        <div class="col-md-4">
-                            {{ form.submit(class="btn btn-primary w-100") }}
-                        </div>
-                    </div>
-                </form>
+                {{ subir_archivo(form) }}
             </div>
         </div>
 
@@ -120,16 +107,7 @@
                 </div>
 
                 {% if payload_json %}
-                <form method="POST" action="{{ url_for('defunciones.importar_confirmar') }}" data-loading>
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <input type="hidden" name="payload" value="{{ payload_json }}">
-                    <div class="d-flex justify-content-end gap-2">
-                        <a href="{{ url_for('defunciones.importar') }}" class="btn btn-outline-secondary">Cancelar</a>
-                        <button type="submit" class="btn btn-success">
-                            <i class="fas fa-file-import me-1"></i>Confirmar importación
-                        </button>
-                    </div>
-                </form>
+                {{ confirmar_importacion(url_for('defunciones.importar_confirmar'), url_for('defunciones.importar'), payload_json) }}
                 {% endif %}
             </div>
         </div>

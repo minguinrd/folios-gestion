@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from flask import abort, request
+from flask import abort, request, url_for
 
 from app.extensions import db
 
@@ -74,6 +74,53 @@ def anios_con_folios():
     anios = {a for (a,) in db.session.query(Folio.anioCert).distinct().all()}
     anios.add(date.today().year)
     return sorted(anios, reverse=True)
+
+
+def filtrar_folios(query, anio=None, tipo_id=None, centro_id=None, estado=None):
+    """Filtros de folios comunes a Folios, Reportes y Dashboard (None = sin filtrar).
+
+    `centro_id`: folios entregados a ese centro. Un estado distinto de 'nulo'
+    excluye los nulos, y «disponible» incluye los devueltos vacíos, como los KPIs.
+    """
+    from app.models.entrega_folio import EntregaFolio
+    from app.models.folio import ESTADOS_ENTREGABLES, Folio
+    if anio:
+        query = query.filter(Folio.anioCert == anio)
+    if tipo_id:
+        query = query.filter(Folio.tipoCert_id == tipo_id)
+    if centro_id:
+        query = query.join(EntregaFolio, Folio.entrega).filter(EntregaFolio.centroId == centro_id)
+    if estado == 'nulo':
+        query = query.filter(Folio.nulo.is_(True))
+    elif estado:
+        query = query.filter(
+            Folio.estado.in_(ESTADOS_ENTREGABLES if estado == 'disponible' else (estado,)),
+            Folio.nulo.is_(False))
+    return query
+
+
+def con_relaciones(query):
+    """Carga anticipada de lo que leen `fila_reporte` y la hoja de Google por folio."""
+    from sqlalchemy.orm import selectinload
+
+    from app.models.devolucion_folio import DevolucionFolio
+    from app.models.entrega_folio import EntregaFolio
+    from app.models.folio import Folio
+    from app.models.memo import Memo
+    return query.options(
+        selectinload(Folio.tipo_cert),
+        selectinload(Folio.entrega).selectinload(EntregaFolio.centro),
+        selectinload(Folio.entrega).selectinload(EntregaFolio.usuario),
+        selectinload(Folio.devolucion).selectinload(DevolucionFolio.centro),
+        selectinload(Folio.devolucion).selectinload(DevolucionFolio.usuario),
+        selectinload(Folio.memo).selectinload(Memo.centro),
+    )
+
+
+def url_con_filtros(endpoint):
+    """URL de `endpoint` con los filtros GET actuales. `anioCert` vacío se conserva:
+    significa «Todos», no es lo mismo que ausente."""
+    return url_for(endpoint, **{k: v for k, v in request.args.items() if v or k == 'anioCert'})
 
 
 def anio_solicitado(clave='anioCert'):

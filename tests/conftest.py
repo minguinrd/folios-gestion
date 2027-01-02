@@ -4,6 +4,7 @@ import os
 os.environ.setdefault('SECRET_KEY', 'test-secret-key-not-for-production')
 
 import pytest
+import time_machine
 from datetime import date
 from sqlalchemy.pool import StaticPool
 
@@ -15,6 +16,14 @@ from app.models.tipo_certificado import TipoCertificado
 from app.models.folio import Folio
 from app.models.entrega import Entrega
 from app.models.entrega_folio import EntregaFolio
+from app.services.excel import FILA_ENCABEZADO
+
+
+def pytest_configure(config):
+    """Reloj fijo en 2026: los datos de prueba son de ese año y los listados filtran
+    por el año en curso. El e2e usa la hora real (navegador y servidor aparte)."""
+    if 'not e2e' in config.option.markexpr:
+        time_machine.travel('2026-12-30 12:00:00', tick=True).start()
 
 
 class TestConfig:
@@ -180,3 +189,8 @@ def datos_recepcion(fecha, *rangos):
         datos.update({f'items-{i}-tipoCert': tipo_id, f'items-{i}-anioCert': anio,
                       f'items-{i}-folioInicial': inicial, f'items-{i}-folioFinal': final})
     return datos
+
+
+def tabla_excel(hoja):
+    """Filas de la tabla de una exportación (encabezados primero), sin el membrete."""
+    return list(hoja.iter_rows(min_row=FILA_ENCABEZADO, values_only=True))

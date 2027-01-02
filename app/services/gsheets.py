@@ -9,7 +9,7 @@ Estrategia en cada pestaña: upsert por fila con key = folio.id —
   2. eliminación de filas huérfanas (key en el sheet y no en la DB),
   3. append de filas nuevas.
 value_input_option='RAW' en todas las escrituras: un valor '=...' se guarda
-como texto y nunca se evalúa como fórmula (equivalente a neutralizar_formulas).
+como texto y nunca se evalúa como fórmula (equivalente a excel.celda_segura).
 """
 
 import logging
@@ -22,9 +22,9 @@ from app.extensions import db
 from app.models.defuncion_dato import DefuncionDato
 from app.models.entrega_folio import EntregaFolio
 from app.models.folio import Folio
-from app.models.devolucion_folio import DevolucionFolio
-from app.models.memo import Memo
 from app.services.memos import centro_y_memo
+from app.services.queries import con_relaciones
+from app.utils import dmy
 
 logger = logging.getLogger(__name__)
 
@@ -80,17 +80,6 @@ def get_client(app_config=None):
             'No se pudo autenticar con Google Sheets. Verifique el archivo de credenciales.') from exc
 
 
-def _eager(query):
-    return query.options(
-        selectinload(Folio.tipo_cert),
-        selectinload(Folio.entrega).selectinload(EntregaFolio.centro),
-        selectinload(Folio.entrega).selectinload(EntregaFolio.usuario),
-        selectinload(Folio.devolucion).selectinload(DevolucionFolio.centro),
-        selectinload(Folio.devolucion).selectinload(DevolucionFolio.usuario),
-        selectinload(Folio.memo).selectinload(Memo.centro),
-    )
-
-
 def fila_folio(f):
     """Fila de 14 columnas: id + los mismos 12 campos/formato del Excel de
     reportes + Memo. Un reservado aún no tiene entrega: su Centro es el del memo."""
@@ -107,9 +96,9 @@ def fila_folio(f):
         'Sí' if f.digitado else 'No',
         'Sí' if f.escaneado else 'No',
         'Sí' if f.nulo else 'No',
-        entrega.fechaEntrega.strftime('%d/%m/%Y') if entrega and entrega.fechaEntrega else '-',
+        dmy(entrega and entrega.fechaEntrega),
         entrega.usuario.username if entrega and entrega.usuario else '-',
-        devolucion.fechaDevolucion.strftime('%d/%m/%Y') if devolucion and devolucion.fechaDevolucion else '-',
+        dmy(devolucion and devolucion.fechaDevolucion),
         devolucion.usuario.username if devolucion and devolucion.usuario else '-',
         texto_memo,
     ]
@@ -260,7 +249,7 @@ def sincronizar(app_config=None):
         sh = _abrir_hoja(get_client(app_config), app_config)
         _, _, nombre = _config(app_config)
 
-        folios = _eager(Folio.query).order_by(Folio.folio, Folio.id).all()
+        folios = con_relaciones(Folio.query).order_by(Folio.folio, Folio.id).all()
         counts = _upsert(_worksheet(sh, nombre, len(ENCABEZADOS)), ENCABEZADOS,
                          [fila_folio(f) for f in folios])
         counts['birmm'] = _upsert(

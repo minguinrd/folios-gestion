@@ -4,18 +4,19 @@ from datetime import date
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
 from flask_login import login_required, current_user
 from sqlalchemy.exc import IntegrityError
+from app.form_fields import ImportarExcelForm
 from app.extensions import db
 from app.models.centro import Centro
 from app.models.devolucion import Devolucion
 from app.models.devolucion_folio import DevolucionFolio
 from app.models.tipo_certificado import TipoCertificado
-from app.devoluciones.forms import DevolucionForm, DevolucionEditForm, ImportarDevolucionForm
+from app.devoluciones.forms import DevolucionForm, DevolucionEditForm
 from app.services import import_excel
 from app.services import movimientos as mov
 from app.services.audit import log_audit
 from app.services.mensajes import REFRESQUE_INTENTE
 from app.services.queries import anio_solicitado, anios_con_folios, get_or_404
-from app.utils import plural, parsear_fecha, quiere_json
+from app.utils import dmy, plural, parsear_fecha, quiere_json
 from app.decorators import permiso_requerido
 
 devoluciones_bp = Blueprint('devoluciones', __name__, url_prefix='/devoluciones')
@@ -60,7 +61,6 @@ def detalle(id):
 
 
 @devoluciones_bp.route('/create', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('devoluciones.gestionar', hacia='blueprint')
 def create():
 
@@ -137,7 +137,6 @@ def create():
 
 
 @devoluciones_bp.route('/<int:id>/api/folios')
-@login_required
 @permiso_requerido('devoluciones.gestionar', hacia='blueprint')
 def api_folios_edicion(id):
     """Editor de folios de la devolución: los que puede tener (suyos +
@@ -150,7 +149,6 @@ def api_folios_edicion(id):
 
 
 @devoluciones_bp.route('/<int:id>/edit', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('devoluciones.gestionar', hacia='blueprint')
 def edit(id):
     """Edita la devolución completa: la fecha de TODOS sus folios y, si el form
@@ -207,7 +205,6 @@ def edit(id):
 
 
 @devoluciones_bp.route('/<int:id>/anular', methods=['POST'])
-@login_required
 @permiso_requerido('devoluciones.anular', hacia='blueprint')
 def anular(id):
     """Deshace una devolución completa registrada por error (todos sus rangos);
@@ -234,14 +231,13 @@ def folios_por_centro(centro_id):
 
 
 @devoluciones_bp.route('/plantilla')
-@login_required
 @permiso_requerido('devoluciones.importar')
 def plantilla():
     tipo = TipoCertificado.query.filter_by(activo=True) \
         .order_by(TipoCertificado.name).first()
     centro = Centro.query.filter_by(activo=True).order_by(Centro.name).first()
     ejemplo = [1000, tipo.name if tipo else 'Tipo de certificado', 2026,
-               date.today().strftime('%d/%m/%Y'),
+               dmy(date.today()),
                centro.name if centro else 'Nombre del centro',
                current_user.username]
     return import_excel.respuesta_plantilla(
@@ -249,11 +245,10 @@ def plantilla():
 
 
 @devoluciones_bp.route('/importar', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('devoluciones.importar')
 def importar():
 
-    form = ImportarDevolucionForm()
+    form = ImportarExcelForm()
 
     if form.validate_on_submit():
         try:
@@ -280,7 +275,6 @@ def importar():
 
 
 @devoluciones_bp.route('/importar/confirmar', methods=['POST'])
-@login_required
 @permiso_requerido('devoluciones.importar')
 def importar_confirmar():
 

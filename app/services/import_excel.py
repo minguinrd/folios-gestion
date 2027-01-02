@@ -9,12 +9,10 @@ plantilla—; la validación de negocio queda en cada blueprint.
 import json
 import zipfile
 from datetime import date, datetime
-from io import BytesIO
 
-from flask import make_response
-from openpyxl import Workbook, load_workbook
+from openpyxl import load_workbook
 
-from app.services.excel import neutralizar_formulas
+from app.services.excel import descarga_hojas
 
 # Tope de filas por archivo de folios (entregas/devoluciones). El de rangos de
 # recepción lo define su blueprint porque allí cada fila es un rango completo.
@@ -136,6 +134,21 @@ def a_fecha(valor):
     return None
 
 
+def leer_payload(raw, maximo=MAX_FOLIOS_POR_ARCHIVO):
+    """Hidden input del confirm → lista de 1 a `maximo` elementos, o None.
+
+    Solo valida la forma: el hidden es editable y cada llamador sanea los
+    elementos y revalida contra la DB.
+    """
+    try:
+        datos = json.loads(raw or '')
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(datos, list) or not 0 < len(datos) <= maximo:
+        return None
+    return datos
+
+
 def parsear_confirmacion(payload_raw):
     """Hidden input del confirm → (items, error).
 
@@ -147,12 +160,8 @@ def parsear_confirmacion(payload_raw):
     folio y el centro se reconsultan después, en el llamador.
     """
     invalido = 'Datos de importación inválidos. Repita la operación.'
-    try:
-        datos = json.loads(payload_raw or '')
-    except (TypeError, ValueError):
-        return None, invalido
-    if not isinstance(datos, list) or not datos \
-            or len(datos) > MAX_FOLIOS_POR_ARCHIVO:
+    datos = leer_payload(payload_raw)
+    if datos is None:
         return None, invalido
 
     items = []
@@ -178,33 +187,4 @@ def parsear_confirmacion(payload_raw):
 def respuesta_plantilla(nombre_archivo, headers, fila_ejemplo, *otras_filas):
     """Response .xlsx con encabezados formateados + fila de ejemplo (y más
     filas si se dan, p. ej. una plantilla prellenada con los datos actuales)."""
-    wb = Workbook()
-    ws = wb.active
-    ws.title = 'Plantilla'
-
-    from openpyxl.styles import Alignment, Font, PatternFill
-    header_font = Font(bold=True, color='FFFFFF')
-    header_fill = PatternFill(start_color='0D6EFD', end_color='0D6EFD', fill_type='solid')
-    for col, header in enumerate(headers, 1):
-        cell = ws.cell(row=1, column=col, value=header)
-        cell.font = header_font
-        cell.fill = header_fill
-        cell.alignment = Alignment(horizontal='center')
-    for fila, valores in enumerate((fila_ejemplo, *otras_filas), 2):
-        for col, valor in enumerate(valores, 1):
-            ws.cell(row=fila, column=col, value=valor)
-    for col in ws.columns:
-        max_len = max(len(str(c.value or '')) for c in col)
-        ws.column_dimensions[col[0].column_letter].width = max_len + 2
-
-    output = BytesIO()
-    neutralizar_formulas(wb)
-    wb.save(output)
-    output.seek(0)
-
-    response = make_response(output.getvalue())
-    response.headers['Content-Type'] = (
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    )
-    response.headers['Content-Disposition'] = f'attachment; filename={nombre_archivo}'
-    return response
+    return descarga_hojas(nombre_archivo, ('Plantilla', headers, (fila_ejemplo, *otras_filas)))

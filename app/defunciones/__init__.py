@@ -14,7 +14,7 @@ from flask import (Blueprint, flash, jsonify, redirect, render_template, request
 from flask_login import current_user, login_required
 
 from app.decorators import admin_required, permiso_requerido
-from app.defunciones.forms import ImportarDefuncionForm
+from app.form_fields import ImportarExcelForm
 from app.extensions import db, login_manager
 from sqlalchemy.orm import selectinload
 
@@ -28,10 +28,10 @@ from app.services import import_excel
 from app.services.defunciones import (CapturaError, capturado_por_otro, eliminar as eliminar_datos,
                                       estado_cambio, guardar as guardar_datos, parsear_edad,
                                       parsear_p14, parsear_p22, validar_autoria, validar_folio)
-from app.services.queries import get_or_404
 from app.services.emparejar_folios import ERROR_AMBIGUO, resolver_filas
 from app.services.permisos import puede
-from app.services.queries import anio_solicitado, anios_con_folios
+from app.services.queries import (anio_solicitado, anios_con_folios, get_or_404,
+                                  url_con_filtros)
 from app.reportes import respuesta_excel, respuesta_pdf
 from app.utils import a_hora_local, plural, quiere_json
 
@@ -220,9 +220,7 @@ def index():
 
 
 def _volver_listado():
-    return url_for('defunciones.index', **{k: v for k, v in request.args.items()
-                                  # anioCert vacío = «Todos»: no es lo mismo que ausente.
-                                  if v or k == 'anioCert'})
+    return url_con_filtros('defunciones.index')
 
 
 @defunciones_bp.route('/export/excel')
@@ -230,7 +228,7 @@ def _volver_listado():
 def export_excel():
     query, filtros = _filtrar_defunciones(Folio.query)
     return respuesta_excel(query, filtros['anio'], COLUMNAS_DEFUNCION, fila_defuncion,
-                           nombre='birmm', hoja='BIRMM',
+                           nombre='birmm', hoja='BIRMM', titulo='BIRMM',
                            opciones=_CARGA_DEFUNCION)
 
 
@@ -397,12 +395,8 @@ def _parsear_payload(raw):
     El hidden es editable: se revalida todo (forma, tipos estrictos, rangos,
     ids únicos). Lo que dependa de la DB (nulo, tipo) lo decide `guardar`.
     """
-    try:
-        datos = json.loads(raw or '')
-    except (TypeError, ValueError):
-        return None
-    if not isinstance(datos, list) or not datos \
-            or len(datos) > import_excel.MAX_FOLIOS_POR_ARCHIVO:
+    datos = import_excel.leer_payload(raw)
+    if datos is None:
         return None
     items, ids = [], set()
     for d in datos:
@@ -436,7 +430,7 @@ def plantilla():
 @defunciones_bp.route('/importar', methods=['GET', 'POST'])
 @permiso_requerido('defunciones.importar', hacia='blueprint')
 def importar():
-    form = ImportarDefuncionForm()
+    form = ImportarExcelForm()
     if form.validate_on_submit():
         try:
             filas = import_excel.leer_filas(

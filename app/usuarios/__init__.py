@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, redirect, url_for, flash
-from flask_login import login_required, current_user
+from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models.usuario import Usuario
@@ -14,7 +14,6 @@ usuarios_bp = Blueprint('usuarios', __name__, url_prefix='/usuarios')
 
 
 @usuarios_bp.route('/')
-@login_required
 @permiso_requerido('usuarios.gestionar')
 def index():
     usuarios = Usuario.query.order_by(Usuario.username).all()
@@ -22,7 +21,6 @@ def index():
 
 
 @usuarios_bp.route('/create', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('usuarios.gestionar')
 def create():
     form = UsuarioForm()
@@ -63,7 +61,6 @@ def create():
 
 
 @usuarios_bp.route('/<int:id>/edit', methods=['GET', 'POST'])
-@login_required
 @permiso_requerido('usuarios.gestionar')
 def edit(id):
     user = get_or_404(Usuario, id)
@@ -136,7 +133,6 @@ def edit(id):
 
 
 @usuarios_bp.route('/<int:id>/aprobar', methods=['POST'])
-@login_required
 @permiso_requerido('usuarios.gestionar')
 def aprobar(id):
     """Aprueba (= activa) una cuenta creada desde el registro público.
@@ -158,7 +154,6 @@ def aprobar(id):
 
 
 @usuarios_bp.route('/<int:id>/delete', methods=['POST'])
-@login_required
 @permiso_requerido('usuarios.gestionar')
 def delete(id):
     user = get_or_404(Usuario, id)
