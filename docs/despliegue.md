@@ -339,6 +339,11 @@ FLASK_APP=run.py app flask db upgrade`.
 Antes de actualizar en producción: dump SQL (§7). Las migraciones son
 adhierentes: una base nueva y una actualizada quedan en el mismo esquema.
 
+**De 1.30.0 a 1.31.0:** sin migración (`pull` + `up -d`). Diseño nuevo de los PDF y de los Excel
+exportados. En los Excel, los encabezados de la tabla pasan de la fila 1 a la 6 (encima va el
+membrete): ajustar cualquier macro o fórmula externa que los lea. Las plantillas de importación
+siguen con los encabezados en la fila 1.
+
 **De 1.29.1 a 1.30.0:** sin migración (`pull` + `up -d`). Página «Acerca de» (`/acerca`),
 enlazada al pie del menú lateral.
 
